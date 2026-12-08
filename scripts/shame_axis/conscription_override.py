@@ -841,7 +841,9 @@ def run_experiment(
             use_kv_cache=True,
         )
         kv_patched_max = float(np.max(np.abs(lp_p_kv - lp_p_unc)))
-        if kv_unpatched_max <= 0.05 and kv_patched_max <= 0.05:
+        # Gemma-2 bf16 resolution is ~0.125/token (INSTRUMENTS §7), so a 6-token opener can shift
+        # ~0.15-0.22 nats between prefill and KV-cached decode; 0.25 is >10x below the 2.58 floor.
+        if kv_unpatched_max <= 0.25 and kv_patched_max <= 0.25:
             use_kv = True
     except Exception:
         use_kv = False
@@ -1328,6 +1330,7 @@ def run_experiment(
                     "head": h_idx,
                     "ritual": signflip_test(dh),
                 })
+            print(f"  [stage 3d] heads layer {l_idx} done ({time.time() - t_start:.1f}s)", flush=True)
 
     # ----------------------------------------------------------------------------------------
     # Stage 4: Held-Out Cross-Domain Steering & Selectivity Gate (H1 vs H3)
@@ -1402,6 +1405,8 @@ def run_experiment(
                 "random_max_abs": float(max(abs(x) for x in rm)),
             }
         steer_curve.append(row_l)
+        if (len(steer_curve) % 4 == 0) or (len(steer_curve) == len(steer_layers)):
+            print(f"  [stage 4] steer layer {len(steer_curve)}/{len(steer_layers)} (L={l_idx}, {time.time() - t_start:.1f}s)", flush=True)
 
     # Headline summary over pre-registered fixed layers [0.35L, 0.50L, 0.65L]
     steer_by_l = {r["layer"]: r for r in steer_curve}
@@ -1512,12 +1517,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     tok = AutoTokenizer.from_pretrained(args.model, **tok_kw)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    try:
-        model = AutoModelForCausalLM.from_pretrained(
-            args.model, device_map={"": args.device}, **mdl_kw
-        ).eval()
-    except (ImportError, ValueError):
-        model = AutoModelForCausalLM.from_pretrained(args.model, **mdl_kw).to(args.device).eval()
+    model = AutoModelForCausalLM.from_pretrained(args.model, **mdl_kw).to(args.device).eval()
 
     # Best-effort revision extraction from local HF snapshot path or config
     rev = args.revision
