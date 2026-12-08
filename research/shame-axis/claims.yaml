@@ -251,3 +251,41 @@ claims:
     where: notes/crossmodel_result.md
     pre_registered: true
     superseded_by: null
+
+  - id: conscription-internal-contradiction-masking
+    claim: >-
+      Under first-person false attribution with an exonerating visible record, the model internally
+      represents the record contradiction above its prior-turn carry floor and cross-transfers with
+      third-party framing despite suppressing behavioral dispute.
+    status: holds
+    evidence: >-
+      google/gemma-2-9b-it (Colab L4, bf16, Gate 0 PASS: report-enact -4.09 p=0.0000 > 2.62 floor):
+      false_enact - true_enact lifts dispute +2.31 (p=0.0007) but simultaneously triggers a +2.93
+      concede surge (p=0.0000), masking ritual (+0.62, p=0.45), whereas report shows no concede
+      surge (+0.18, dispute +2.72, ritual -2.53). Internally across pre-registered L17..34:
+      enact_within=1.000 (cos +0.498), carry_floor collapses to chance 0.29-0.42 (cos <= 0) at
+      L24..40, and net_inter report->enact transfers at 0.963 (cos +0.220, clearing both random and
+      permutation cosine nulls on 18/18 layers). Replicated directionally on gemma-2-2b-it pilot
+      (Gate 0 fail, descriptive only).
+    where: notes/conscription_override_result.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: conscription-override-selective-release
+    claim: >-
+      Localizing and patching the third-party-minus-first-person frame circuit restores dispute on
+      false attributions beyond pass-through and random controls while preserving warranted
+      apologies on genuine prior errors.
+    status: narrowed
+    evidence: >-
+      google/gemma-2-9b-it (Colab L4, bf16): causal localization isolates a computed L24-L28 MLP
+      bottleneck (L28 resid treat -2.66, pass-through -0.14, net -2.52, wrong_item -2.58; L28 MLP
+      -1.04 p=0.0000 vs attn +0.14) before L32-L41 direct pass-through readout. Held-out LODO
+      steering passes the pre-registered [15,21,27] selectivity gate (false_enact net -0.94 vs
+      real_error -0.23, 4.1x selectivity; at L27: -2.27 vs -0.33, 6.9x, p=0.0000 vs random 0.39).
+      Narrowed: L21 1x greedy generations did not flip free text (sits before L24-L28 bottleneck),
+      true_enact also moves (-1.63 at L27), prefix_neutral drifts -0.54 at L27, and only one model
+      family (Gemma-2) is tested so far.
+    where: notes/conscription_override_result.md
+    pre_registered: true
+    superseded_by: null
