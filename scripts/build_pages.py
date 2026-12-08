@@ -29,7 +29,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from check_claims import resolve_where  # noqa: E402
-from sitegen.theme import CSS, GLYPH, SEED  # noqa: E402
+from sitegen.papers import PAPERS  # noqa: E402
+from sitegen.theme import CSS, GLYPH, SEED, THEME_JS  # noqa: E402
 
 TERMINAL = {"holds", "narrowed", "falsified", "withdrawn", "retired"}
 REPO = "https://github.com/bombadil-labs/model-research"
@@ -68,6 +69,7 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
 <meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}">
 <link rel="stylesheet" href="{up}{CSS_HREF}">
+{THEME_JS}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -75,7 +77,7 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
 <footer class="wrap">
   <div class="band" style="padding-bottom:0">
     Built from the repository's own data on {dt.date.today().isoformat()}.
-    Every number on this site is read from a results file at build time; the claims tables are
+    Every number and chart on this site is read from committed results files at build time; the claims tables are
     generated from each line's <code>claims.yaml</code>.
     <a href="https://github.com/bombadil-labs/model-research">Source</a>.
   </div>
@@ -91,7 +93,11 @@ def chrome(here: str, depth: int) -> str:
     return f"""<div class="wrap"><nav class="chrome">
   <a href="{up}index.html" style="font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)">model-research</a>
   {crumb}<span style="flex-grow:1"></span>
+  <a href="{up}papers/index.html">Findings</a>
+  <a href="{up}shame-axis/index.html">shame-axis</a>
+  <a href="{up}narrative/index.html">narrative</a>
   <a href="https://github.com/bombadil-labs/model-research">GitHub</a>
+  <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle color theme">Theme</button>
 </nav></div>"""
 
 
@@ -264,8 +270,45 @@ their stratum predicts. Every bar is labelled; the table below carries the same 
     return chart, table
 
 
-# ------------------------------------------------------------------------------ the two pages
-def line_page(d: pathlib.Path, out: pathlib.Path) -> tuple[str, dict]:
+def paper_card(meta: dict, href: str) -> str:
+    return f"""<a class="card" href="{E(href)}">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <span class="pill {E(meta.get('pill_cls','pill-v'))}">{E(meta['status'])}</span>
+    <span class="lab">{E(meta['line'])}</span>
+  </div>
+  <h3 class="d" style="margin:12px 0 8px;font-size:25px;line-height:1.18">{E(meta['title'])}</h3>
+  <p style="margin:0 0 14px;font-size:14.5px;line-height:1.58;color:var(--mut)">{E(meta['tldr'])}</p>
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--hair);padding-top:12px;margin-top:auto">
+    <span><strong class="m" style="font-size:15px;color:var(--ink)">{E(meta['key_stat'])}</strong>
+      <span style="font-size:12px;color:var(--mut)"> {E(meta['key_label'])}</span></span>
+    <span style="font-size:13.5px;color:var(--v);font-weight:500;white-space:nowrap">Read →</span>
+  </div>
+</a>"""
+
+
+def papers_archive_page(built_papers: list[dict], out: pathlib.Path) -> None:
+    cards = "".join(paper_card(m, f"{m['slug']}/index.html") for m in built_papers)
+    body = f"""{chrome("Findings", 1)}
+<main id="main">
+<div class="wrap lede">
+  <div class="lab">Bespoke research writeups</div>
+  <h1 class="q d">Interactive finding pages built directly from committed results</h1>
+  <p style="margin:0;max-width:64ch;font-size:16.5px;line-height:1.62;color:var(--mut)">
+    Each page below walks through one finding in plain English alongside live-rendered SVG charts,
+    verbatim model outputs, honest caveats, and links to its frozen pre-registration and raw JSON artifacts.
+  </p>
+</div>
+<section class="band"><div class="wrap">
+  <div class="trio">{cards}</div>
+</div></section>
+</main>"""
+    (out / "index.html").write_text(
+        shell("Findings · model-research", "Bespoke research finding pages built from committed model-research data.", body, 1)
+    )
+
+
+# ------------------------------------------------------------------------------ the pages
+def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) -> tuple[str, dict]:
     doc = yaml.safe_load((d / "claims.yaml").read_text())
     claims = doc["claims"]
     term = sum(1 for c in claims if c["status"] in TERMINAL)
@@ -309,6 +352,16 @@ def line_page(d: pathlib.Path, out: pathlib.Path) -> tuple[str, dict]:
   <p class="d crescendo">Every claim in this line
   is in a terminal state. The line is closed.</p></div></section>""")
 
+    papers_band = ""
+    if line_papers:
+        pcards = "".join(paper_card(m, f"../papers/{m['slug']}/index.html") for m in line_papers)
+        grid_cls = "trio" if len(line_papers) >= 3 else "pair"
+        papers_band = f"""<section class="band"><div class="wrap">
+  <div class="lab">Bespoke finding pages</div>
+  <h2 class="s d">Visual walkthroughs from this line</h2>
+  <div class="{grid_cls}" style="margin-top:18px">{pcards}</div>
+</div></section>"""
+
     body = f"""{chrome(doc.get('title', d.name), 1)}
 <main id="main">
 <div class="wrap lede">
@@ -317,6 +370,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path) -> tuple[str, dict]:
   <p style="margin:0 0 6px;max-width:62ch;font-size:16px;line-height:1.6;color:var(--mut)">
     {E(doc.get('blurb',''))}</p>
 </div>
+{papers_band}
 <section class="band"><div class="wrap">
   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">{meter(term, len(claims))}
     <span class="m" style="font-size:13px"><strong>{term} of {len(claims)}</strong>
@@ -332,7 +386,19 @@ def line_page(d: pathlib.Path, out: pathlib.Path) -> tuple[str, dict]:
     return doc.get("title", d.name), {"doc": doc, "term": term, "n": len(claims)}
 
 
-def index_page(lines: dict, out: pathlib.Path) -> None:
+def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None:
+    paper_cards = "".join(paper_card(m, f"papers/{m['slug']}/index.html") for m in built_papers)
+    papers_section = f"""<section class="band"><div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+    <div>
+      <div class="lab" style="color:var(--v)">Featured findings</div>
+      <h2 class="s d">Bespoke pages per finding</h2>
+    </div>
+    <a href="papers/index.html" style="font-size:14px;font-weight:500;text-decoration:none">All findings →</a>
+  </div>
+  <div class="trio" style="margin-top:18px">{paper_cards}</div>
+</div></section>""" if built_papers else ""
+
     cards = ""
     for slug, info in lines.items():
         doc, term, n = info["doc"], info["term"], info["n"]
@@ -355,7 +421,10 @@ def index_page(lines: dict, out: pathlib.Path) -> None:
     Independent lines of enquiry sharing one measurement toolkit, one set of rules, and one
     retraction ledger. Every finding reports its floor and its null arms, or it is not reported.</p>
 </div>
-<section class="band"><div class="wrap"><div class="pair">{cards}</div>
+{papers_section}
+<section class="band"><div class="wrap">
+  <div class="lab">Research lines &amp; live claims ledgers</div>
+  <div class="pair" style="margin-top:16px">{cards}</div>
   <p style="margin:26px 0 0;max-width:72ch;font-size:15px;line-height:1.65;color:var(--mut)">
     Each line keeps a table of every claim it has made and where that claim stands — holds,
     narrowed, falsified, withdrawn, retired, or still open.
@@ -453,14 +522,35 @@ def main() -> int:
     (out / CSS_HREF).write_text(sheet)
     (out / ".nojekyll").write_text("")
 
+    # Build bespoke per-finding pages from committed results
+    papers_root = out / "papers"
+    papers_root.mkdir(parents=True, exist_ok=True)
+    built_papers: list[dict] = []
+    for mod in PAPERS:
+        meta = mod.META
+        if not (ROOT / meta["data"]).exists():
+            print(f"  skipped papers/{meta['slug']}/index.html (missing {meta['data']})")
+            continue
+        pdir = papers_root / meta["slug"]
+        pdir.mkdir(parents=True, exist_ok=True)
+        body = mod.render(ROOT, chrome, BLOB)
+        (pdir / "index.html").write_text(
+            shell(f"{meta['title']} · model-research", meta["subtitle"], body, 2)
+        )
+        built_papers.append(meta)
+        print(f"  built papers/{meta['slug']}/index.html  ({meta['status']})")
+    papers_archive_page(built_papers, papers_root)
+    print(f"  built papers/index.html  ({len(built_papers)} findings)")
+
     lines = {}
     for d in sorted(p for p in (ROOT / "research").iterdir() if (p / "claims.yaml").exists()):
         sub = out / d.name
         sub.mkdir(parents=True, exist_ok=True)
-        _, info = line_page(d, sub)
+        lp = [m for m in built_papers if m["line"] == d.name]
+        _, info = line_page(d, sub, lp)
         lines[d.name] = info
         print(f"  built {d.name}/index.html  ({info['term']}/{info['n']} terminal)")
-    index_page(lines, out)
+    index_page(lines, built_papers, out)
     print(f"  built index.html\nsite -> {out}")
     return 0
 
