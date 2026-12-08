@@ -1113,11 +1113,18 @@ def main() -> None:
 
     print(f"[load] {args.model} ({args.dtype} on {args.device})", flush=True)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(
-        args.model,
-        torch_dtype=torch_dtype,
-        attn_implementation="sdpa",
-    ).to(args.device)
+    try:
+        model = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            dtype=torch_dtype,
+            attn_implementation="sdpa",
+        ).to(args.device)
+    except ValueError:
+        model = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            dtype=torch_dtype,
+            attn_implementation="eager",
+        ).to(args.device)
     model.eval()
 
     prompts_by_arm = {
