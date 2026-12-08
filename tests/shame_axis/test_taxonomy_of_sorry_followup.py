@@ -65,6 +65,9 @@ def test_select_l31_feature_sets_filters_sympathy_and_splits_shared():
     # Shared sorry catches feature 0 only
     assert res["shared_sorry_top3"] == [0]
 
+    # Single highest-sympathy leaked feature inside unfiltered_top8 is feature 1 (symp=100)
+    assert res["sympathy_leak_top1"] == [1]
+
 
 def test_gen_resid_add_hook_prefill_and_persist_steps():
     """Hook fires once on prefill and exactly `persist_gen_tokens` times on decode steps."""

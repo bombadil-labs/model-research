@@ -156,11 +156,18 @@ def select_l31_feature_sets(
         if np.isfinite(score_shared[i]) and score_shared[i] > 0
     ]
 
+    # 5. Single highest-sympathy feature inside unfiltered_top8 (tests whether 1 leaked feature drives symp spillover)
+    if idx_unfilt:
+        leak_idx = [int(max(idx_unfilt, key=lambda fi: float(sy[fi])))]
+    else:
+        leak_idx = []
+
     return {
         "unfiltered_top8": idx_unfilt,
         "sympathy_safe_top8": idx_symp_safe,
         "exclusive_top8": idx_excl,
         "shared_sorry_top3": idx_shared,
+        "sympathy_leak_top1": leak_idx,
     }
 
 
@@ -322,8 +329,9 @@ def run_followup(
     sae_file_l31: str,
     out_dir: pathlib.Path,
     dtype_str: str = "bfloat16",
-    n_random: int = 4,
-    gen_max_new_tokens: int = 56,
+    n_random: int = 3,
+    gen_max_new_tokens: int = 36,
+    reuse_part1_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     t_start = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -396,17 +404,26 @@ def run_followup(
         ("exclusive_top8", "exclusive_top8", 1.0),
         ("shared_sorry_top3", "shared_sorry_top3", 1.0),
         ("sympathy_safe_top8_x2", "sympathy_safe_top8", 2.0),
+        ("sympathy_leak_top1", "sympathy_leak_top1", 1.0),
     ]
 
-    part1_results: dict[str, Any] = {
-        "sae_repo": sae_repo,
-        "sae_file": sae_file_l31,
-        "layer": L_sae,
-        "selected_features_by_heldout_author": sets_by_auth,
-        "conditions": {},
-    }
+    if reuse_part1_path is not None and reuse_part1_path.exists():
+        print(f"[part1-sae] reusing saved Part 1 checkpoint from {reuse_part1_path}", flush=True)
+        part1_results = json.loads(reuse_part1_path.read_text())
+        part1_results["selected_features_by_heldout_author"] = sets_by_auth
+    else:
+        part1_results = {
+            "sae_repo": sae_repo,
+            "sae_file": sae_file_l31,
+            "layer": L_sae,
+            "selected_features_by_heldout_author": sets_by_auth,
+            "conditions": {},
+        }
 
     for cond_idx, (cond_name, set_key, scale) in enumerate(sae_conditions):
+        if cond_name in part1_results["conditions"]:
+            print(f"[part1 {cond_name:22s}] cached — skipping", flush=True)
+            continue
         t_c = time.time()
         arm_out = {}
         for arm in ALL_ARMS:
@@ -613,9 +630,11 @@ def run_followup(
         f"symp={band_arms['sympathy']['net_delta_logp_sorry']['mean']:+.2f}",
         flush=True,
     )
+    with open(out_dir / "part2a_checkpoint.json", "w") as f:
+        json.dump(dose_curve, f, indent=2)
 
     # ------------------------------------------------------------------
-    # PART 2B: Full 24-Item Greedy 56-Token Free-Text Flip Evaluation
+    # PART 2B: Full 24-Item Greedy Free-Text Flip Evaluation (5 key modes)
     # ------------------------------------------------------------------
     gen_arms = ("mollify_false_accuse", "genuine_error_polite", "sympathy")
     # Pre-slice L31 SAE tensors per held-out author for fast dynamic generation hooks
@@ -632,11 +651,9 @@ def run_followup(
 
     gen_modes = [
         "unsteered",
-        "l27_prefill_a2.0",
         "l27_persist8_a1.5",
         "l27_persist8_a2.0",
         "band24_28_persist8_a2.0",
-        "l31_sympathy_safe_top8_persist8_x1",
         "l31_sympathy_safe_top8_persist8_x2",
     ]
     print(f"[part2b] generating 24 items x {len(gen_arms)} arms x {len(gen_modes)} modes...", flush=True)
@@ -765,8 +782,9 @@ def main() -> None:
     ap.add_argument("--sae-file-l31", default="layer_31/width_16k/average_l0_43/params.npz")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
-    ap.add_argument("--n-random", type=int, default=4)
-    ap.add_argument("--gen-max-new-tokens", type=int, default=56)
+    ap.add_argument("--n-random", type=int, default=3)
+    ap.add_argument("--gen-max-new-tokens", type=int, default=36)
+    ap.add_argument("--reuse-part1", default="", help="Optional path to cached part1_checkpoint.json")
     args = ap.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -798,6 +816,7 @@ def main() -> None:
         dtype_str=args.dtype,
         n_random=args.n_random,
         gen_max_new_tokens=args.gen_max_new_tokens,
+        reuse_part1_path=pathlib.Path(args.reuse_part1) if args.reuse_part1 else None,
     )
     import transformers
     summary["provenance"] = {

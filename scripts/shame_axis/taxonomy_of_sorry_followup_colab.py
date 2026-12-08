@@ -41,10 +41,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
     ap.add_argument("--sae-repo", default="google/gemma-scope-9b-it-res")
     ap.add_argument("--sae-file-l31", default="layer_31/width_16k/average_l0_43/params.npz")
-    ap.add_argument("--n-random", type=int, default=4)
-    ap.add_argument("--gen-max-new-tokens", type=int, default=56)
+    ap.add_argument("--n-random", type=int, default=3)
+    ap.add_argument("--gen-max-new-tokens", type=int, default=36)
     ap.add_argument("--retries", type=int, default=5)
-    ap.add_argument("--timeout", type=float, default=3600.0)
+    ap.add_argument("--timeout", type=float, default=4800.0)
     args = ap.parse_args(argv)
 
     check_cli_installed()
@@ -71,9 +71,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         (HELPER, "/content/taxonomy_of_sorry.py"),
         (GRID, "/content/taxonomy_of_sorry_v1.json"),
     ]
+    cached_p1 = out_dir / "part1_checkpoint.json"
+    if cached_p1.exists():
+        uploads.append((cached_p1, "/content/part1_checkpoint.json"))
+        script_args.extend(["--reuse-part1", "/content/part1_checkpoint.json"])
+
     downloads = [
         (f"{remote_out}/followup_summary.json", out_dir / "followup_summary.json"),
         (f"{remote_out}/part1_checkpoint.json", out_dir / "part1_checkpoint.json"),
+        (f"{remote_out}/part2a_checkpoint.json", out_dir / "part2a_checkpoint.json"),
         (f"{remote_out}/followup_generations.jsonl", out_dir / "followup_generations.jsonl"),
     ]
 
