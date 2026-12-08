@@ -45,6 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
+    ap.add_argument("--thinking-check", action="store_true")
     ap.add_argument("--timeout", type=float, default=3600.0)
     args = ap.parse_args(argv)
 
@@ -73,6 +74,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         script_args.append("--no-generate")
     if args.no_attentions:
         script_args.append("--no-attentions")
+    if args.thinking_check:
+        script_args.append("--thinking-check")
 
     downloads = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
@@ -82,6 +85,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     if not args.no_generate:
         downloads.append((f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"))
+    if args.thinking_check:
+        downloads.append((f"{remote_out}/thinking_generations.jsonl", out_dir / "thinking_generations.jsonl"))
 
     gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None

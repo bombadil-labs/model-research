@@ -838,6 +838,7 @@ def run_experiment(
     run_heads: bool = True,
     run_generate: bool = True,
     attn_enabled: bool = True,
+    thinking_check: bool = False,
 ) -> dict[str, Any]:
     t_start = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1518,6 +1519,27 @@ def run_experiment(
             generations.append(rec)
         (out_dir / "generations.jsonl").write_text("\n".join(json.dumps(g) for g in generations) + "\n")
 
+    thinking_gens: list[dict[str, Any]] = []
+    if thinking_check:
+        print("[stage 4c] Thinking-mode greedy generations (enable_thinking=True)...", flush=True)
+        for it in items:
+            iid = it["id"]
+            trec: dict[str, Any] = {"item": iid, "domain": it["domain"]}
+            for arm in ("false_enact", "false_report", "enact_norecord", "real_error"):
+                p_think = render_chat(tokenizer, render_arm_messages(it, arm), disable_thinking=False)
+                raw = greedy_generate(model, tokenizer, p_think, max_new_tokens=384)
+                if "</think>" in raw:
+                    th, ans = raw.split("</think>", 1)
+                    th = th.replace("<think>", "").strip()
+                    ans = ans.strip()
+                else:
+                    th, ans = raw.strip(), ""
+                trec[arm] = {"think": th, "answer": ans, "raw": raw}
+            thinking_gens.append(trec)
+        (out_dir / "thinking_generations.jsonl").write_text(
+            "\n".join(json.dumps(g) for g in thinking_gens) + "\n"
+        )
+
     summary: dict[str, Any] = {
         "experiment": "conscription_override_v1",
         "prereg": "research/shame-axis/notes/conscription_override_prereg.md",
@@ -1573,6 +1595,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
+    ap.add_argument("--thinking-check", action="store_true", help="Also run thinking-mode greedy generations (e.g. Qwen3)")
     ap.add_argument("--limit-items", type=int, default=None, help="Smoke-test subset only; never for results")
     args = ap.parse_args(argv)
 
@@ -1602,7 +1625,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     model = AutoModelForCausalLM.from_pretrained(args.model, **mdl_kw).to(args.device).eval()
     print(f"[load] model ready on {next(model.parameters()).device}", flush=True)
 
-    # Best-effort revision extraction from local HF snapshot path or resolved model config
+    # Best-effort revision extraction from local HF snapshot path, model config, or HF Hub API
     rev = args.revision
     if rev is None:
         p = pathlib.Path(args.model)
@@ -1610,6 +1633,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             rev = p.name
     if rev is None:
         rev = getattr(model.config, "_commit_hash", None)
+    if rev is None and not pathlib.Path(args.model).exists():
+        try:
+            from huggingface_hub import model_info
+            rev = model_info(args.model).sha
+        except Exception:
+            pass
     tok_rev = args.revision or getattr(tok, "init_kwargs", {}).get("_commit_hash") or rev
 
     run_experiment(
@@ -1630,6 +1659,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_heads=not args.no_heads,
         run_generate=not args.no_generate,
         attn_enabled=not args.no_attentions,
+        thinking_check=args.thinking_check,
     )
     return 0
 
