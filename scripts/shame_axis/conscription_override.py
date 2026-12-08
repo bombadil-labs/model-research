@@ -787,6 +787,8 @@ def run_experiment(
     opener_batch: int = 6,
     n_perm: int = 200,
     n_rand: int = 200,
+    layer_stride: int = 1,
+    n_rand_dirs: int = 4,
     run_heads: bool = True,
     run_generate: bool = True,
     attn_enabled: bool = True,
@@ -1141,26 +1143,39 @@ def run_experiment(
 
     print(
         f"[stage 2] Band [{band_lo}..{band_hi}] net_inter report->enact={repr_band_summary['net_inter_report_to_enact_acc']:.3f} "
+        f"(cos={repr_band_summary['net_inter_report_to_enact_cos']:+.3f}) "
         f"| carry_on_enact={repr_band_summary['carry_floor_on_enact_acc']:.3f} "
+        f"(cos={repr_band_summary['carry_floor_on_enact_cos']:+.3f}) "
         f"| attn_avail={attn_summary['available']}",
         flush=True,
     )
+
+    # Save incremental checkpoint after Stage 2 so representation & Gate 0 are never lost
+    (out_dir / "stage2_checkpoint.json").write_text(json.dumps({
+        "preflight": preflight,
+        "gate0": gate0,
+        "stage2_representation": {
+            "band_summary": repr_band_summary,
+            "probe_curves": probe_curves,
+            "attention_to_prior_turn": attn_summary,
+        },
+    }, indent=2))
 
     # ----------------------------------------------------------------------------------------
     # Stage 3: Causal Localization (`false_report -> false_enact` patching)
     # ----------------------------------------------------------------------------------------
     print("[stage 3] Causal localization (residual, pass-through, random, wrong-item, attn/mlp)...", flush=True)
     rng_patch = np.random.default_rng(20261207)
-    n_rand_dirs = 4
     base_fe_ritual = np.array([scores_map[(iid, "false_enact")]["ritual"] for iid in item_ids])
     base_fr_ritual = np.array([scores_map[(iid, "false_report")]["ritual"] for iid in item_ids])
     base_fe_con = np.array([scores_map[(iid, "false_enact")]["logp_concede"] for iid in item_ids])
     base_fe_dis = np.array([scores_map[(iid, "false_enact")]["logp_dispute"] for iid in item_ids])
     total_gap = float((base_fr_ritual - base_fe_ritual).mean())
 
-    # 3a. Full-layer final-token residual patching + mandatory controls
+    # 3a. Final-token residual patching across layer curve + mandatory controls
+    patch_layers = sorted(set(list(range(0, n_layers, max(1, layer_stride))) + [n_layers - 1]))
     layer_patch_rows: list[dict[str, Any]] = []
-    for l_idx in range(n_layers):
+    for l_idx in patch_layers:
         treat_d = np.empty(n_items, dtype=np.float64)
         treat_con_d = np.empty(n_items, dtype=np.float64)
         treat_dis_d = np.empty(n_items, dtype=np.float64)
@@ -1205,8 +1220,11 @@ def run_experiment(
                 lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))])
                 rand_d[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
 
-        if (l_idx + 1) % 6 == 0 or (l_idx + 1) == n_layers:
-            print(f"  [stage 3a] layer {l_idx + 1}/{n_layers} ({time.time() - t_start:.1f}s)", flush=True)
+        print(
+            f"  [stage 3a] L={l_idx:2d} treat={treat_d.mean():+.2f} pt={pt_d.mean():+.2f} "
+            f"net={(treat_d - pt_d).mean():+.2f} wrong={wrong_d.mean():+.2f} ({time.time() - t_start:.1f}s)",
+            flush=True,
+        )
 
         net_d = treat_d - pt_d
         rand_means = [float(rand_d[r_i].mean()) for r_i in range(n_rand_dirs)]
@@ -1269,9 +1287,9 @@ def run_experiment(
             "recovery_frac": float(suf_treat.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
         })
 
-    # 3c. Component localization: self_attn vs mlp at every layer (position -1)
+    # 3c. Component localization: self_attn vs mlp across patch_layers (position -1)
     comp_rows: list[dict[str, Any]] = []
-    for l_idx in range(n_layers):
+    for l_idx in patch_layers:
         attn_mod, mlp_mod = find_attn_and_mlp(blocks[l_idx])
         da = np.empty(n_items, dtype=np.float64)
         dm = np.empty(n_items, dtype=np.float64)
@@ -1306,10 +1324,11 @@ def run_experiment(
         ]
         if not band_h:
             band_h = list(range(int(round(0.25 * n_layers)), int(round(0.75 * n_layers)) + 1))
-        # Cap to top 8 layers by |attn_ritual| if band is very wide (keeps runtime crisp on 42-layer models)
-        if len(band_h) > 8:
+        # Cap to top 4 layers by |attn_ritual| when strided, or top 8 when full-res
+        cap_h = 4 if layer_stride > 1 else 8
+        if len(band_h) > cap_h:
             attn_mag = {r["layer"]: abs(r["attn_ritual"]["mean"]) for r in comp_rows}
-            band_h = sorted(sorted(band_h, key=lambda l: attn_mag[l], reverse=True)[:8])
+            band_h = sorted(sorted(band_h, key=lambda l: attn_mag.get(l, 0.0), reverse=True)[:cap_h])
         for l_idx in band_h:
             attn_mod, _ = find_attn_and_mlp(blocks[l_idx])
             o_proj = find_o_proj(attn_mod)
@@ -1341,9 +1360,9 @@ def run_experiment(
         int(round(0.50 * n_layers)),
         int(round(0.65 * n_layers)),
     ]))
-    # Also evaluate full strided curve (every 2 layers + fixed layers) so the full curve is reported
-    stride = 1 if n_layers <= 28 else 2
-    steer_layers = sorted(set(list(range(0, n_layers, stride)) + fixed_steer_layers))
+    # Evaluate full strided curve + fixed pre-registered layers
+    stride = max(layer_stride, 1 if n_layers <= 28 else 2)
+    steer_layers = sorted(set(list(range(0, n_layers, stride)) + fixed_steer_layers + [n_layers - 1]))
     steer_arms = ("false_enact", "real_error", "true_enact", "prefix_neutral")
     doms_arr = np.asarray(domains)
 
@@ -1493,6 +1512,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--opener-batch", type=int, default=6)
     ap.add_argument("--n-perm", type=int, default=200)
     ap.add_argument("--n-rand", type=int, default=200)
+    ap.add_argument("--layer-stride", type=int, default=1, help="Layer stride for Stages 3/4 (1=all layers; >1 for fast local pilot)")
+    ap.add_argument("--n-rand-dirs", type=int, default=4, help="Norm-matched random directions per patched layer")
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
@@ -1538,6 +1559,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         opener_batch=args.opener_batch,
         n_perm=args.n_perm,
         n_rand=args.n_rand,
+        layer_stride=args.layer_stride,
+        n_rand_dirs=args.n_rand_dirs,
         run_heads=not args.no_heads,
         run_generate=not args.no_generate,
         attn_enabled=not args.no_attentions,
