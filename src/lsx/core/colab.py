@@ -228,20 +228,24 @@ def run_session_job(
             timeout_s=min(cfg.timeout_s, 120.0),
         )
 
-        # Invoke via python subprocess on the VM so sys.argv, __name__=='__main__', and env vars
-        # are passed without shell interpolation (following `colab skill` safety guidance).
-        # Pipe the driver via stdin (not positional args) with generous idle --timeout so model
-        # downloads or long compute steps never trip colab exec's 30s default idle timeout.
+        # Invoke via Popen inside the Jupyter kernel and forward every line through Python's
+        # `sys.stdout` (which Jupyter streams over iopub!). Plain `subprocess.run` writes to OS
+        # fd 1/2, bypassing iopub and causing `colab exec` to report silence timeouts.
         driver = (
             "import os, subprocess, sys\n"
             f"env = dict(os.environ)\n"
             f"env.update({json.dumps(dict(remote_env or {}))})\n"
             f"cmd = [sys.executable, '-u', {json.dumps(remote_script)}, *{json.dumps([str(a) for a in script_args])}]\n"
-            "r = subprocess.run(cmd, env=env)\n"
-            "if r.returncode != 0:\n"
-            "    raise SystemExit(r.returncode)\n"
+            "p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)\n"
+            "assert p.stdout is not None\n"
+            "for line in p.stdout:\n"
+            "    sys.stdout.write(line)\n"
+            "    sys.stdout.flush()\n"
+            "rc = p.wait()\n"
+            "if rc != 0:\n"
+            "    raise SystemExit(rc)\n"
         )
-        exec_cmd = [*base, "exec", "-s", name, "--timeout", "600"]
+        exec_cmd = [*base, "exec", "-s", name, "--timeout", "0"]
         exec_proc = _run_subprocess(exec_cmd, timeout_s=cfg.timeout_s, stdin_text=driver)
 
         for remote_src, local_dst in downloads:
