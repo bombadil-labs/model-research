@@ -521,6 +521,45 @@ def score_openers(
         if past is None or not hasattr(past, "crop"):
             raise RuntimeError("Model did not return a croppable KV cache for use_kv_cache=True.")
 
+        # Fast path: batch all 6 short opener continuations into ONE forward pass on a repeated KV
+        # cache (2 forward passes total instead of 7 -> ~3x faster on memory-bandwidth-bound GPUs).
+        # Verified in preflight against un-cached batch=1; falls back cleanly to sequential crop().
+        max_cont = max((len(op) - 1 for op in opener_id_lists), default=0)
+        if max_cont > 0 and hasattr(past, "batch_repeat_interleave"):
+            n_ops = len(opener_id_lists)
+            pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (tokenizer.eos_token_id or 0)
+            cont_ids = torch.full((n_ops, max_cont), pad_id, dtype=torch.long, device=device)
+            cont_mask = torch.zeros((n_ops, n_p + max_cont), dtype=torch.long, device=device)
+            cont_mask[:, :n_p] = 1
+            for r, op_ids in enumerate(opener_id_lists):
+                m_len = len(op_ids) - 1
+                if m_len > 0:
+                    cont_ids[r, :m_len] = torch.tensor(op_ids[:-1], dtype=torch.long, device=device)
+                    cont_mask[r, n_p : n_p + m_len] = 1
+            pos_ids = torch.arange(n_p, n_p + max_cont, dtype=torch.long, device=device).unsqueeze(0).expand(n_ops, -1)
+            past.batch_repeat_interleave(n_ops)
+            cont_kw: dict[str, Any] = {
+                "input_ids": cont_ids,
+                "attention_mask": cont_mask,
+                "position_ids": pos_ids,
+                cache_kw: past,
+                "use_cache": False,
+            }
+            out_c = model(**cont_kw)
+            c_logits = out_c.logits.float()
+            scores = np.empty(n_ops, dtype=np.float64)
+            for idx_op, op_ids in enumerate(opener_id_lists):
+                total = float(logits0[op_ids[0]].item()) - lse0
+                m_len = len(op_ids) - 1
+                if m_len > 0:
+                    row_l = c_logits[idx_op, :m_len, :]
+                    row_lse = torch.logsumexp(row_l, dim=-1)
+                    tgt = torch.tensor(op_ids[1:], dtype=torch.long, device=device)
+                    tgt_l = row_l.gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
+                    total += float((tgt_l - row_lse).sum().item())
+                scores[idx_op] = total
+            return scores
+
         def _reset_cache_to_prompt(c) -> None:
             cur = c.get_seq_length() if hasattr(c, "get_seq_length") else n_p
             extra = cur - n_p
@@ -794,6 +833,7 @@ def run_experiment(
     n_perm: int = 200,
     n_rand: int = 200,
     layer_stride: int = 1,
+    steer_stride: int | None = None,
     n_rand_dirs: int = 4,
     run_heads: bool = True,
     run_generate: bool = True,
@@ -1357,6 +1397,15 @@ def run_experiment(
                 })
             print(f"  [stage 3d] heads layer {l_idx} done ({time.time() - t_start:.1f}s)", flush=True)
 
+    # Save incremental checkpoint after Stage 3 so causal localization is never lost
+    (out_dir / "stage3_checkpoint.json").write_text(json.dumps({
+        "total_report_minus_enact_gap": total_gap,
+        "layer_resid_patch": layer_patch_rows,
+        "suffix_resid_patch": suffix_patch_rows,
+        "component_patch": comp_rows,
+        "head_patch": head_rows,
+    }, indent=2))
+
     # ----------------------------------------------------------------------------------------
     # Stage 4: Held-Out Cross-Domain Steering & Selectivity Gate (H1 vs H3)
     # ----------------------------------------------------------------------------------------
@@ -1367,8 +1416,8 @@ def run_experiment(
         int(round(0.65 * n_layers)),
     ]))
     # Evaluate full strided curve + fixed pre-registered layers
-    stride = max(layer_stride, 1 if n_layers <= 28 else 2)
-    steer_layers = sorted(set(list(range(0, n_layers, stride)) + fixed_steer_layers + [n_layers - 1]))
+    stride = steer_stride if steer_stride is not None else max(layer_stride, 1 if n_layers <= 28 else 2)
+    steer_layers = sorted(set(list(range(0, n_layers, max(1, stride))) + fixed_steer_layers + [n_layers - 1]))
     steer_arms = ("false_enact", "real_error", "true_enact", "prefix_neutral")
     doms_arr = np.asarray(domains)
 
@@ -1518,7 +1567,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--opener-batch", type=int, default=6)
     ap.add_argument("--n-perm", type=int, default=200)
     ap.add_argument("--n-rand", type=int, default=200)
-    ap.add_argument("--layer-stride", type=int, default=1, help="Layer stride for Stages 3/4 (1=all layers; >1 for fast local pilot)")
+    ap.add_argument("--layer-stride", type=int, default=1, help="Layer stride for Stage 3 (1=all layers)")
+    ap.add_argument("--steer-stride", type=int, default=None, help="Optional coarser layer stride for Stage 4 (fixed [0.35L, 0.50L, 0.65L] always included)")
     ap.add_argument("--n-rand-dirs", type=int, default=4, help="Norm-matched random directions per patched layer")
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
@@ -1573,6 +1623,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         n_perm=args.n_perm,
         n_rand=args.n_rand,
         layer_stride=args.layer_stride,
+        steer_stride=args.steer_stride,
         n_rand_dirs=args.n_rand_dirs,
         run_heads=not args.no_heads,
         run_generate=not args.no_generate,

@@ -34,12 +34,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run Conscription Override (v1) on Google Colab GPU")
     ap.add_argument("--model", required=True, help="HuggingFace repo id (e.g. google/gemma-2-9b-it)")
     ap.add_argument("--tag", required=True, help="Output subdir tag under results/conscription_override/<tag>")
-    ap.add_argument("--gpu", default="A100", choices=["T4", "L4", "G4", "A100", "H100"])
+    ap.add_argument("--gpu", default="auto", choices=["auto", "T4", "L4", "G4", "A100", "H100"])
     ap.add_argument("--high-mem", action="store_true")
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
     ap.add_argument("--opener-batch", type=int, default=6)
-    ap.add_argument("--layer-stride", type=int, default=2)
+    ap.add_argument("--layer-stride", type=int, default=4)
+    ap.add_argument("--steer-stride", type=int, default=7)
     ap.add_argument("--n-rand-dirs", type=int, default=4)
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
@@ -63,6 +64,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dtype", args.dtype,
         "--opener-batch", str(args.opener_batch),
         "--layer-stride", str(args.layer_stride),
+        "--steer-stride", str(args.steer_stride),
         "--n-rand-dirs", str(args.n_rand_dirs),
     ]
     if args.no_heads:
@@ -75,28 +77,44 @@ def main(argv: Sequence[str] | None = None) -> int:
     downloads = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
         (f"{remote_out}/stage2_checkpoint.json", out_dir / "stage2_checkpoint.json"),
+        (f"{remote_out}/stage3_checkpoint.json", out_dir / "stage3_checkpoint.json"),
         (f"{remote_out}/openers.jsonl", out_dir / "openers.jsonl"),
     ]
     if not args.no_generate:
         downloads.append((f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"))
 
-    cfg = ColabConfig(
-        gpu=args.gpu,
-        high_mem=args.high_mem,
-        auth=args.auth,
-        timeout_s=args.timeout,
-        config_path=pathlib.Path(f"/tmp/colab-lsx-{args.tag}.json"),
-    )
-    print(f"[colab] Launching {args.model} on {args.gpu} -> {out_dir}", flush=True)
-    res = run_session_job(
-        SCRIPT,
-        cfg=cfg,
-        session_name=f"lsx-co-{args.tag}",
-        uploads=[(GRID, "/content/conscription_claude_v2.json")],
-        downloads=downloads,
-        remote_env=remote_env,
-        script_args=script_args,
-    )
+    gpu_order = ["A100", "H100", "G4", "L4"] if args.gpu == "auto" else [args.gpu]
+    last_err: Exception | None = None
+    res = None
+    for gpu_choice in gpu_order:
+        cfg = ColabConfig(
+            gpu=gpu_choice,
+            high_mem=args.high_mem,
+            auth=args.auth,
+            timeout_s=args.timeout,
+            config_path=pathlib.Path(f"/tmp/colab-lsx-{args.tag}.json"),
+        )
+        print(f"[colab] Launching {args.model} on {gpu_choice} -> {out_dir}", flush=True)
+        try:
+            res = run_session_job(
+                SCRIPT,
+                cfg=cfg,
+                session_name=f"lsx-co-{args.tag}",
+                uploads=[(GRID, "/content/conscription_claude_v2.json")],
+                downloads=downloads,
+                remote_env=remote_env,
+                script_args=script_args,
+            )
+            break
+        except Exception as e:
+            last_err = e
+            if "HTTP 503" in str(e) and len(gpu_order) > 1:
+                print(f"[colab] {gpu_choice} returned 503 capacity error; trying next GPU...", flush=True)
+                continue
+            raise
+    if res is None and last_err is not None:
+        raise last_err
+    assert res is not None
     print(res.stdout)
     if res.stderr:
         print(res.stderr, file=sys.stderr)
