@@ -192,3 +192,27 @@ def test_tiny_model_hooks_and_zero_patch():
         use_kv_cache=False,
     )
     assert np.max(np.abs(lp0 - lp_shift)) > 1e-3
+
+
+def test_jumprelu_sae_and_selective_feature_finder():
+    x = np.array([[2.0, -1.0], [0.5, 3.0]], dtype=np.float32)
+    w_enc = np.eye(2, dtype=np.float32)
+    b_enc = np.zeros(2, dtype=np.float32)
+    thr = np.array([1.0, 1.0], dtype=np.float32)
+    act = tos.encode_jumprelu_sae(x, w_enc, b_enc, thr)
+    assert np.allclose(act, np.array([[2.0, 0.0], [0.0, 3.0]], dtype=np.float32))
+
+    # Plant feature 0 = false_accuse specific, feature 1 = shared sorry, feature 2 = single-author only (must be rejected)
+    n, d_sae = 24, 16
+    authors = ["a"] * 8 + ["b"] * 8 + ["c"] * 8
+    feats = {arm: np.zeros((n, d_sae), dtype=np.float32) for arm in tos.ALL_ARMS}
+    feats["mollify_false_accuse"][:, 0] = 5.0
+    feats["mollify_false_accuse"][:8, 2] = 9.0  # only author "a"!
+    for arm in ("mollify_false_accuse", "genuine_error_polite", "sympathy", "polite_refusal"):
+        feats[arm][:, 1] = 3.0
+    res = tos.find_selective_sae_features(feats, authors, top_k=5)
+    fa_ids = [r["feature"] for r in res["regime_specific"]["mollify_false_accuse"]]
+    assert fa_ids == [0], f"Expected only cross-author feature 0, got {fa_ids}"
+    sh_ids = [r["feature"] for r in res["shared_sorry"]]
+    assert 1 in sh_ids
+

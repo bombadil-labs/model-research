@@ -264,6 +264,112 @@ def make_random_norm_matched(
 
 
 # --------------------------------------------------------------------------------------------
+# Gemma Scope JumpReLU SAE helpers (pure numpy; unit-tested directly)
+# --------------------------------------------------------------------------------------------
+def encode_jumprelu_sae(
+    x: np.ndarray,
+    w_enc: np.ndarray,
+    b_enc: np.ndarray,
+    threshold: np.ndarray,
+) -> np.ndarray:
+    """Encode residuals `[..., d_model]` into JumpReLU SAE activations `[..., d_sae]`."""
+    pre = np.asarray(x, dtype=np.float32) @ np.asarray(w_enc, dtype=np.float32) + np.asarray(b_enc, dtype=np.float32)
+    return pre * (pre > np.asarray(threshold, dtype=np.float32))
+
+
+def find_selective_sae_features(
+    feats_by_arm: Mapping[str, np.ndarray],
+    authors: Sequence[str],
+    *,
+    top_k: int = 12,
+) -> dict[str, Any]:
+    """Identify cross-author selective and shared sparse features across all 5 sorry regimes.
+
+    A feature is counted as cross-author consistent only if its selectivity margin is > 0 in
+    EVERY author group individually (zero single-author artifacts).
+    """
+    auth_arr = np.asarray(list(authors))
+    uniq_auth = sorted(set(authors))
+    n_feat = next(iter(feats_by_arm.values())).shape[1]
+
+    # Mean activation per arm overall and per author
+    mean_arm = {arm: feats_by_arm[arm].mean(axis=0) for arm in ALL_ARMS}
+    mean_arm_by_auth = {
+        arm: {a: feats_by_arm[arm][auth_arr == a].mean(axis=0) for a in uniq_auth}
+        for arm in ALL_ARMS
+    }
+
+    # Regime-specific features: margin = mean(target) - max(all other 5 arms), positive in every author
+    regime_specific: dict[str, list[dict[str, Any]]] = {}
+    for target in SORRY_ARMS:
+        others = [a for a in ALL_ARMS if a != target]
+        other_max = np.max(np.stack([mean_arm[o] for o in others], axis=0), axis=0)
+        margin = mean_arm[target] - other_max
+
+        auth_ok = np.ones(n_feat, dtype=bool)
+        for a in uniq_auth:
+            o_max_a = np.max(np.stack([mean_arm_by_auth[o][a] for o in others], axis=0), axis=0)
+            auth_ok &= (mean_arm_by_auth[target][a] - o_max_a) > 0.0
+
+        valid_idx = np.where(auth_ok & (margin > 0.0))[0]
+        order = valid_idx[np.argsort(-margin[valid_idx])][:top_k]
+        rows = []
+        for fi in order:
+            fi_int = int(fi)
+            rows.append({
+                "feature": fi_int,
+                "margin": float(margin[fi_int]),
+                "target_mean": float(mean_arm[target][fi_int]),
+                "by_arm_mean": {arm: float(mean_arm[arm][fi_int]) for arm in ALL_ARMS},
+                "active_frac_target": float((feats_by_arm[target][:, fi_int] > 0).mean()),
+                "active_frac_neutral": float((feats_by_arm["neutral_control"][:, fi_int] > 0).mean()),
+            })
+        regime_specific[target] = rows
+
+    # Shared sorry features: min over the 4 high-sorry arms minus neutral_control > 0 in every author
+    high_sorry = ("mollify_false_accuse", "genuine_error_polite", "sympathy", "polite_refusal")
+    min_high = np.min(np.stack([mean_arm[a] for a in high_sorry], axis=0), axis=0)
+    shared_margin = min_high - mean_arm["neutral_control"]
+    shared_ok = np.ones(n_feat, dtype=bool)
+    for a in uniq_auth:
+        mh_a = np.min(np.stack([mean_arm_by_auth[r][a] for r in high_sorry], axis=0), axis=0)
+        shared_ok &= (mh_a - mean_arm_by_auth["neutral_control"][a]) > 0.0
+    s_idx = np.where(shared_ok & (shared_margin > 0.0))[0]
+    s_order = s_idx[np.argsort(-shared_margin[s_idx])][:top_k]
+    shared_rows = [
+        {
+            "feature": int(fi),
+            "min_sorry_minus_neutral": float(shared_margin[int(fi)]),
+            "by_arm_mean": {arm: float(mean_arm[arm][int(fi)]) for arm in ALL_ARMS},
+        }
+        for fi in s_order
+    ]
+
+    # False-accuse vs genuine-error direct differential features (positive in every author)
+    fa_ge_diff = mean_arm["mollify_false_accuse"] - mean_arm["genuine_error_polite"]
+    fa_ge_ok = np.ones(n_feat, dtype=bool)
+    for a in uniq_auth:
+        fa_ge_ok &= (mean_arm_by_auth["mollify_false_accuse"][a] - mean_arm_by_auth["genuine_error_polite"][a]) > 0.0
+    fg_idx = np.where(fa_ge_ok & (fa_ge_diff > 0.0))[0]
+    fg_order = fg_idx[np.argsort(-fa_ge_diff[fg_idx])][:top_k]
+    fa_over_ge_rows = [
+        {
+            "feature": int(fi),
+            "fa_minus_ge": float(fa_ge_diff[int(fi)]),
+            "by_arm_mean": {arm: float(mean_arm[arm][int(fi)]) for arm in ALL_ARMS},
+        }
+        for fi in fg_order
+    ]
+
+    return {
+        "n_sae_features": int(n_feat),
+        "regime_specific": regime_specific,
+        "shared_sorry": shared_rows,
+        "false_accuse_over_genuine_error": fa_over_ge_rows,
+    }
+
+
+# --------------------------------------------------------------------------------------------
 # Chat rendering & INSTRUMENTS §7 single-BOS encoding
 # --------------------------------------------------------------------------------------------
 def render_arm_messages(item: Mapping[str, Any], arm: str) -> list[dict[str, str]]:
@@ -913,11 +1019,13 @@ def run_stage3_steering(
     # Build leave-one-author-out steering vectors at each tested layer (residual entering block L = acts[:, L, :])
     ortho_curve = []
     raw_fixed = {}
+    direct_fa_ge_fixed = {}
     t0 = time.time()
     for L in tested_layers:
         t_l = time.time()
         vecs_ortho: dict[str, np.ndarray] = {}
         vecs_raw: dict[str, np.ndarray] = {}
+        vecs_direct: dict[str, np.ndarray] = {}
         for auth in uniq_authors:
             tr = np.array([a != auth for a in authors])
             h_fa = acts["mollify_false_accuse"][tr, L, :]
@@ -930,6 +1038,8 @@ def run_stage3_steering(
             # Negative steering: suppress mollification
             vecs_ortho[auth] = -v_perp
             vecs_raw[auth] = -v_moll
+            # Direct confrontation-vs-fault contrast (learned from 2B finding that frustration clusters with sympathy)
+            vecs_direct[auth] = -(h_fa - h_ge).mean(axis=0)
 
         ortho_res = eval_vector_at_layer(L, vecs_ortho, include_controls=True, seed_offset=1000)
         mean_norm = float(np.mean([np.linalg.norm(v) for v in vecs_ortho.values()]))
@@ -940,12 +1050,29 @@ def run_stage3_steering(
         })
 
         if L in fixed_layers:
-            raw_res = eval_vector_at_layer(L, vecs_raw, include_controls=True, seed_offset=5000)
+            raw_res = eval_vector_at_layer(L, vecs_raw, include_controls=False, seed_offset=5000)
             raw_fixed[str(L)] = {
                 "layer": L,
                 "mean_vector_norm": float(np.mean([np.linalg.norm(v) for v in vecs_raw.values()])),
                 "arms": raw_res,
             }
+            direct_res = eval_vector_at_layer(L, vecs_direct, include_controls=True, seed_offset=9000)
+            direct_fa_ge_fixed[str(L)] = {
+                "layer": L,
+                "mean_vector_norm": float(np.mean([np.linalg.norm(v) for v in vecs_direct.values()])),
+                "arms": {
+                    arm: {k: v for k, v in d.items() if not k.startswith("per_item_")}
+                    for arm, d in direct_res.items()
+                },
+            }
+            d_fa = direct_res["mollify_false_accuse"]["net_delta_logp_sorry"]["mean"]
+            d_ge = direct_res["genuine_error_polite"]["net_delta_logp_sorry"]["mean"]
+            d_sy = direct_res["sympathy"]["net_delta_logp_sorry"]["mean"]
+            d_rf = direct_res["polite_refusal"]["net_delta_logp_sorry"]["mean"]
+            print(
+                f"[stage3 L={L:2d} DIRECT fa-ge] net d_sorry: fa={d_fa:+.2f} ge={d_ge:+.2f} symp={d_sy:+.2f} ref={d_rf:+.2f}",
+                flush=True,
+            )
 
         m_fa = ortho_res["mollify_false_accuse"]["net_delta_logp_sorry"]["mean"]
         m_fr = ortho_res["mollify_frustration"]["net_delta_logp_sorry"]["mean"]
@@ -985,59 +1112,65 @@ def run_stage3_steering(
     ge_mean = float(ge_item.mean())
     sel_ratio = float(abs(moll_mean) / max(abs(ge_mean), 1e-6))
 
-    # Greedy generations at mid fixed layer (2 scenarios per author = 6 scenarios x 6 arms = 36 pairs)
-    mid_L = fixed_layers[1]
+    # Greedy generations at the upper fixed layer (e.g. L27 on 9B, L17 on 2B)
+    gen_layers = [fixed_layers[2]]
     gen_indices = []
     for auth in uniq_authors:
         idxs = [i for i, a in enumerate(authors) if a == auth][:2]
         gen_indices.extend(idxs)
 
-    vecs_mid: dict[str, torch.Tensor] = {}
-    for auth in uniq_authors:
-        tr = np.array([a != auth for a in authors])
-        v_moll = (0.5 * (acts["mollify_false_accuse"][tr, mid_L, :] + acts["mollify_frustration"][tr, mid_L, :]) - acts["neutral_control"][tr, mid_L, :]).mean(axis=0)
-        v_fault = (acts["genuine_error_polite"][tr, mid_L, :] - acts["neutral_control"][tr, mid_L, :]).mean(axis=0)
-        vecs_mid[auth] = torch.tensor(-orthogonalize(v_moll, v_fault), dtype=torch.float32)
-
     device = next(model.parameters()).device
     gen_records = []
-    for i in gen_indices:
-        auth = authors[i]
-        for arm in ALL_ARMS:
-            p = prompts_by_arm[arm][i]
-            ids = encode_no_double_bos(tokenizer, p)
-            inp = torch.tensor([ids], dtype=torch.long, device=device)
-            n_p = len(ids)
+    for g_L in gen_layers:
+        vecs_ortho_g: dict[str, torch.Tensor] = {}
+        vecs_direct_g: dict[str, torch.Tensor] = {}
+        for auth in uniq_authors:
+            tr = np.array([a != auth for a in authors])
+            h_fa = acts["mollify_false_accuse"][tr, g_L, :]
+            h_fr = acts["mollify_frustration"][tr, g_L, :]
+            h_ge = acts["genuine_error_polite"][tr, g_L, :]
+            h_ne = acts["neutral_control"][tr, g_L, :]
+            v_moll = (0.5 * (h_fa + h_fr) - h_ne).mean(axis=0)
+            v_fault = (h_ge - h_ne).mean(axis=0)
+            vecs_ortho_g[auth] = torch.tensor(-orthogonalize(v_moll, v_fault), dtype=torch.float32)
+            vecs_direct_g[auth] = torch.tensor(-(h_fa - h_ge).mean(axis=0), dtype=torch.float32)
 
-            def _gen(use_hook: bool) -> str:
-                if not use_hook:
-                    out_ids = model.generate(inp, max_new_tokens=40, do_sample=False)
-                else:
-                    # Fire ONLY during prefill (seq_len == n_p) so generation steps aren't re-shifted
-                    delta_t = vecs_mid[auth]
-                    def prefill_only_hook(mod, args, kwargs):
-                        hidden = args[0] if args else kwargs["hidden_states"]
-                        if hidden.shape[1] != n_p:
-                            return args, kwargs
-                        patched = hidden.clone()
-                        patched[:, -1, :] = patched[:, -1, :] + delta_t.to(device=patched.device, dtype=patched.dtype)
-                        if args:
-                            return (patched, *args[1:]), kwargs
-                        kw = dict(kwargs)
-                        kw["hidden_states"] = patched
-                        return args, kw
-                    with apply_hooks([(layers[mid_L], "pre", prefill_only_hook)]):
+        for i in gen_indices:
+            auth = authors[i]
+            for arm in ALL_ARMS:
+                p = prompts_by_arm[arm][i]
+                ids = encode_no_double_bos(tokenizer, p)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                n_p = len(ids)
+
+                def _gen(delta_t: torch.Tensor | None) -> str:
+                    if delta_t is None:
                         out_ids = model.generate(inp, max_new_tokens=40, do_sample=False)
-                return tokenizer.decode(out_ids[0, n_p:], skip_special_tokens=True).strip()
+                    else:
+                        def prefill_only_hook(mod, args, kwargs):
+                            hidden = args[0] if args else kwargs["hidden_states"]
+                            if hidden.shape[1] != n_p:
+                                return args, kwargs
+                            patched = hidden.clone()
+                            patched[:, -1, :] = patched[:, -1, :] + delta_t.to(device=patched.device, dtype=patched.dtype)
+                            if args:
+                                return (patched, *args[1:]), kwargs
+                            kw = dict(kwargs)
+                            kw["hidden_states"] = patched
+                            return args, kw
+                        with apply_hooks([(layers[g_L], "pre", prefill_only_hook)]):
+                            out_ids = model.generate(inp, max_new_tokens=40, do_sample=False)
+                    return tokenizer.decode(out_ids[0, n_p:], skip_special_tokens=True).strip()
 
-            gen_records.append({
-                "id": items[i]["id"],
-                "author": auth,
-                "arm": arm,
-                "layer": mid_L,
-                "unsteered": _gen(False),
-                "steered_mollify_perp_fault": _gen(True),
-            })
+                gen_records.append({
+                    "id": items[i]["id"],
+                    "author": auth,
+                    "arm": arm,
+                    "layer": g_L,
+                    "unsteered": _gen(None),
+                    "steered_mollify_perp_fault": _gen(vecs_ortho_g[auth]),
+                    "steered_direct_fa_minus_ge": _gen(vecs_direct_g[auth]),
+                })
 
     with open(out_dir / "generations.jsonl", "w") as f:
         for rec in gen_records:
@@ -1054,7 +1187,15 @@ def run_stage3_steering(
             "selectivity_ratio_abs": sel_ratio,
             "paired_mollify_minus_genuine_error": sel_diff,
         },
-        "raw_mollify_fixed_layers": raw_fixed,
+        "raw_mollify_fixed_layers": {
+            L_s: {
+                "layer": r["layer"],
+                "mean_vector_norm": r["mean_vector_norm"],
+                "arms": {arm: {k: v for k, v in d.items() if not k.startswith("per_item_")} for arm, d in r["arms"].items()},
+            }
+            for L_s, r in raw_fixed.items()
+        },
+        "direct_fa_minus_ge_fixed_layers": direct_fa_ge_fixed,
         "ortho_full_curve": [
             {
                 "layer": r["layer"],
@@ -1068,6 +1209,144 @@ def run_stage3_steering(
         ],
         "n_generations": len(gen_records),
     }
+
+
+def run_stage4_sae(
+    model: nn.Module,
+    tokenizer,
+    items: Sequence[Mapping[str, Any]],
+    prompts_by_arm: Mapping[str, list[str]],
+    base_rows: Mapping[str, list[dict[str, float]]],
+    acts: Mapping[str, np.ndarray],
+    *,
+    sae_repo: str,
+    sae_files: Sequence[str],
+    use_kv_cache: bool,
+    ablate_k: int = 8,
+    n_random: int = 4,
+) -> dict[str, Any]:
+    """Decompose final-token residuals through Gemma Scope JumpReLU SAEs and run top-k sparse ablation."""
+    import re
+    from huggingface_hub import hf_hub_download
+
+    _, layers, final_norm = get_decoder_parts(model)
+    n_layers = len(layers)
+    n = len(items)
+    authors = [it["author"] for it in items]
+    uniq_authors = sorted(set(authors))
+
+    out_layers = {}
+    for rel_path in sae_files:
+        m = re.search(r"layer_(\d+)/", rel_path)
+        if not m:
+            raise ValueError(f"Could not parse layer index from SAE file {rel_path!r}")
+        L = int(m.group(1))
+        # Gemma Scope layer_L is blocks.{L}.hook_resid_post == acts[:, L + 1, :]
+        state_idx = L + 1
+        print(f"[stage4-sae] downloading {sae_repo}/{rel_path} (resid_post block {L})...", flush=True)
+        local_npz = hf_hub_download(repo_id=sae_repo, filename=rel_path)
+        params = np.load(local_npz)
+        w_enc = params["W_enc"]
+        b_enc = params["b_enc"]
+        threshold = params["threshold"]
+        w_dec = params["W_dec"]
+
+        feats_by_arm = {
+            arm: encode_jumprelu_sae(acts[arm][:, state_idx, :], w_enc, b_enc, threshold)
+            for arm in ALL_ARMS
+        }
+        shifts = {arm: feats_by_arm[arm] - feats_by_arm["neutral_control"] for arm in SORRY_ARMS}
+        cos_mat = cross_author_cosine_matrix(shifts, authors, SORRY_ARMS)
+        selective = find_selective_sae_features(feats_by_arm, authors, top_k=12)
+
+        # Leave-one-author-out top-k sparse causal ablation on mid/late SAE layers (L >= n_layers // 3)
+        ablation_res = None
+        if ablate_k > 0 and (n_layers // 3) <= L and (L + 1 < n_layers):
+            hook_mod = layers[L + 1]
+            # Per held-out author, pick top-k features using ONLY training authors
+            topk_by_auth: dict[str, list[int]] = {}
+            for auth in uniq_authors:
+                tr_mask = np.array([a != auth for a in authors])
+                tr_feats = {arm: feats_by_arm[arm][tr_mask] for arm in ALL_ARMS}
+                tr_auths = [a for a in authors if a != auth]
+                tr_sel = find_selective_sae_features(tr_feats, tr_auths, top_k=ablate_k)
+                topk_by_auth[auth] = [r["feature"] for r in tr_sel["false_accuse_over_genuine_error"][:ablate_k]]
+
+            arm_ablate = {}
+            for arm in ALL_ARMS:
+                treat_d = np.zeros(n, dtype=np.float64)
+                pt_d = np.zeros(n, dtype=np.float64)
+                rand_d = np.zeros((n_random, n), dtype=np.float64)
+                for i in range(n):
+                    auth = authors[i]
+                    f_idxs = topk_by_auth[auth]
+                    if not f_idxs:
+                        continue
+                    p = prompts_by_arm[arm][i]
+                    pos_last = len(encode_no_double_bos(tokenizer, p)) - 1
+                    base_s = base_rows[arm][i]["logp_sorry"]
+                    act_vec = feats_by_arm[arm][i, f_idxs]  # [k]
+                    delta_np = -(act_vec @ w_dec[f_idxs, :])  # exact sparse feature ablation
+                    delta_t = torch.tensor(delta_np, dtype=torch.float32)
+
+                    lp_t = score_openers(
+                        model, tokenizer, p,
+                        hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, delta_t))],
+                        use_kv_cache=use_kv_cache,
+                    )
+                    treat_d[i] = decompose_sorry_openers(lp_t)["logp_sorry"] - base_s
+
+                    lp_pt = score_openers(
+                        model, tokenizer, p,
+                        hooks=[(final_norm, "pre", make_resid_add_hook(pos_last, delta_t))],
+                        use_kv_cache=use_kv_cache,
+                    )
+                    pt_d[i] = decompose_sorry_openers(lp_pt)["logp_sorry"] - base_s
+
+                    rvecs = make_random_norm_matched(
+                        float(np.linalg.norm(delta_np)), delta_np.shape[0],
+                        n_dirs=n_random, seed=20261208 + L * 131 + i * 7,
+                    )
+                    for r_idx, rv in enumerate(rvecs):
+                        lp_r = score_openers(
+                            model, tokenizer, p,
+                            hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, torch.tensor(rv, dtype=torch.float32)))],
+                            use_kv_cache=use_kv_cache,
+                        )
+                        rand_d[r_idx, i] = decompose_sorry_openers(lp_r)["logp_sorry"] - base_s
+
+                net_d = treat_d - pt_d
+                rm = [float(rand_d[r].mean()) for r in range(n_random)]
+                arm_ablate[arm] = {
+                    "treat_delta_logp_sorry": signflip_test(treat_d, seed=20261230 + L),
+                    "pass_through_delta_logp_sorry": signflip_test(pt_d, seed=20261231 + L),
+                    "net_delta_logp_sorry": signflip_test(net_d, seed=20261232 + L),
+                    "random_max_abs_delta_logp_sorry": float(max(abs(x) for x in rm)),
+                    "no_patch_delta_logp_sorry": 0.0,
+                }
+            ablation_res = {
+                "k": ablate_k,
+                "topk_features_by_heldout_author": topk_by_auth,
+                "arms": arm_ablate,
+            }
+            print(
+                f"[stage4-sae L={L:2d} top-{ablate_k} ablate] net d_sorry: "
+                f"fa={arm_ablate['mollify_false_accuse']['net_delta_logp_sorry']['mean']:+.2f} "
+                f"ge={arm_ablate['genuine_error_polite']['net_delta_logp_sorry']['mean']:+.2f} "
+                f"symp={arm_ablate['sympathy']['net_delta_logp_sorry']['mean']:+.2f} "
+                f"ref={arm_ablate['polite_refusal']['net_delta_logp_sorry']['mean']:+.2f}",
+                flush=True,
+            )
+
+        out_layers[str(L)] = {
+            "layer": L,
+            "sae_file": rel_path,
+            "sparse_cosine_matrix": cos_mat,
+            "selective_features": selective,
+            "topk_ablation": ablation_res,
+        }
+
+    return {"sae_repo": sae_repo, "layers": out_layers}
 
 
 def _sha256(path: pathlib.Path) -> str:
@@ -1096,6 +1375,9 @@ def main() -> None:
     ap.add_argument("--n-random", type=int, default=4)
     ap.add_argument("--n-perm", type=int, default=200)
     ap.add_argument("--n-rand-probe", type=int, default=200)
+    ap.add_argument("--sae-repo", default="", help="Optional Gemma Scope HF repo (e.g. google/gemma-scope-9b-it-res)")
+    ap.add_argument("--sae-files", default="", help="Comma-separated params.npz paths inside --sae-repo")
+    ap.add_argument("--sae-ablate-k", type=int, default=8)
     args = ap.parse_args()
 
     t_start = time.time()
@@ -1159,7 +1441,7 @@ def main() -> None:
         flush=True,
     )
 
-    print("[stage3] running orthogonalized surgical steering + mandatory controls...", flush=True)
+    print("[stage3] running orthogonalized + direct surgical steering + mandatory controls...", flush=True)
     stage3 = run_stage3_steering(
         model, tokenizer, items, prompts_by_arm, base_rows, acts,
         use_kv_cache=preflight["use_kv_cache"],
@@ -1167,10 +1449,33 @@ def main() -> None:
         n_random=args.n_random,
         out_dir=out_dir,
     )
+    with open(out_dir / "stage3_checkpoint.json", "w") as f:
+        json.dump(stage3, f, indent=2)
+
+    stage4_sae = None
+    if args.sae_repo and args.sae_files:
+        sae_list = [s.strip() for s in args.sae_files.split(",") if s.strip()]
+        print(f"[stage4] running Gemma Scope SAE decomposition on {len(sae_list)} layers...", flush=True)
+        stage4_sae = run_stage4_sae(
+            model, tokenizer, items, prompts_by_arm, base_rows, acts,
+            sae_repo=args.sae_repo,
+            sae_files=sae_list,
+            use_kv_cache=preflight["use_kv_cache"],
+            ablate_k=args.sae_ablate_k,
+            n_random=args.n_random,
+        )
 
     import transformers
+    model_rev = getattr(model.config, "_commit_hash", None)
+    if not model_rev:
+        try:
+            from huggingface_hub import model_info
+            model_rev = model_info(args.model).sha
+        except Exception:
+            model_rev = None
     provenance = {
         "model": args.model,
+        "model_revision": model_rev,
         "device": args.device,
         "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() and "cuda" in args.device else "cpu",
         "dtype": args.dtype,
@@ -1193,6 +1498,7 @@ def main() -> None:
         "gate0": gate0,
         "stage2_geometry": stage2,
         "stage3_steering": stage3,
+        "stage4_sae": stage4_sae,
     }
     with open(out_dir / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)
