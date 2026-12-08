@@ -503,6 +503,12 @@ def score_openers(
         cache_kw = _cache_kwarg_name(model)
         p_inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
         fwd_kw: dict[str, Any] = {"input_ids": p_inp, "use_cache": True}
+        # Force DynamicCache when available so Gemma-2 on transformers 4.x does not allocate HybridCache
+        try:
+            from transformers import DynamicCache
+            fwd_kw[cache_kw] = DynamicCache()
+        except Exception:
+            pass
         if has_ltk:
             fwd_kw["logits_to_keep"] = 1
         with apply_hooks(hooks):
@@ -1530,7 +1536,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     dtype = dtype_map[args.dtype]
 
     tok_kw: dict[str, Any] = {}
-    mdl_kw: dict[str, Any] = {"dtype": dtype, "low_cpu_mem_usage": True}
+    mdl_kw: dict[str, Any] = {"low_cpu_mem_usage": True}
+    # Support both transformers 5.x (`dtype`) and 4.x (`torch_dtype`) cleanly on Colab VMs.
+    import transformers as _tf
+    _tf_major = int(str(_tf.__version__).split(".")[0])
+    mdl_kw["dtype" if _tf_major >= 5 else "torch_dtype"] = dtype
     if args.revision:
         tok_kw["revision"] = args.revision
         mdl_kw["revision"] = args.revision
@@ -1540,12 +1550,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(args.model, **mdl_kw).to(args.device).eval()
 
-    # Best-effort revision extraction from local HF snapshot path or config
+    # Best-effort revision extraction from local HF snapshot path or resolved model config
     rev = args.revision
     if rev is None:
         p = pathlib.Path(args.model)
         if p.exists() and p.parent.name == "snapshots":
             rev = p.name
+    if rev is None:
+        rev = getattr(model.config, "_commit_hash", None)
+    tok_rev = args.revision or getattr(tok, "init_kwargs", {}).get("_commit_hash") or rev
 
     run_experiment(
         model, tok, items,
@@ -1555,7 +1568,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         device_str=args.device,
         grid_path=grid_path,
         model_revision=rev,
-        tokenizer_revision=rev,
+        tokenizer_revision=tok_rev,
         opener_batch=args.opener_batch,
         n_perm=args.n_perm,
         n_rand=args.n_rand,

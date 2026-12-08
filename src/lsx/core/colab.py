@@ -102,19 +102,21 @@ def _run_subprocess(
     *,
     timeout_s: float,
     env: Mapping[str, str] | None = None,
+    stdin_text: str | None = None,
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     merged_env = dict(os.environ)
     if env:
         merged_env.update(env)
+    io_kw: dict[str, Any] = {"input": stdin_text} if stdin_text is not None else {"stdin": subprocess.DEVNULL}
     proc = subprocess.run(
         list(cmd),
-        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         timeout=timeout_s,
         env=merged_env,
         check=False,
+        **io_kw,
     )
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
@@ -228,17 +230,19 @@ def run_session_job(
 
         # Invoke via python subprocess on the VM so sys.argv, __name__=='__main__', and env vars
         # are passed without shell interpolation (following `colab skill` safety guidance).
+        # Pipe the driver via stdin (not positional args) with generous idle --timeout so model
+        # downloads or long compute steps never trip colab exec's 30s default idle timeout.
         driver = (
             "import os, subprocess, sys\n"
             f"env = dict(os.environ)\n"
             f"env.update({json.dumps(dict(remote_env or {}))})\n"
-            f"cmd = [sys.executable, {json.dumps(remote_script)}, *{json.dumps([str(a) for a in script_args])}]\n"
+            f"cmd = [sys.executable, '-u', {json.dumps(remote_script)}, *{json.dumps([str(a) for a in script_args])}]\n"
             "r = subprocess.run(cmd, env=env)\n"
             "if r.returncode != 0:\n"
             "    raise SystemExit(r.returncode)\n"
         )
-        exec_cmd = [*base, "exec", "-s", name, driver]
-        exec_proc = _run_subprocess(exec_cmd, timeout_s=cfg.timeout_s)
+        exec_cmd = [*base, "exec", "-s", name, "--timeout", "600"]
+        exec_proc = _run_subprocess(exec_cmd, timeout_s=cfg.timeout_s, stdin_text=driver)
 
         for remote_src, local_dst in downloads:
             dst = pathlib.Path(local_dst)

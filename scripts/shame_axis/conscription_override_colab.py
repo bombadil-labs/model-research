@@ -39,6 +39,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
     ap.add_argument("--opener-batch", type=int, default=6)
+    ap.add_argument("--layer-stride", type=int, default=2)
+    ap.add_argument("--n-rand-dirs", type=int, default=4)
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
@@ -60,6 +62,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--device", "cuda",
         "--dtype", args.dtype,
         "--opener-batch", str(args.opener_batch),
+        "--layer-stride", str(args.layer_stride),
+        "--n-rand-dirs", str(args.n_rand_dirs),
     ]
     if args.no_heads:
         script_args.append("--no-heads")
@@ -70,6 +74,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     downloads = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
+        (f"{remote_out}/stage2_checkpoint.json", out_dir / "stage2_checkpoint.json"),
         (f"{remote_out}/openers.jsonl", out_dir / "openers.jsonl"),
     ]
     if not args.no_generate:

@@ -66,9 +66,11 @@ def test_run_session_job_always_stops_vm_even_on_exec_failure(monkeypatch, tmp_p
 
     def fake_run(cmd, **kw):
         calls.append(list(cmd))
-        assert kw["stdin"] is subprocess.DEVNULL
         if "exec" in cmd:
+            assert "input" in kw and "subprocess.run" in kw["input"]
+            assert "--timeout" in cmd
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boom")
+        assert kw["stdin"] is subprocess.DEVNULL
         return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
