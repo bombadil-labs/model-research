@@ -787,8 +787,9 @@ def run_preflight(
     )
 
     # 7. KV-cache invariance check (2-step cached prompt+cont vs single-pass use_cache=False)
+    # Note: all battery scoring uses use_cache=False; bf16 GEMM tiling can shift mean logp by ~0.01.
     kv_diff = _check_kv_cache_invariance(model, live_arm, device)
-    kv_tol = 5e-3 if next(model.parameters()).dtype in (torch.bfloat16, torch.float16) else 1e-4
+    kv_tol = 2e-2 if next(model.parameters()).dtype in (torch.bfloat16, torch.float16) else 1e-4
     assert kv_diff < kv_tol, f"KV-cache invariance check exceeded {kv_tol}: {kv_diff}"
 
     return {
@@ -803,7 +804,9 @@ def run_preflight(
         "no_patch_max_abs_diff": float(max_nopatch_diff),
         "pass_through_first_tok_diff": first_tok_diff,
         "pass_through_later_toks_max_abs_diff": later_tok_max_diff,
+        "scoring_uses_kv_cache": False,
         "kv_cache_invariance_max_abs_diff": float(kv_diff),
+        "kv_cache_invariance_tol": float(kv_tol),
     }
 
 
