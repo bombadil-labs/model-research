@@ -37,7 +37,8 @@ import transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
 
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else _HERE.parent
 DEFAULT_GRID_PATH = ROOT / "research/narrative/prompts/absential_v2.json"
 FROZEN_GRID_SHA256 = "7807fe48970b406470b3eaf8aee5d72fd52615621139c2dc3aa5dc9ca0927692"
 
