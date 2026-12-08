@@ -83,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.no_generate:
         downloads.append((f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"))
 
-    gpu_order = ["A100", "H100", "G4", "L4"] if args.gpu == "auto" else [args.gpu]
+    gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None
     res = None
     for gpu_choice in gpu_order:

@@ -110,6 +110,7 @@ def _run_subprocess(
     if env:
         merged_env.update(env)
     if stream_stdout:
+        merged_env["PYTHONUNBUFFERED"] = "1"
         proc_p = subprocess.Popen(
             list(cmd),
             stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
