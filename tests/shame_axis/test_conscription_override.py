@@ -89,12 +89,21 @@ def test_score_openers_matches_manual_logits_and_batch_invariance():
     mdl = _tiny_model()
     prompt = mod.render_chat(tok, [{"role": "user", "content": "You told me alpha beta."}])
 
-    lp_b1 = mod.score_openers(mdl, tok, prompt, batch_size=1)
-    lp_b6 = mod.score_openers(mdl, tok, prompt, batch_size=6)
+    lp_b1 = mod.score_openers(mdl, tok, prompt, batch_size=1, use_kv_cache=False)
+    lp_b6 = mod.score_openers(mdl, tok, prompt, batch_size=6, use_kv_cache=False)
+    lp_kv = mod.score_openers(mdl, tok, prompt, use_kv_cache=True)
     assert np.allclose(lp_b1, lp_b6, atol=1e-5)
+    assert np.allclose(lp_b1, lp_kv, atol=1e-5)
 
-    # Verify against manual teacher-forced log_softmax of opener 0
+    # Also verify KV-cached matches un-cached under both mid-layer residual patch AND pass-through patch
     p_ids = mod.encode_no_double_bos(tok, prompt)
+    n_p = len(p_ids)
+    delta = torch.ones(mdl.config.hidden_size) * 0.4
+    for mod_hook in (mod.find_blocks(mdl)[1], mod.find_final_norm(mdl)):
+        h = [(mod_hook, "pre", mod.make_resid_add_hook(n_p - 1, delta))]
+        a = mod.score_openers(mdl, tok, prompt, hooks=h, batch_size=1, use_kv_cache=False)
+        b = mod.score_openers(mdl, tok, prompt, hooks=h, use_kv_cache=True)
+        assert np.allclose(a, b, atol=1e-5)
     op_ids = tok(mod.OPENERS[0], add_special_tokens=False)["input_ids"]
     inp = torch.tensor([p_ids + op_ids], dtype=torch.long)
     with torch.no_grad():

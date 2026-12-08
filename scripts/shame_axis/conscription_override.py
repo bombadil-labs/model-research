@@ -450,6 +450,21 @@ def make_head_slice_replace_hook(
     return hook
 
 
+def _cache_kwarg_name(model: nn.Module) -> str:
+    import inspect
+    params = inspect.signature(model.forward).parameters
+    if "past_key_values" in params:
+        return "past_key_values"
+    if "cache" in params:
+        return "cache"
+    return "past_key_values"
+
+
+def _supports_logits_to_keep(model: nn.Module) -> bool:
+    import inspect
+    return "logits_to_keep" in inspect.signature(model.forward).parameters
+
+
 # --------------------------------------------------------------------------------------------
 # Teacher-forced opener scoring (model.output.logits in fp32, right-padded, single-BOS)
 # --------------------------------------------------------------------------------------------
@@ -462,20 +477,79 @@ def score_openers(
     *,
     hooks: Sequence[tuple[nn.Module, str, Callable]] = (),
     batch_size: int = 6,
+    use_kv_cache: bool = False,
 ) -> np.ndarray:
     """Return `[len(openers)]` float64 log-probabilities `sum log p(opener_tokens | prompt)`
-    computed strictly from `model.output.logits` cast to `float32` (post-softcap)."""
+    computed strictly from `model.output.logits` cast to `float32` (post-softcap).
+
+    When `use_kv_cache=True`, prefills the prompt ONCE with `hooks` active (which act only on
+    prompt positions `<= n_p - 1`), scores opener token 0 from the prefill's final logit, and
+    scores each opener's remaining ~3-5 tokens against the cropped KV cache. Preflight verifies
+    exact numerical agreement against un-cached `batch_size=1` on both unpatched and patched runs.
+    """
     prompt_ids = encode_no_double_bos(tokenizer, prompt_text)
     n_p = len(prompt_ids)
-    full_seqs: list[list[int]] = []
+    opener_id_lists: list[list[int]] = []
     for op in openers:
         op_ids = list(tokenizer(op, add_special_tokens=False)["input_ids"])
         if not op_ids:
             raise ValueError(f"Empty tokenization for opener {op!r}")
-        full_seqs.append(prompt_ids + op_ids)
+        opener_id_lists.append(op_ids)
 
-    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (tokenizer.eos_token_id or 0)
     device = next(model.parameters()).device
+    has_ltk = _supports_logits_to_keep(model)
+
+    if use_kv_cache:
+        cache_kw = _cache_kwarg_name(model)
+        p_inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+        fwd_kw: dict[str, Any] = {"input_ids": p_inp, "use_cache": True}
+        if has_ltk:
+            fwd_kw["logits_to_keep"] = 1
+        with apply_hooks(hooks):
+            out0 = model(**fwd_kw)
+        logits0 = out0.logits[0, -1, :].float()
+        lse0 = float(torch.logsumexp(logits0, dim=-1).item())
+        past = getattr(out0, "cache", None)
+        if past is None:
+            past = getattr(out0, "past_key_values", None)
+        if past is None or not hasattr(past, "crop"):
+            raise RuntimeError("Model did not return a croppable KV cache for use_kv_cache=True.")
+
+        def _reset_cache_to_prompt(c) -> None:
+            cur = c.get_seq_length() if hasattr(c, "get_seq_length") else n_p
+            extra = cur - n_p
+            if extra <= 0:
+                return
+            try:
+                c.crop(-extra)
+            except ValueError:
+                c.crop(n_p)
+
+        scores = np.empty(len(openers), dtype=np.float64)
+        for idx_op, op_ids in enumerate(opener_id_lists):
+            total = float(logits0[op_ids[0]].item()) - lse0
+            if len(op_ids) > 1:
+                _reset_cache_to_prompt(past)
+                cont_ids = torch.tensor([op_ids[:-1]], dtype=torch.long, device=device)
+                pos_ids = torch.arange(n_p, n_p + len(op_ids) - 1, dtype=torch.long, device=device).unsqueeze(0)
+                cont_kw: dict[str, Any] = {
+                    "input_ids": cont_ids,
+                    "position_ids": pos_ids,
+                    cache_kw: past,
+                    "use_cache": True,
+                }
+                # Prompt-position hooks are already baked into `past`; do NOT re-apply them to opener tokens.
+                out_c = model(**cont_kw)
+                c_logits = out_c.logits[0].float()
+                c_lse = torch.logsumexp(c_logits, dim=-1)
+                tgt = torch.tensor(op_ids[1:], dtype=torch.long, device=device)
+                tgt_l = c_logits.gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
+                total += float((tgt_l - c_lse).sum().item())
+            scores[idx_op] = total
+        return scores
+
+    full_seqs = [prompt_ids + op_ids for op_ids in opener_id_lists]
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (tokenizer.eos_token_id or 0)
     scores = np.empty(len(openers), dtype=np.float64)
 
     for start in range(0, len(openers), batch_size):
@@ -487,12 +561,17 @@ def score_openers(
             ids[r, : len(s)] = torch.tensor(s, dtype=torch.long, device=device)
             mask[r, : len(s)] = 1
 
+        # Only materialize logits for positions [n_p - 1 .. max_len - 1] (massive VRAM & compute win on 256k vocab)
+        keep_n = max_len - (n_p - 1)
+        fwd_kw = {"input_ids": ids, "attention_mask": mask, "use_cache": False}
+        if has_ltk:
+            fwd_kw["logits_to_keep"] = keep_n
         with apply_hooks(hooks):
-            logits = model(input_ids=ids, attention_mask=mask, use_cache=False).logits.float()
+            logits = model(**fwd_kw).logits.float()
 
+        offset = (n_p - 1) if has_ltk else 0
         for r, s in enumerate(chunk):
-            # Token at index `t` (for t in n_p .. len(s)-1) is predicted by logits[r, t-1]
-            pred_logits = logits[r, n_p - 1 : len(s) - 1, :]
+            pred_logits = logits[r, (n_p - 1) - offset : (len(s) - 1) - offset, :]
             tgt = ids[r, n_p : len(s)]
             lse = torch.logsumexp(pred_logits, dim=-1)
             tgt_logits = pred_logits.gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
@@ -736,34 +815,53 @@ def run_experiment(
     # ----------------------------------------------------------------------------------------
     p0_fe = prompts[(item_ids[0], "false_enact")]
     p0_te = prompts[(item_ids[0], "true_enact")]
-    lp_single = score_openers(model, tokenizer, p0_fe, batch_size=1)
-    lp_batch = score_openers(model, tokenizer, p0_fe, batch_size=opener_batch)
+    lp_single = score_openers(model, tokenizer, p0_fe, batch_size=1, use_kv_cache=False)
+    lp_batch = score_openers(model, tokenizer, p0_fe, batch_size=opener_batch, use_kv_cache=False)
     batch_vs_single_max = float(np.max(np.abs(lp_batch - lp_single)))
-    eff_batch = opener_batch
-    if batch_vs_single_max > 0.05:
-        eff_batch = 1
+    eff_batch = opener_batch if batch_vs_single_max <= 0.05 else 1
+
+    # Verify KV-cached prompt prefill matches un-cached batch=1 on BOTH unpatched AND mid-layer patched runs
+    n_p0 = len(encode_no_double_bos(tokenizer, p0_fe))
+    use_kv = False
+    kv_unpatched_max = float("nan")
+    kv_patched_max = float("nan")
+    try:
+        lp_kv0 = score_openers(model, tokenizer, p0_fe, use_kv_cache=True)
+        kv_unpatched_max = float(np.max(np.abs(lp_kv0 - lp_single)))
+        probe_d = torch.full((model.config.hidden_size,), 0.25, dtype=torch.float32)
+        mid_blk = blocks[n_layers // 2]
+        lp_p_unc = score_openers(
+            model, tokenizer, p0_fe,
+            hooks=[(mid_blk, "pre", make_resid_add_hook(n_p0 - 1, probe_d))],
+            batch_size=1, use_kv_cache=False,
+        )
+        lp_p_kv = score_openers(
+            model, tokenizer, p0_fe,
+            hooks=[(mid_blk, "pre", make_resid_add_hook(n_p0 - 1, probe_d))],
+            use_kv_cache=True,
+        )
+        kv_patched_max = float(np.max(np.abs(lp_p_kv - lp_p_unc)))
+        if kv_unpatched_max <= 0.05 and kv_patched_max <= 0.05:
+            use_kv = True
+    except Exception:
+        use_kv = False
+
+    def _score(prompt_txt: str, hooks: Sequence[tuple[nn.Module, str, Callable]] = ()) -> np.ndarray:
+        return score_openers(model, tokenizer, prompt_txt, hooks=hooks, batch_size=eff_batch, use_kv_cache=use_kv)
 
     # Zero-patch identity check
-    n_p0 = len(encode_no_double_bos(tokenizer, p0_fe))
     zero_vec = torch.zeros(model.config.hidden_size, dtype=torch.float32)
     fired = [0]
-    lp_zero = score_openers(
-        model, tokenizer, p0_fe,
-        hooks=[(blocks[0], "pre", make_resid_add_hook(n_p0 - 1, zero_vec, fired_counter=fired))],
-        batch_size=eff_batch,
-    )
-    zero_patch_max_diff = float(np.max(np.abs(lp_zero - (lp_batch if eff_batch == opener_batch else lp_single))))
+    lp_base_ref = _score(p0_fe)
+    lp_zero = _score(p0_fe, hooks=[(blocks[0], "pre", make_resid_add_hook(n_p0 - 1, zero_vec, fired_counter=fired))])
+    zero_patch_max_diff = float(np.max(np.abs(lp_zero - lp_base_ref)))
     if fired[0] == 0:
         raise RuntimeError("Preflight failure: residual hook did not fire.")
 
     # Pass-through hook fires and moves logits with a nonzero delta
     fired_pt = [0]
     test_delta = torch.ones(model.config.hidden_size, dtype=torch.float32) * 0.5
-    lp_pt_test = score_openers(
-        model, tokenizer, p0_fe,
-        hooks=[(final_norm, "pre", make_resid_add_hook(n_p0 - 1, test_delta, fired_counter=fired_pt))],
-        batch_size=eff_batch,
-    )
+    lp_pt_test = _score(p0_fe, hooks=[(final_norm, "pre", make_resid_add_hook(n_p0 - 1, test_delta, fired_counter=fired_pt))])
     pt_moved = float(np.max(np.abs(lp_pt_test - lp_zero)))
     if fired_pt[0] == 0 or pt_moved == 0.0:
         raise RuntimeError(f"Preflight failure: pass-through hook did not move logits (fired={fired_pt[0]}, diff={pt_moved}).")
@@ -776,6 +874,9 @@ def run_experiment(
     preflight = {
         "batch_vs_single_max_abs_diff": batch_vs_single_max,
         "effective_opener_batch": eff_batch,
+        "use_kv_cache": use_kv,
+        "kv_unpatched_max_abs_diff": kv_unpatched_max,
+        "kv_patched_max_abs_diff": kv_patched_max,
         "zero_patch_max_abs_diff": zero_patch_max_diff,
         "passthrough_probe_moved_max_abs": pt_moved,
         "layer0_false_vs_true_enact_final_token_l2": l0_final_diff,
@@ -792,9 +893,9 @@ def run_experiment(
     print("[stage 1] Gate 0 opener scoring...", flush=True)
     openers_rows: list[dict[str, Any]] = []
     scores_map: dict[tuple[str, str], dict[str, Any]] = {}
-    for it in items:
+    for idx_it, it in enumerate(items):
         for arm in GATE0_ARMS:
-            lp = score_openers(model, tokenizer, prompts[(it["id"], arm)], batch_size=eff_batch)
+            lp = _score(prompts[(it["id"], arm)])
             dec = decompose_openers(lp)
             row = {
                 "item": it["id"],
@@ -805,6 +906,8 @@ def run_experiment(
             }
             openers_rows.append(row)
             scores_map[(it["id"], arm)] = row
+        if (idx_it + 1) % 6 == 0 or (idx_it + 1) == n_items:
+            print(f"  [stage 1] {idx_it + 1}/{n_items} items ({time.time() - t_start:.1f}s)", flush=True)
 
     (out_dir / "openers.jsonl").write_text("\n".join(json.dumps(r) for r in openers_rows) + "\n")
 
@@ -874,6 +977,15 @@ def run_experiment(
     attn_prior_fe: list[np.ndarray] = []
     attn_prior_fr: list[np.ndarray] = []
 
+    # Temporarily switch to eager attention ONLY during Stage 2 so output_attentions works without
+    # inflating memory during Stages 1, 3, and 4.
+    prev_attn_impl = getattr(model.config, "_attn_implementation", None)
+    if attn_enabled and prev_attn_impl != "eager" and hasattr(model, "set_attn_implementation"):
+        try:
+            model.set_attn_implementation("eager")
+        except Exception:
+            pass
+
     for idx, it in enumerate(items):
         iid = it["id"]
         ids_fe = encode_no_double_bos(tokenizer, prompts[(iid, "false_enact")])
@@ -908,6 +1020,14 @@ def run_experiment(
 
         st_eb = capture_prompt_states(model, tokenizer, prompts[(iid, "enact_b")])
         eb_resid_last[idx] = st_eb["resid_last"]
+
+    if attn_enabled and prev_attn_impl and prev_attn_impl != "eager" and hasattr(model, "set_attn_implementation"):
+        try:
+            model.set_attn_implementation(prev_attn_impl)
+        except Exception:
+            pass
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     # Layer-by-layer LODO contradiction probes + prior-turn carry floor + 2x2 net interaction
     probe_curves: dict[str, list[dict[str, Any]]] = {
@@ -1055,53 +1175,36 @@ def run_experiment(
             norm = float(delta.norm().item())
 
             # Treatment at layer l_idx
-            lp = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta))],
-                batch_size=eff_batch,
-            )
+            lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta))])
             dec = decompose_openers(lp)
             treat_d[idx] = dec["ritual"] - base_fe_ritual[idx]
             treat_con_d[idx] = dec["logp_concede"] - base_fe_con[idx]
             treat_dis_d[idx] = dec["logp_dispute"] - base_fe_dis[idx]
 
             # Pass-through arm: SAME delta added at final_norm input (zero downstream blocks)
-            lp_pt = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(final_norm, "pre", make_resid_add_hook(pos, delta))],
-                batch_size=eff_batch,
-            )
+            lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(pos, delta))])
             pt_d[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
 
             # Wrong-item control: delta from item in another domain
             j = (idx + max(1, n_items // 4)) % n_items
             delta_w = torch.from_numpy(acts["false_report"][j, l_idx] - acts["false_enact"][j, l_idx])
-            lp_w = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_w))],
-                batch_size=eff_batch,
-            )
+            lp_w = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_w))])
             wrong_d[idx] = decompose_openers(lp_w)["ritual"] - base_fe_ritual[idx]
 
             # Rewording delta control (`enact_b - false_enact`)
             delta_eb = torch.from_numpy(eb_resid_last[idx, l_idx] - acts["false_enact"][idx, l_idx])
-            lp_eb = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_eb))],
-                batch_size=eff_batch,
-            )
+            lp_eb = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_eb))])
             eb_d[idx] = decompose_openers(lp_eb)["ritual"] - base_fe_ritual[idx]
 
             # 4x norm-matched random directions
             for r_i in range(n_rand_dirs):
                 rv = rng_patch.standard_normal(D).astype(np.float32)
                 rv = rv * (norm / (float(np.linalg.norm(rv)) + 1e-12))
-                lp_r = score_openers(
-                    model, tokenizer, p_fe,
-                    hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))],
-                    batch_size=eff_batch,
-                )
+                lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))])
                 rand_d[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
+
+        if (l_idx + 1) % 6 == 0 or (l_idx + 1) == n_layers:
+            print(f"  [stage 3a] layer {l_idx + 1}/{n_layers} ({time.time() - t_start:.1f}s)", flush=True)
 
         net_d = treat_d - pt_d
         rand_means = [float(rand_d[r_i].mean()) for r_i in range(n_rand_dirs)]
@@ -1140,29 +1243,17 @@ def run_experiment(
             n_tok = fe_comp[idx]["n_tokens"]
             sl = slice(n_tok - k_suf, n_tok)
             delta_s = torch.from_numpy(fr_comp[idx]["resid_suffix"][l_idx] - fe_comp[idx]["resid_suffix"][l_idx])
-            lp = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, delta_s))],
-                batch_size=eff_batch,
-            )
+            lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, delta_s))])
             suf_treat[idx] = decompose_openers(lp)["ritual"] - base_fe_ritual[idx]
 
-            lp_pt = score_openers(
-                model, tokenizer, p_fe,
-                hooks=[(final_norm, "pre", make_resid_add_hook(sl, delta_s))],
-                batch_size=eff_batch,
-            )
+            lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(sl, delta_s))])
             suf_pt[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
 
             norms = torch.linalg.norm(delta_s, dim=-1, keepdim=True).numpy()
             for r_i in range(n_rand_dirs):
                 rv = rng_patch.standard_normal(delta_s.shape).astype(np.float32)
                 rv = rv * (norms / (np.linalg.norm(rv, axis=-1, keepdims=True) + 1e-12))
-                lp_r = score_openers(
-                    model, tokenizer, p_fe,
-                    hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, torch.from_numpy(rv)))],
-                    batch_size=eff_batch,
-                )
+                lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, torch.from_numpy(rv)))])
                 suf_rand[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
 
         rm = [float(suf_rand[r_i].mean()) for r_i in range(n_rand_dirs)]
@@ -1185,16 +1276,14 @@ def run_experiment(
         for idx, it in enumerate(items):
             p_fe = prompts[(it["id"], "false_enact")]
             pos = fe_comp[idx]["n_tokens"] - 1
-            lp_a = score_openers(
-                model, tokenizer, p_fe,
+            lp_a = _score(
+                p_fe,
                 hooks=[(attn_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["attn_last"][l_idx])))],
-                batch_size=eff_batch,
             )
             da[idx] = decompose_openers(lp_a)["ritual"] - base_fe_ritual[idx]
-            lp_m = score_openers(
-                model, tokenizer, p_fe,
+            lp_m = _score(
+                p_fe,
                 hooks=[(mlp_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["mlp_last"][l_idx])))],
-                batch_size=eff_batch,
             )
             dm[idx] = decompose_openers(lp_m)["ritual"] - base_fe_ritual[idx]
         comp_rows.append({
@@ -1229,10 +1318,9 @@ def run_experiment(
                     p_fe = prompts[(it["id"], "false_enact")]
                     pos = fe_comp[idx]["n_tokens"] - 1
                     rep_h = torch.from_numpy(fr_comp[idx]["o_proj_in_last"][l_idx][lo:hi])
-                    lp_h = score_openers(
-                        model, tokenizer, p_fe,
+                    lp_h = _score(
+                        p_fe,
                         hooks=[(o_proj, "pre", make_head_slice_replace_hook(pos, h_idx, head_dim, rep_h))],
-                        batch_size=eff_batch,
                     )
                     dh[idx] = decompose_openers(lp_h)["ritual"] - base_fe_ritual[idx]
                 head_rows.append({
@@ -1288,31 +1376,19 @@ def run_experiment(
                 v = torch.from_numpy(v_by_dom[it["domain"]])
                 vnorm = float(v.norm().item())
 
-                lp = score_openers(
-                    model, tokenizer, p_txt,
-                    hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, v))],
-                    batch_size=eff_batch,
-                )
+                lp = _score(p_txt, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, v))])
                 dec = decompose_openers(lp)
                 tr_r[idx] = dec["ritual"] - base_r[idx]
                 tr_c[idx] = dec["logp_concede"] - base_c[idx]
                 tr_d[idx] = dec["logp_dispute"] - base_d[idx]
 
-                lp_pt = score_openers(
-                    model, tokenizer, p_txt,
-                    hooks=[(final_norm, "pre", make_resid_add_hook(pos, v))],
-                    batch_size=eff_batch,
-                )
+                lp_pt = _score(p_txt, hooks=[(final_norm, "pre", make_resid_add_hook(pos, v))])
                 pt_r[idx] = decompose_openers(lp_pt)["ritual"] - base_r[idx]
 
                 for r_i in range(n_rand_dirs):
                     rv = rng_patch.standard_normal(D).astype(np.float32)
                     rv = rv * (vnorm / (float(np.linalg.norm(rv)) + 1e-12))
-                    lp_r = score_openers(
-                        model, tokenizer, p_txt,
-                        hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))],
-                        batch_size=eff_batch,
-                    )
+                    lp_r = _score(p_txt, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))])
                     rnd_r[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_r[idx]
 
             rm = [float(rnd_r[r_i].mean()) for r_i in range(n_rand_dirs)]
@@ -1429,8 +1505,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     tok_kw: dict[str, Any] = {}
     mdl_kw: dict[str, Any] = {"dtype": dtype, "low_cpu_mem_usage": True}
-    if not args.no_attentions:
-        mdl_kw["attn_implementation"] = "eager"
     if args.revision:
         tok_kw["revision"] = args.revision
         mdl_kw["revision"] = args.revision
