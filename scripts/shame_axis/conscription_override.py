@@ -1595,10 +1595,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         tok_kw["revision"] = args.revision
         mdl_kw["revision"] = args.revision
 
+    print(f"[load] loading {args.model} ({args.dtype} on {args.device}, transformers {_tf.__version__})...", flush=True)
     tok = AutoTokenizer.from_pretrained(args.model, **tok_kw)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(args.model, **mdl_kw).to(args.device).eval()
+    print(f"[load] model ready on {next(model.parameters()).device}", flush=True)
 
     # Best-effort revision extraction from local HF snapshot path or resolved model config
     rev = args.revision

@@ -104,6 +104,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 downloads=downloads,
                 remote_env=remote_env,
                 script_args=script_args,
+                stream_output=True,
             )
             break
         except Exception as e:

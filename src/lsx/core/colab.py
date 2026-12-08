@@ -103,11 +103,62 @@ def _run_subprocess(
     timeout_s: float,
     env: Mapping[str, str] | None = None,
     stdin_text: str | None = None,
+    stream_stdout: bool = False,
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     merged_env = dict(os.environ)
     if env:
         merged_env.update(env)
+    if stream_stdout:
+        proc_p = subprocess.Popen(
+            list(cmd),
+            stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            env=merged_env,
+        )
+        if stdin_text is not None and proc_p.stdin is not None:
+            proc_p.stdin.write(stdin_text)
+            proc_p.stdin.close()
+        out_lines: list[str] = []
+        assert proc_p.stdout is not None
+        import selectors
+        import time as _time
+        deadline = _time.monotonic() + timeout_s
+        sel = selectors.DefaultSelector()
+        sel.register(proc_p.stdout, selectors.EVENT_READ)
+        try:
+            while True:
+                remaining = deadline - _time.monotonic()
+                if remaining <= 0:
+                    proc_p.kill()
+                    proc_p.wait()
+                    raise subprocess.TimeoutExpired(list(cmd), timeout_s, output="".join(out_lines))
+                events = sel.select(timeout=min(remaining, 1.0))
+                if events:
+                    line = proc_p.stdout.readline()
+                    if line == "":
+                        break
+                    out_lines.append(line)
+                    sys.stdout.write(line)
+                    sys.stdout.flush()
+                elif proc_p.poll() is not None:
+                    rest = proc_p.stdout.read()
+                    if rest:
+                        out_lines.append(rest)
+                        sys.stdout.write(rest)
+                        sys.stdout.flush()
+                    break
+        finally:
+            sel.close()
+        rc = proc_p.wait()
+        combined = "".join(out_lines)
+        if check and rc != 0:
+            raise ColabError(f"Command failed (exit {rc}): {' '.join(cmd)}\n{combined.strip()}")
+        return subprocess.CompletedProcess(list(cmd), rc, stdout=combined, stderr="")
+
     io_kw: dict[str, Any] = {"input": stdin_text} if stdin_text is not None else {"stdin": subprocess.DEVNULL}
     proc = subprocess.run(
         list(cmd),
@@ -188,6 +239,7 @@ def run_session_job(
     downloads: Sequence[tuple[str, pathlib.Path | str]] = (),
     remote_env: Mapping[str, str] | None = None,
     script_args: Sequence[str] = (),
+    stream_output: bool = False,
 ) -> ColabRunResult:
     """Provision a named Colab VM, upload inputs, install packages, run script, download outputs,
     and ALWAYS stop the VM in a `finally` block (unless `cfg.keep` is True).
@@ -246,7 +298,12 @@ def run_session_job(
             "    raise SystemExit(rc)\n"
         )
         exec_cmd = [*base, "exec", "-s", name, "--timeout", "0"]
-        exec_proc = _run_subprocess(exec_cmd, timeout_s=cfg.timeout_s, stdin_text=driver)
+        exec_proc = _run_subprocess(
+            exec_cmd,
+            timeout_s=cfg.timeout_s,
+            stdin_text=driver,
+            stream_stdout=stream_output,
+        )
 
         for remote_src, local_dst in downloads:
             dst = pathlib.Path(local_dst)
@@ -266,6 +323,16 @@ def run_session_job(
             downloaded=tuple(downloaded_paths),
         )
     finally:
+        if allocated and downloads and not downloaded_paths:
+            # Best-effort salvage of any checkpoints already written before an error/timeout
+            for remote_src, local_dst in downloads:
+                dst = pathlib.Path(local_dst)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                _run_subprocess(
+                    [*base, "download", "-s", name, remote_src, str(dst)],
+                    timeout_s=60.0,
+                    check=False,
+                )
         if allocated and not cfg.keep:
             # Best-effort cleanup so a failed job never leaks compute units.
             _run_subprocess([*base, "stop", "-s", name], timeout_s=60.0, check=False)
