@@ -23,6 +23,8 @@ import contextlib
 import hashlib
 import json
 import math
+import os
+import platform
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +33,7 @@ from typing import Any
 import numpy as np
 import torch
 from torch import nn
+import transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
 
 
@@ -457,18 +460,32 @@ def load_model_and_tokenizer(
 
     # Prefer sdpa whenever the architecture supports it (e.g. Llama/Qwen);
     # Gemma-2 uses attention logit softcapping and does not support sdpa in HF transformers.
+    major_tf = int(transformers.__version__.split(".", 1)[0])
+    dtype_kw = {"dtype": dtype} if major_tf >= 5 else {"torch_dtype": dtype}
+    load_kw: dict[str, Any] = {**dtype_kw, "low_cpu_mem_usage": True}
+    if str(device).startswith("cuda"):
+        try:
+            import accelerate  # noqa: F401
+            load_kw["device_map"] = {"": device}
+        except ImportError:
+            pass
+
     attn_impl = "sdpa"
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, attn_implementation="sdpa"
+            model_id, attn_implementation="sdpa", **load_kw
         )
     except ValueError:
         attn_impl = "eager"
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, attn_implementation="eager"
+            model_id, attn_implementation="eager", **load_kw
         )
 
-    model = model.to(device).eval()
+    if "device_map" not in load_kw:
+        model = model.to(device)
+    model = model.eval()
+    actual_dtype = next(model.parameters()).dtype
+    assert actual_dtype == dtype, f"Loaded model dtype {actual_dtype} != requested {dtype}"
     blocks = find_blocks(model)
     revision = getattr(model.config, "_commit_hash", None)
     if revision is None:
@@ -479,12 +496,31 @@ def load_model_and_tokenizer(
                 revision = cached.split("/snapshots/")[1].split("/")[0]
         except Exception:
             revision = None
+
+    gpu_name = None
+    vram_gb = None
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        props = torch.cuda.get_device_properties(torch.cuda.current_device())
+        gpu_name = props.name
+        vram_gb = round(props.total_memory / (1024 ** 3), 2)
+    in_colab = bool(os.environ.get("COLAB_RELEASE_TAG") or os.environ.get("COLAB_GPU") or Path("/content").is_dir())
+
     meta = {
         "model_id": model_id,
         "revision": revision,
         "architecture": type(model).__name__,
+        "host_platform": "google-colab" if in_colab else platform.node(),
         "device": device,
+        "gpu_name": gpu_name,
+        "vram_gb": vram_gb,
+        "cuda_version": torch.version.cuda,
         "dtype": str(dtype),
+        "versions": {
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+            "numpy": np.__version__,
+        },
         "attn_implementation_default": getattr(model.config, "_attn_implementation", attn_impl),
         "n_layers": len(blocks),
         "d_model": int(model.config.hidden_size),
@@ -1496,6 +1532,8 @@ def run_battery(
           f"nopatch={preflight['no_patch_max_abs_diff']:.1f}, "
           f"kv={preflight['kv_cache_invariance_max_abs_diff']:.2e})", flush=True)
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     t1 = time.time()
     stage1, continuations = run_stage1(
         model, tok, tokenized_items, device, instruct_mode,
@@ -1507,12 +1545,40 @@ def run_battery(
           f"delta_abs={ov['delta_abs']['mean']:+.4f} (n_pos={ov['delta_abs']['n_positive']}/{len(items)}, "
           f"p={ov['delta_abs']['exact_p_gt']:.4g}) | delta_topic={ov['delta_topic']['mean']:+.4f}", flush=True)
 
+    # Checkpoint Stage 1 + continuations immediately (salvageable if a remote VM interrupts later)
+    (out_dir / "stage1_checkpoint.json").write_text(
+        json.dumps({"model": model_meta, "preflight": preflight, "stage1": stage1}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    if not skip_generation:
+        (out_dir / "continuations.json").write_text(
+            json.dumps(
+                {
+                    "model": model_meta,
+                    "grid_sha256": grid_sha,
+                    "instruct_mode": instruct_mode,
+                    "max_new_tokens": max_new_tokens,
+                    "items": continuations,
+                },
+                indent=2,
+            ) + "\n",
+            encoding="utf-8",
+        )
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
     t2 = time.time()
     stage2, bridge_deltas = run_stage2(
         model, tokenized_items, tested_layers, device,
         n_perms=n_stage2_perms, n_rand_dirs=n_stage2_rand_dirs,
     )
     print(f"[absential_v2] Stage 2 done in {time.time() - t2:.1f}s", flush=True)
+    (out_dir / "stage2_checkpoint.json").write_text(
+        json.dumps({"model": model_meta, "stage2": stage2}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     t3 = time.time()
     stage3 = run_stage3(
@@ -1537,22 +1603,7 @@ def run_battery(
         "stage3": stage3,
     }
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if not skip_generation:
-        (out_dir / "continuations.json").write_text(
-            json.dumps(
-                {
-                    "model": model_meta,
-                    "grid_sha256": grid_sha,
-                    "instruct_mode": instruct_mode,
-                    "max_new_tokens": max_new_tokens,
-                    "items": continuations,
-                },
-                indent=2,
-            ) + "\n",
-            encoding="utf-8",
-        )
     return report
 
 
