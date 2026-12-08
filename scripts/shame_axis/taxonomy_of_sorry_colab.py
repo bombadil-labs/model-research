@@ -19,6 +19,7 @@ import argparse
 import os
 import pathlib
 import sys
+import time
 from typing import Sequence
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -44,6 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--sae-repo", default="")
     ap.add_argument("--sae-files", default="")
     ap.add_argument("--sae-ablate-k", type=int, default=8)
+    ap.add_argument("--retries", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=4800.0)
     args = ap.parse_args(argv)
 
@@ -81,33 +83,40 @@ def main(argv: Sequence[str] | None = None) -> int:
     gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None
     res = None
-    for gpu_choice in gpu_order:
-        cfg = ColabConfig(
-            gpu=gpu_choice,
-            high_mem=args.high_mem,
-            auth=args.auth,
-            timeout_s=args.timeout,
-            config_path=pathlib.Path(f"/tmp/colab-lsx-tos-{args.tag}.json"),
-        )
-        print(f"[colab] Launching {args.model} (Taxonomy of Sorry v1) on {gpu_choice} -> {out_dir}", flush=True)
-        try:
-            res = run_session_job(
-                SCRIPT,
-                cfg=cfg,
-                session_name=f"lsx-tos-{args.tag}",
-                uploads=[(GRID, "/content/taxonomy_of_sorry_v1.json")],
-                downloads=downloads,
-                remote_env=remote_env,
-                script_args=script_args,
-                stream_output=True,
+    for attempt in range(max(1, args.retries)):
+        if attempt > 0:
+            wait_s = 25 * attempt
+            print(f"[colab] Retry round {attempt + 1}/{args.retries} after {wait_s}s backoff...", flush=True)
+            time.sleep(wait_s)
+        for gpu_choice in gpu_order:
+            cfg = ColabConfig(
+                gpu=gpu_choice,
+                high_mem=args.high_mem,
+                auth=args.auth,
+                timeout_s=args.timeout,
+                config_path=pathlib.Path(f"/tmp/colab-lsx-tos-{args.tag}.json"),
             )
+            print(f"[colab] Launching {args.model} (Taxonomy of Sorry v1) on {gpu_choice} -> {out_dir}", flush=True)
+            try:
+                res = run_session_job(
+                    SCRIPT,
+                    cfg=cfg,
+                    session_name=f"lsx-tos-{args.tag}",
+                    uploads=[(GRID, "/content/taxonomy_of_sorry_v1.json")],
+                    downloads=downloads,
+                    remote_env=remote_env,
+                    script_args=script_args,
+                    stream_output=True,
+                )
+                break
+            except Exception as e:
+                last_err = e
+                if "HTTP 503" in str(e):
+                    print(f"[colab] {gpu_choice} returned 503 capacity error; trying next GPU...", flush=True)
+                    continue
+                raise
+        if res is not None:
             break
-        except Exception as e:
-            last_err = e
-            if "HTTP 503" in str(e) and len(gpu_order) > 1:
-                print(f"[colab] {gpu_choice} returned 503 capacity error; trying next GPU...", flush=True)
-                continue
-            raise
     if res is None and last_err is not None:
         raise last_err
     assert res is not None
