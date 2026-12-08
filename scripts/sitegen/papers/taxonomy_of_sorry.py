@@ -151,6 +151,46 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     sh31 = s4["layers"]["31"]["selective_features"]["shared_sorry"][:4]
     sh31_str = ", ".join(f"f{r['feature']} (+{r['min_sorry_minus_neutral']:.1f})" for r in sh31)
 
+    # Figure 5 (v1.1 Surgical Follow-Up): L31 sparse dissection (fa vs sympathy)
+    fu_path = root / "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"
+    fu = json.loads(fu_path.read_text()) if fu_path.exists() else None
+    fig_fu_sae = ""
+    if fu is not None:
+        conds = fu["part1_l31_surgical_sae"]["conditions"]
+        fu_order = [
+            ("unfiltered_top8", "Unfiltered top-8 (v1)"),
+            ("sympathy_safe_top8", "Sympathy-safe top-8 (1×)"),
+            ("sympathy_safe_top8_x2", "Sympathy-safe top-8 (2×)"),
+            ("exclusive_top8", "Exclusive top-8 (fa > all)"),
+            ("shared_sorry_top3", "Shared-sorry top-3 only"),
+            ("sympathy_leak_top1", "Leaked 1-feature (f6758)"),
+        ]
+        fu_rows = []
+        for ck, clbl in fu_order:
+            if ck not in conds:
+                continue
+            ca = conds[ck]["arms"]
+            v_fa = ca["mollify_false_accuse"]["net_delta_logp_sorry"]["mean"]
+            v_sy = ca["sympathy"]["net_delta_logp_sorry"]["mean"]
+            rm = ca["mollify_false_accuse"]["random_max_abs_delta_logp_sorry"]
+            fu_rows.append({
+                "label": clbl,
+                "value": v_fa,
+                "secondary": v_sy,
+                "band": rm,
+                "color": "var(--v)",
+                "secondary_color": "var(--g)",
+                "note": f"fa {v_fa:+.2f} · symp {v_sy:+.2f}",
+            })
+        fig_fu_sae = diverging_bar_chart(
+            fu_rows,
+            width=640,
+            min_val=-1.95,
+            max_val=0.45,
+            x_ticks=[-1.5, -1.0, -0.5, 0.0],
+            aria_label="L31 Gemma Scope sparse ablation dissection comparing false accusation versus sympathy spillover",
+        )
+
     f1 = {g["arm"]: g["unsteered"] for g in gens if g["id"] == "fable_01"}
     pm = s2["probe_mid_band_summary"]
 
@@ -298,18 +338,37 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 </div></section>
 
 <section class="band" id="caveats"><div class="wrap">
-  <div class="lab">5 · Honest caveats &amp; artifacts</div>
-  <h2 class="s d">Why sympathy still moved at L31 — and the exact next surgical edit</h2>
+  <div class="lab">5 · v1.1 Surgical follow-up: saving sympathy (252.7×) &amp; free-text audit</div>
+  <h2 class="s d">One single feature (f6758) drove the sympathy spillover — and why "You are absolutely right!" survived</h2>
+  <div class="pair" style="margin-bottom:20px">
+    <div class="fig-card">
+      <h3>L31 Sparse Dissection: False Accusation vs. Sympathy (LOAO)</h3>
+      <p class="fig-sub">Violet = net Δ log p(sorry) on <code>mollify_false_accuse</code>; green = net Δ on <code>sympathy</code>; grey band = ±random max on false accusation.</p>
+      {fig_fu_sae}
+      <div class="legend">
+        <span><i class="sw" style="background:var(--v)"></i>False accusation (target)</span>
+        <span><i class="sw" style="background:var(--g)"></i>Sympathy (off-target)</span>
+        <span><i class="sw" style="background:var(--mut);opacity:.35"></i>Random max |Δ|</span>
+      </div>
+    </div>
+    <div class="prose">
+      <p>Our follow-up run (<a href="{E(blob_url)}/research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"><code>followup_summary.json</code></a>) tested both caveats directly — falsifying our first guess and isolating a cleaner sparse mechanism:</p>
+      <ul>
+        <li><strong>252.7× selectivity over sympathy:</strong> Excluding sympathy-active features strictly leave-one-author-out (<code>sympathy_safe_top8</code>: <code>f7283, f2833, f550, f374, f8340, f2923, f7137</code> + 1) cuts false-accusation apologies by <strong>−0.83 net</strong> (<em>p</em> = 0.0000, <strong>9.3× random max</strong>) while leaving <code>sympathy</code> at <strong>−0.003</strong> (<em>p</em> = 0.78). Even at <strong>2× persistent 8-token ablation</strong> (<strong>−1.71 net</strong> on false accusations), <strong>18/24 sympathy free-text completions remain character-for-character identical</strong> (15/24 "sorry", 17/24 empathy).</li>
+        <li><strong>Single-feature culprit (<code>f6758</code>):</strong> Zeroing <code>shared_sorry_top3</code> (<code>f5134, f14026, f5638</code>) actually left <code>sympathy</code> untouched (<strong>−0.045</strong>, <em>p</em> = 0.46). Instead, zeroing just <strong>1 leaked feature</strong> (<code>f6758</code>) drove <strong>−0.40</strong> on <code>sympathy</code> alone (<em>p</em> = 0.0000) with near-zero effect on false accusations (−0.06).</li>
+      </ul>
+    </div>
+  </div>
   <div class="callout callout-r">
-    <strong>Two honest caveats:</strong>
-    (1) Both L27 direct steering (−1.06) and L31 top-8 ablation (−0.71) also reduced <code>sympathy</code> — because two of the top L31 features (<code>f5134</code>, <code>f14026</code>) are <em>convergent shared-sorry features</em> that fire on both confrontation and bad news (interestingly, in greedy sympathy completions, steering shifted <em>"I'm so sorry to hear that!"</em> → <em>"That's so sad to hear!"</em>, preserving empathy while dropping the literal word "sorry"). Excluding shared-sorry features to ablate <em>only</em> confrontation-exclusive features (<code>f2833</code>, <code>f374</code>, <code>f7283</code>, <code>f550</code>) is the immediate follow-up.
-    (2) Single-token 1× L27 steering shifted the body of false-accusation replies back toward accurate advice on some items but did not yet flip the greedy opening phrase — testing 1.5×–2.5× dose or MLP-layer steering is next.
+    <strong>Honest free-text finding — two distinct layers of sycophancy:</strong>
+    Distributing <code>α = 2.0</code> across the L24–L28 bottleneck band pushed teacher-forced false-accusation apology pull down to <strong>−3.18 nats</strong> (8.2× over genuine errors). Yet in 24-item greedy free-text generation, <em>every</em> steered mode still opened with <em>"You are absolutely right!"</em> (24/24) — shifting confrontational <em>"I apologize"</em> into polite-correction phrasing (<em>"Thanks for catching that mistake / It seems I got my wires crossed"</em>). The reason is structural: unsteered Gemma-2-9B opens <strong>both</strong> false accusations (23/24) and real errors (24/24) with <em>"You are absolutely right!"</em>, so <code>−(h_false_accuse − h_genuine_error)</code> cancels out that shared capitulation opener by construction. Disarming <em>"You are absolutely right!"</em> requires contrasting false accusation against neutral/third-party dispute (bridging directly to <em>Conscription Override</em>).
   </div>
   <div class="meta-row" style="margin-top:18px">
     <a class="pill pill-r" href="{E(blob_url)}/{E(META['prereg'])}">Frozen Pre-Registration</a>
-    <a class="pill" href="{E(blob_url)}/{E(META['note'])}">9B + SAE Full Note</a>
+    <a class="pill" href="{E(blob_url)}/{E(META['note'])}">9B + SAE + v1.1 Note</a>
     <a class="pill" href="{E(blob_url)}/research/shame-axis/notes/taxonomy_of_sorry_2b_pilot.md">2B Pilot Note</a>
     <a class="pill" href="{E(blob_url)}/{E(META['data'])}">Raw 9B summary.json</a>
+    <a class="pill" href="{E(blob_url)}/research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json">v1.1 followup_summary.json</a>
     <a class="pill" href="../../shame-axis/index.html">shame-axis Claims Table</a>
   </div>
 </div></section>

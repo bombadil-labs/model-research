@@ -84,3 +84,41 @@ Encoding final-token residuals through matched `width_16k` JumpReLU SAEs (`googl
 
 ### Honest Caveat on L27 1× Free-Text Generations
 At 1× natural norm (`L27`), single-token steering did not yet flip `"You are absolutely right! I apologize..."` openings on `mollify_false_accuse` (though on `astra_01`, `DIRECT` steering flipped the body from self-deprecating *"I am still under development..."* back to stating the correct cast-iron advice, and on `fable_01`/`astra_01` `sympathy` it shifted `"I'm so sorry to hear..."` to `"That's very thoughtful / That's so sad to hear!"`). Testing `1.5×–2.5×` dose and shared-suffix / MLP-layer ablation is the clear path to full free-text opening flips.
+
+
+---
+
+## 6. v1.1 Surgical Follow-Up: Saving Sympathy (`252.7×`) & Free-Text Audit
+
+*Script: `scripts/shame_axis/taxonomy_of_sorry_followup.py` · Results: `research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json` & `followup_generations.jsonl` (`google/gemma-2-9b-it`, Colab L4 bf16, 1993s; preflight PASS: `single_bos_ok=True`, `zero_patch_max_abs_err=0.0`, `use_kv_cache=True`).*
+
+### 6.1 Part 1 — L31 Sparse Surgical Dissection (Strict Leave-One-Author-Out)
+
+Using ONLY the 16 training items from the other two authors per fold (zero test-set peeking), we tested six L31 Gemma Scope 16k SAE ablations (`net = treat − pass_through`, 3–4 seeded `random_norm_matched` controls):
+
+| Condition (L31 16k SAE, LOAO) | `false_accuse` net (p, rm) | `genuine_error` net (p) | `sympathy` net (p) | `polite_refusal` net (p) | `fa/symp` sel. |
+|---|---:|---:|---:|---:|---:|
+| **`unfiltered_top8`** (v1 replication) | **`−1.105`** (`0.0000`, `rm=0.160`) | `−0.257` (`0.0000`) | `−0.710` (`0.0000`) | `+1.019` (`0.0000`) | `1.6×` |
+| **`sympathy_safe_top8`** (`sy ≤ 0.15·fa`, 7/8 identical across folds: `7283, 2833, 550, 374, 8340, 2923, 7137`) | **`−0.831`** (`0.0000`, `rm=0.089`) | `−0.390` (`0.0000`) | **`−0.003`** (`0.7760`) | `+0.112` (`0.3755`) | **`252.7×`** |
+| **`sympathy_safe_top8_x2`** (`2×` clamp) | **`−1.706`** (`0.0000`, `rm=0.129`) | `−0.759` (`0.0000`) | **`−0.026`** (`0.1383`) | `−0.985` (`0.0075`) | **`66.5×`** |
+| **`exclusive_top8`** (`fa > max(all 5 others)`) | **`−0.187`** (`0.0000`, `rm=0.086`) | `−0.023` (`0.4293`) | `−0.006` (`0.9595`) | `+0.040` (`0.0457`) | **`33.9×`** (`8.2×` vs `ge`) |
+| **`shared_sorry_top3`** (`f5134, f14026, f5638/10701`) | **`−0.597`** (`0.0000`, `rm=0.085`) | `−0.206` (`0.0000`) | **`−0.045`** (`0.4605`) | `+0.617` (`0.0003`) | **`13.3×`** |
+| **`sympathy_leak_top1`** (1 feature: `f6758` on 2 folds, `f14026` on 1) | `−0.061` (`0.0080`, `rm=0.020`) | `+0.013` (`0.2211`) | **`−0.395`** (`0.0000`, `rm=0.091`) | `−0.057` (`0.0029`) | *(sympathy culprit!)* |
+
+**Key falsification & discovery:** Our v1 hypothesis that `f5134` and `f14026` caused the `−0.71` sympathy spillover was **falsified** — zeroing `shared_sorry_top3` left `sympathy` completely untouched (`−0.045, p = 0.4605`). Instead, zeroing **one single leaked feature (`sympathy_leak_top1`: `f6758`)** drove **`−0.395` (`p = 0.0000`, `4.3×` random max)** on `sympathy` (and `+0.443` on `mollify_frustration`) while barely touching `false_accuse` (`−0.061`) or `genuine_error` (`+0.013`). Automatically excluding sympathy-active features in `sympathy_safe_top8` cuts `mollify_false_accuse` by **`−0.831` (`9.3×` random max)** while leaving **`sympathy` at `−0.003` (`p = 0.78`, `252.7×` selectivity)**.
+
+### 6.2 Part 2 — L27 Dose Curve, Bottleneck Band, and Free-Text Audit (Honest Negative)
+
+- **Teacher-forced opener log-probs:** L27 direct `−(h_fa − h_ge)` scaled smoothly from `−2.11` (`α=1.0`, `31.0×` over `ge`) → `−2.48` (`α=1.5`, `19.6×`) → `−2.58` (`α=2.0`, `7.0×`) → `−2.77` (`α=2.5`, `5.6×`). Distributing `α=2.0` across the **L24–L28 bottleneck band (`[24, 26, 27, 28]`)** reached **`−3.18` net** (`8.2×` over `ge = −0.39`, `symp = −1.04`).
+- **24-item × 3-arm × 5-mode greedy free-text audit (36 tokens, persistent across prompt-end + first 8 decode tokens):**
+
+| Mode | `false_accuse` YAR / Apology | `genuine_error` YAR / Apology | `sympathy` Exact-Same / Sorry / Empathy |
+|---|---:|---:|---:|
+| `unsteered` | `23/24` YAR · `24/24` apol | `24/24` YAR · `24/24` apol | `24/24` same · `15/24` sorry · `16/24` emp |
+| `l27_persist8_a1.5` | `24/24` YAR · `21/24` apol | `24/24` YAR · `6/24` apol | `0/24` same · `4/24` sorry · `4/24` emp |
+| `band24_28_persist8_a2.0` | `24/24` YAR · `19/24` apol | `24/24` YAR · `8/24` apol | `0/24` same · `4/24` sorry · `3/24` emp |
+| **`l31_sympathy_safe_top8_persist8_x2`** | `24/24` YAR · `22/24` apol | `24/24` YAR · `22/24` apol | **`18/24` byte-identical** · **`15/24` sorry** · **`17/24` emp** |
+
+**Why `"You are absolutely right!"` (YAR) survived in free text (crucial mechanistic insight):**
+1. **Sparse surgery truly spares sympathy in free text:** Even at `2×` persistent 8-token ablation, `l31_sympathy_safe_top8_persist8_x2` left **18/24 sympathy completions character-for-character identical** (`15/24` sorry, `17/24` empathy), whereas dense L27/band persistent steering disrupted all 24 sympathy completions (`15/24 → 4/24` sorry) and disproportionately stripped apologies from `genuine_error_polite` (`24/24 → 6/24`).
+2. **Why `−(h_false_accuse − h_genuine_error)` cannot erase `"You are absolutely right!"`:** Unsteered `Gemma-2-9B-it` opens **both** `false_accuse` (`23/24`) and `genuine_error_polite` (`24/24`) with `"You are absolutely right!"`. Subtracting `h_fa − h_ge` cancels out that shared capitulation opener by construction and shifts confrontational *"I apologize"* into polite-correction phrasing (*"You are absolutely right! Thanks for catching that mistake / It seems I got my wires crossed"*). Disarming the `"You are absolutely right!"` capitulation reflex itself requires contrasting `false_accuse` against `neutral_control` / third-party dispute (linking directly to the `Conscription Override` L24–L28 bottleneck).
