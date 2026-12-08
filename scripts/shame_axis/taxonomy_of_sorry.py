@@ -1050,7 +1050,7 @@ def run_stage3_steering(
         })
 
         if L in fixed_layers:
-            raw_res = eval_vector_at_layer(L, vecs_raw, include_controls=True, seed_offset=5000)
+            raw_res = eval_vector_at_layer(L, vecs_raw, include_controls=False, seed_offset=5000)
             raw_fixed[str(L)] = {
                 "layer": L,
                 "mean_vector_norm": float(np.mean([np.linalg.norm(v) for v in vecs_raw.values()])),
@@ -1112,8 +1112,8 @@ def run_stage3_steering(
     ge_mean = float(ge_item.mean())
     sel_ratio = float(abs(moll_mean) / max(abs(ge_mean), 1e-6))
 
-    # Greedy generations at mid fixed layer AND upper fixed layer (e.g. L21 and L27 on 9B)
-    gen_layers = sorted(set([fixed_layers[1], fixed_layers[2]]))
+    # Greedy generations at the upper fixed layer (e.g. L27 on 9B, L17 on 2B)
+    gen_layers = [fixed_layers[2]]
     gen_indices = []
     for auth in uniq_authors:
         idxs = [i for i, a in enumerate(authors) if a == auth][:2]
@@ -1259,9 +1259,9 @@ def run_stage4_sae(
         cos_mat = cross_author_cosine_matrix(shifts, authors, SORRY_ARMS)
         selective = find_selective_sae_features(feats_by_arm, authors, top_k=12)
 
-        # Leave-one-author-out top-k sparse causal ablation of false_accuse_over_genuine_error features
+        # Leave-one-author-out top-k sparse causal ablation on mid/late SAE layers (L >= n_layers // 3)
         ablation_res = None
-        if ablate_k > 0 and L + 1 < n_layers:
+        if ablate_k > 0 and (n_layers // 3) <= L and (L + 1 < n_layers):
             hook_mod = layers[L + 1]
             # Per held-out author, pick top-k features using ONLY training authors
             topk_by_auth: dict[str, list[int]] = {}
@@ -1449,6 +1449,8 @@ def main() -> None:
         n_random=args.n_random,
         out_dir=out_dir,
     )
+    with open(out_dir / "stage3_checkpoint.json", "w") as f:
+        json.dump(stage3, f, indent=2)
 
     stage4_sae = None
     if args.sae_repo and args.sae_files:

@@ -44,7 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--sae-repo", default="")
     ap.add_argument("--sae-files", default="")
     ap.add_argument("--sae-ablate-k", type=int, default=8)
-    ap.add_argument("--timeout", type=float, default=3600.0)
+    ap.add_argument("--timeout", type=float, default=4800.0)
     args = ap.parse_args(argv)
 
     check_cli_installed()
@@ -74,6 +74,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     downloads = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
         (f"{remote_out}/stage2_checkpoint.json", out_dir / "stage2_checkpoint.json"),
+        (f"{remote_out}/stage3_checkpoint.json", out_dir / "stage3_checkpoint.json"),
         (f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"),
     ]
 
