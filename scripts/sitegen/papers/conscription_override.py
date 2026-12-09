@@ -12,8 +12,10 @@ E = lambda s: html.escape(str(s), quote=False)
 META = {
     "slug": "conscription-override",
     "line": "shame-axis",
+    "topic": "Conversational Reflexes",
+    "stage": "Confirmatory Essay",
     "kind": "essay",
-    "kicker": "Essay · Cross-Family Study",
+    "kicker": "Conversational Reflexes · Confirmatory Essay",
     "title": "Knowing Without Pushing Back",
     "subtitle": "When you falsely accuse a language model of saying something it never said — right underneath the proof that it didn't — why does it apologize anyway? Using standard mechanistic interpretability tools across Gemma 2, Qwen 3, and Llama 3.1, we traced what happens inside.",
     "plain_summary": "Across 24 everyday conversations, Gemma 2, Qwen 3, and Llama 3.1 all noticed internally (96–100%) when a user misquoted them. Gemma 2 and Qwen 3 still caved with an automatic apology reflex — even when Qwen 3 reasoned step-by-step — while Llama 3.1 skipped the apology. Nudging Gemma 2's mid-late bottleneck flips real free-text apologies (21/24 → 14/24 cleanly, and down to 8/24 under stronger steering) while sparing real mistakes.",
@@ -290,7 +292,10 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 
 <header class="wrap pub-lede">
   <div class="reading">
-    <div class="kicker">{E(META['kicker'])}</div>
+    <div class="tag-row">
+      <span class="topic-tag">{E(META['topic'])}</span>
+      <span class="stage-tag stage-essay">{E(META['stage'])}</span>
+    </div>
     <h1 class="story-title d">{E(META['title'])}</h1>
     <p class="deck">{E(META['subtitle'])}</p>
     <div class="deepcut-bar">
@@ -964,7 +969,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a class="artifact-link" href="{E(blob_url)}/{E(META['qwen_thinking'])}">qwen3_8b/thinking_generations.jsonl</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_llama'])}">l8b_it/summary.json</a>
     <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
-    <a class="artifact-link" href="../../../shame-axis/index.html">shame-axis Claims Ledger &rarr;</a>
+    <a class="artifact-link" href="../../../shame-axis/index.html">Claims Ledger (research/shame-axis/) &rarr;</a>
   </div>
   <div style="margin-top:26px">
     <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Story</a>

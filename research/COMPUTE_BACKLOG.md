@@ -40,7 +40,11 @@ This backlog stores high-value, pre-registered follow-up experiments designed to
 
 ---
 
-## Budget Tracking Rules
+## Budget Tracking & Verified Hardware Notes
 - Check live balance via `colab --auth adc usage` before launching any Tier 2/3 run.
 - Coordinate concurrent GPU sessions across threads via `scripts/colab_slot.py --max-slots 2` (default **2 concurrent VMs** with a 12s assign stagger; option for `--max-slots 3` when justified). Slot 1 maps to `/tmp/model-research-colab.lock` for backward compatibility.
+- **Verified Colab GPU memory lessons (for 27B scaling & SAE work):**
+  - **`G4` (96 GB Blackwell)** and **`H100` (80 GB)**: fit `27B` models in full `bf16` cleanly (~54 GB weights + activations/KV cache with headroom).
+  - **`L4` (24 GB) + `nf4` (`bf16` compute)**: fits `27B` cleanly for quantized runs, and remains the workhorse for `8B–9B` full `bf16` + Gemma Scope SAEs.
+  - **Colab `A100` is 40 GB (not 80 GB)**: **OOMs `27B` in `bf16`**. Do not route full-precision `27B` jobs to Colab `A100`; use `G4` (96 GB), `H100` (80 GB), or `L4` (`nf4` `bf16` compute).
 - Never launch a Tier 2/3 run until its preflight (`INSTRUMENTS.md §7`) and unit tests pass locally at zero credit cost.

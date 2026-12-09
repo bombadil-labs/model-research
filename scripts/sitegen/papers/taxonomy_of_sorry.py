@@ -18,8 +18,10 @@ E = lambda s: html.escape(str(s), quote=False)
 META = {
     "slug": "taxonomy-of-sorry",
     "line": "shame-axis",
+    "topic": "Conversational Reflexes",
+    "stage": "Confirmatory Essay",
     "kind": "essay",
-    "kicker": "Essay · Completed Study + Cross-Study Bridge",
+    "kicker": "Conversational Reflexes · Confirmatory Essay",
     "title": "Five Different Jobs Behind \"I'm Sorry\"",
     "subtitle": "From false accusations to genuine mistakes to hearing bad news, a language model uses the same polite phrase for five completely different reasons. Using Google DeepMind's open Gemma Scope sparse autoencoders and activation patching, we traced how those five paths stay separate mid-network — letting us erase \"You are absolutely right!\" from 23/24 down to 0/24 while leaving empathy intact.",
     "plain_summary": "Midway through the model, there are zero shared \"sorry\" switches across five everyday apology situations. That separation let us isolate the exact switch that protects sympathy (leaving 18/24 sympathy replies word-for-word identical) and a separate flattery switch that erased \"You are absolutely right!\" from 23/24 down to 0/24 across two unrelated test sets — exposing a surprising third layer of sycophancy underneath.",
@@ -164,7 +166,10 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 
 <header class="wrap pub-lede">
   <div class="reading">
-    <div class="kicker">{E(META['kicker'])}</div>
+    <div class="tag-row">
+      <span class="topic-tag">{E(META['topic'])}</span>
+      <span class="stage-tag stage-essay">{E(META['stage'])}</span>
+    </div>
     <h1 class="story-title d">{E(META['title'])}</h1>
     <p class="deck">{E(META['subtitle'])}</p>
     <div class="deepcut-bar">
@@ -783,7 +788,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_data'])}">bridge/bridge_summary.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_gens'])}">bridge/bridge_generations.jsonl</a>
     <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
-    <a class="artifact-link" href="../../../shame-axis/index.html">shame-axis Claims Ledger &rarr;</a>
+    <a class="artifact-link" href="../../../shame-axis/index.html">Claims Ledger (research/shame-axis/) &rarr;</a>
   </div>
   <div style="margin-top:26px">
     <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Story</a>
