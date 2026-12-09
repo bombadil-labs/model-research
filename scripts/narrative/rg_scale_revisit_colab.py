@@ -118,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if p["run_causal"]:
         downloads.append((f"{remote_out}/causal_ablation.json", out_dir / "causal_ablation.json"))
 
-    gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
+    gpu_order = ["L4", "A100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None
     res = None
 
