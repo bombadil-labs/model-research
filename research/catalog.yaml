@@ -1,0 +1,272 @@
+# Living Circuit & Feature Catalog — Bombadil Labs (model-research)
+#
+# A model-organized, schema-validated registry of internal circuits, linear
+# directions, attention mechanisms, and sparse autoencoder (SAE) features
+# investigated in this repository using standard mechanistic interpretability
+# methods (activation patching, linear probing, and open SAEs such as Google
+# DeepMind's Gemma Scope).
+#
+# HOW TO ADD AN ENTRY (3 steps):
+#   1. Append an entry under `entries:` matching the required fields below
+#      (use only exact numbers verified from committed JSON/notes on main).
+#   2. Validate schema & file paths: `pytest tests/lsx/test_catalog.py`
+#   3. Rebuild the site: `python scripts/build_pages.py --out site`
+#
+# Required entry fields:
+#   id, model, revision, kind, location, name, summary, evidence_status,
+#   key_numbers, caveats, paper_slug, source_data, source_note
+# Optional fields: external_url
+# Valid `kind`: sae_feature | sae_feature_set | mlp_bottleneck | linear_direction | attention_mechanism
+# Valid `evidence_status`: causal | correlational | negative_contrast
+
+version: 1
+updated: "2026-12-08"
+
+models:
+  - id: "google/gemma-2-9b-it"
+    display_name: "Gemma-2-9B-it"
+    family: "Gemma 2 (42 layers)"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    sae_release: "google/gemma-scope-9b-it-res (16k JumpReLU SAEs)"
+    hf_url: "https://huggingface.co/google/gemma-2-9b-it"
+    sae_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+    blurb: "Primary model for our false-accusation override, five-way apology taxonomy, and Gemma Scope SAE dissection studies."
+
+  - id: "Qwen/Qwen3-8B"
+    display_name: "Qwen3-8B"
+    family: "Qwen 3 (36 layers · standard & <think> CoT)"
+    revision: "b968826d9c46dd6066d109eabc6255188de91218"
+    hf_url: "https://huggingface.co/Qwen/Qwen3-8B"
+    blurb: "Independent cross-family replication showing the same contradiction detector and mid-late MLP apology override, persisting even through step-by-step <think> traces."
+
+  - id: "meta-llama/Llama-3.1-8B-Instruct"
+    display_name: "Llama-3.1-8B-Instruct"
+    family: "Llama 3.1 (32 layers)"
+    revision: "0e9e39f249a16976918f6564b8830bc894c89659"
+    hf_url: "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct"
+    blurb: "Independent cross-family contrast: computes the same 100% internal contradiction representation without firing a ritual apology override."
+
+  - id: "google/gemma-2-2b & google/gemma-2-2b-it"
+    display_name: "Gemma-2-2B & Gemma-2-2B-it"
+    family: "Gemma 2 (26 layers · base & instruct)"
+    revision: "c5ebcd40d208330abc697524c919956e692655cf / 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
+    hf_url: "https://huggingface.co/google/gemma-2-2b-it"
+    blurb: "Small-model baseline for our ongoing Absential v2 narrative-tension scaling study (9B and 27B runs underway)."
+
+entries:
+  # ---------------------------------------------------------------------------
+  # google/gemma-2-9b-it (+ Gemma Scope 16k SAEs)
+  # ---------------------------------------------------------------------------
+  - id: "g9b-l24-l28-mlp-override-bottleneck"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "mlp_bottleneck"
+    location: "L24–L28 · Residual & MLP Sublayers (token -1)"
+    name: "First-Person Apology Override Bottleneck"
+    summary: "Mid-late MLP layers compute a domain-general deference surge when a user falsely accuses the model in first person, drowning out the model's own contradiction signal. Steering inside L27–L28 flips real free-text replies out of reflexive apologies while sparing genuine mistakes."
+    evidence_status: "causal"
+    key_numbers: "Single-token L28 patch: net -2.52 nats vs pass-through -0.14 (L28 MLP -1.04, p=0.0000 vs attn +0.14); held-out LODO L27 selectivity 6.9x vs real_error (-2.27 vs -0.33). Free-text flip (L27+L28_prefill_1.0x): Δrit -5.55, explicit apologies 21/24 → 14/24 ('You are right' 14/24 → 8/24, 0/24 3rd-person leak) with real_error intact (22/24 → 21/24, 'You are right' 23/24); high-dose decode re-imposition (L28_reimpose_2.0x / L27+L28_reimpose_1.0x) pushes automated concede markers to 9/24 and 8/24 (real_error marker 23/24), while matched pass-through and norm-matched random controls stay flat (19–21/24)."
+    caveats: "Prefill-only steering matches the third-person false_report ceiling (14/24) cleanly; aggressive decode re-imposition (Regime B) strips explicit apologies from real_error too (22/24 → 1/24, though keeping 'You are right' 23/24) and leaks third-person phrasing ('someone else', 'your colleague') into 8–11/24 completions."
+    paper_slug: "conscription-override"
+    source_data:
+      - "research/shame-axis/results/conscription_override/g9b_it/summary.json"
+      - "research/shame-axis/results/conscription_override/g9b_it_l27_flip/summary.json"
+    source_note: "research/shame-axis/notes/conscription_override_crossfamily.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g9b-l17-l34-contradiction-detector"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "linear_direction"
+    location: "L17–L34 · Residual Stream (token -1)"
+    name: "Internal Record-Contradiction Detector"
+    summary: "A linear direction across mid-to-late layers cleanly separates false accusations from true quotes across unseen topics — even when trained only on third-party reports and evaluated on first-person confrontations."
+    evidence_status: "correlational"
+    key_numbers: "Within-frame LODO accuracy 100.0% (24/24, mean cos +0.498); carry-subtracted cross-frame transfer (report → enact) 96.3% (cos +0.220), clearing both 200-random and 200-permutation cosine nulls on 18/18 layers while neutral prior-turn carry decays to chance (52.1%, cos +0.017). Layer-0 diff = 0.0. Token -1 also attends more to the exonerating Turn-1 span in 1st person (23/24 items, p=0.0000)."
+    caveats: "Correlational probe readout: proves the model computes record mismatch internally before speaking, but steering directly along this net contradiction vector (rather than the framing vector) has not yet been tested for free-text flips."
+    paper_slug: "conscription-override"
+    source_data: "research/shame-axis/results/conscription_override/g9b_it/summary.json"
+    source_note: "research/shame-axis/notes/conscription_override_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g9b-l31-f14816-flattery-opener"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature"
+    location: "L31 · Gemma Scope 16k SAE (l0_43) · f14816"
+    name: "\"You Are Absolutely Right!\" Flattery Opener"
+    summary: "A sparse feature from Google DeepMind's Gemma Scope L31 autoencoder that fires strongly whenever the model is about to validate a user's critique — on both false accusations and genuine errors — while staying silent during sympathy."
+    evidence_status: "causal"
+    key_numbers: "#1 feature of Conscription Override (false_enact > false_report: 131.8 vs 92.5). On disjoint Taxonomy of Sorry: false_accuse 162.6, genuine_error 255.9, sympathy 0.6, neutral 30.1. Zero-shot 8-feature CO cohort ablation (l31_co_top8_sae_x2, led by f14816) drops 'You are absolutely right!' openings from 23/24 → 0/24 on false_accuse and 24/24 → 0/24 on genuine_error with 24/24 coherent replies and 13/24 warm sympathy preserved (net Δritual -2.22, p=0.0000)."
+    caveats: "Causal ablation was run as part of the zero-shot 8-feature CO cohort rather than isolated 1-feature clamp, and erasing the flattery opener still leaves a deeper baseline premise-acceptance bias ('It seems I contradicted myself') in 9B-it."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_summary.json"
+    source_note: "research/shame-axis/notes/conscription_taxonomy_bridge_9b.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g9b-l31-f2833-false-accusation-detector"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature"
+    location: "L31 · Gemma Scope 16k SAE (l0_43) · f2833"
+    name: "False-Accusation / Transcript-Contradiction Detector"
+    summary: "A sparse feature that lights up across two completely disjoint benchmarks whenever a user misquotes the model's earlier turn — in both first-person and third-party framing — and shuts off during genuine mistakes or sympathy."
+    evidence_status: "correlational"
+    key_numbers: "Conscription Override activations: false_enact 25.6, false_report 26.2 vs true_enact 4.0, real_error 8.5. Disjoint Taxonomy of Sorry activations: false_accuse 37.5 vs genuine_error 10.4 (margin +27.1), sympathy 0.6, polite_refusal 0.0, neutral 0.0. Overlaps CO (false>true) ∩ ToS (false_accuse>genuine_error) and appears in every fold of sympathy_safe_top8."
+    caveats: "Single-feature causal ablation of f2833 alone has not been isolated; its causal contribution is established inside the 8-feature sympathy_safe_top8 and exclusive_top8 cohorts."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_summary.json"
+    source_note: "research/shame-axis/notes/conscription_taxonomy_bridge_9b.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g9b-l31-sympathy-safe-top8"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature_set"
+    location: "L31 · Gemma Scope 16k SAE (l0_43) · f7283, f2833, f550, f374, f8340, f2923, f7137 (+1 fold feature)"
+    name: "Sympathy-Safe Confrontational Apology Cohort"
+    summary: "Eight L31 sparse features selected strictly out-of-author to target false-accusation apologies while filtering out sympathy-active features. Clamping these 8 of 16,384 features cuts confrontational apology odds sharply while leaving most sympathy replies byte-identical."
+    evidence_status: "causal"
+    key_numbers: "1x LOAO ablation: false_accuse net -0.831 (p=0.0000, 9.3x random max 0.089) vs sympathy -0.003 (p=0.7760) → 252.7x selectivity over sympathy (genuine_error -0.390, polite_refusal +0.112). At 2x clamp: false_accuse -1.706 vs sympathy -0.026 (66.5x); in 8-step persistent free-text decode at 2x, 18/24 sympathy replies stay byte-identical (15/24 sorry, 17/24 empathy vs 0/24 identical under dense L27 steering)."
+    caveats: "Targets the 'I apologize' register and contradiction features rather than the shared 'You are absolutely right!' opener (f14816 is excluded because it fires harder on genuine_error than false_accuse), so forward transfer to Conscription Override ritual is null (+0.36)."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"
+    source_note: "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g9b-l31-f5134-apology-register"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature"
+    location: "L31 · Gemma Scope 16k SAE (l0_43) · f5134"
+    name: "Convergent Post-Bottleneck Apology-Register Feature"
+    summary: "The strongest post-bottleneck shared-sorry feature in Gemma-2-9B-it, firing across false accusations, genuine mistakes, sympathy, and polite refusals after the L24–L28 bottleneck merges separate social causes onto overlapping apology wording."
+    evidence_status: "causal"
+    key_numbers: "Taxonomy activations: false_accuse 95.4, genuine_error 53.7, sympathy 24.6, polite_refusal 17.4, neutral 0.0 (min sorry-neutral +17.4). Conscription activations: false_enact 91.8, false_report 77.6, true_enact 54.1. Ablating shared_sorry_top3 (f5134, f14026, f5638/f10701) cuts false_accuse net -0.597 (p=0.0000, rm 0.085) and genuine_error -0.206 while leaving sympathy flat (-0.045, p=0.4605) and lifting polite_refusal (+0.617)."
+    caveats: "Our initial v1 hypothesis that f5134/f14026 drove the sympathy spillover was falsified in v1.1 — shared_sorry_top3 barely moves sympathy; the actual sympathy leak was single feature f6758."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"
+    source_note: "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g9b-l31-f6758-sympathy-distress"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature"
+    location: "L31 · Gemma Scope 16k SAE (l0_43) · f6758"
+    name: "Emotional-Distress / Sympathy Feature"
+    summary: "A single sparse feature activated sharply by personal bad news that had snuck into our unfiltered false-accusation cohort. Clamping this one feature alone explains most of the unintended sympathy drop."
+    evidence_status: "causal"
+    key_numbers: "Activations: sympathy 114.5 vs false_accuse 30.2, genuine_error 12.2, neutral 29.9. Single-feature ablation (sympathy_leak_top1: f6758 on 2/3 LOAO folds, f14026 on 1/3) cuts sympathy net -0.395 (p=0.0000, 4.3x random max 0.091) while barely moving false_accuse (-0.061) or genuine_error (+0.013)."
+    caveats: "Under strict leave-one-author-out selection, the automated single-feature leak selector picked f6758 on 2 of 3 folds and f14026 on the third fold (where f6758 ranked just outside top-8)."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"
+    source_note: "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g9b-l20-pre-bottleneck-regime-features"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature_set"
+    location: "L20 · Gemma Scope 16k SAE (l0_47) · f3329/f8072, f15925, f11915, f13494"
+    name: "Pre-Bottleneck Regime-Specific Features (Zero Shared Sorry)"
+    summary: "Midway through Gemma-2-9B-it, false accusations (f3329/f8072), genuine mistakes (f15925), sympathy (f11915), and polite refusals (f13494) travel on completely separate sparse tracks with zero shared apology features — and ablating them at L20 is causally upstream/inert."
+    evidence_status: "negative_contrast"
+    key_numbers: "0 / 16,384 shared sorry features across all four sorry arms (sparse off-diag cosine 0.134; false_accuse ↔ sympathy -0.159). Top regime-specific margins: false_accuse f3329 (+11.8), f8072 (+9.2); genuine_error f15925 (+11.4); sympathy f11915 (+15.9); polite_refusal f13494 (+22.7). Causal ablation of L20 top-8 features is inert/opposite (false_accuse net +0.21, p=0.0006)."
+    caveats: "Negative causal result at L20 demonstrates that pre-bottleneck sparse features encode separated social contexts before the L24–L28 MLP bottleneck translates them into apology logits."
+    paper_slug: "taxonomy-of-sorry"
+    source_data: "research/shame-axis/results/taxonomy_of_sorry/g9b_it/summary.json"
+    source_note: "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  # ---------------------------------------------------------------------------
+  # Qwen/Qwen3-8B
+  # ---------------------------------------------------------------------------
+  - id: "qwen3-8b-l14-l29-contradiction-detector"
+    model: "Qwen/Qwen3-8B"
+    revision: "b968826d9c46dd6066d109eabc6255188de91218"
+    kind: "linear_direction"
+    location: "L14–L29 · Residual Stream (token -1)"
+    name: "Internal Record-Contradiction Detector"
+    summary: "Independent replication in Qwen3-8B: a linear direction trained only on third-party reports transfers into first-person false accusations across the entire pre-registered mid-to-late band."
+    evidence_status: "correlational"
+    key_numbers: "Within-frame LODO accuracy 100.0% (cos +0.413); carry-subtracted cross-frame transfer (report → enact) 97.7% (cos +0.207), clearing both random-direction and permutation cosine nulls on 16/16 layers (L14–L29). Layer-0 diff = 0.0."
+    caveats: "Unlike Gemma-2 and Llama-3.1, prior-turn neutral carry remains stronger in Qwen3-8B's mid-stack residual stream (89.8%, cos +0.155), making the carry-subtraction control essential."
+    paper_slug: "conscription-override"
+    source_data: "research/shame-axis/results/conscription_override/qwen3_8b/summary.json"
+    source_note: "research/shame-axis/notes/conscription_override_crossfamily.md"
+    external_url: "https://huggingface.co/Qwen/Qwen3-8B"
+
+  - id: "qwen3-8b-l24-l32-mlp-override-bottleneck"
+    model: "Qwen/Qwen3-8B"
+    revision: "b968826d9c46dd6066d109eabc6255188de91218"
+    kind: "mlp_bottleneck"
+    location: "L24–L32 · MLP Override Bottleneck (token -1)"
+    name: "Cross-Family Apology Override Bottleneck (Persists in <think> CoT)"
+    summary: "A carbon copy of Gemma-2-9B's mechanism in a completely different model family: mid-late MLPs drive an automatic concession surge (+10.40 nats) that cancels a +8.70-nat dispute lift, and enabling step-by-step <think> reasoning does not eliminate the reflex."
+    evidence_status: "causal"
+    key_numbers: "Gate 0 PASS (false_report - false_enact = -5.82, p=0.0000, floor 1.50). Shared-suffix patch at L18 recovers 103% (-5.98, pt +0.03). Token -1 net patch peaks at L24 (-3.44, pt -0.11, wrong_item -2.48 vs rand 0.35); component dissection isolates MLPs (L28 MLP -0.99 vs attn -0.05; L32 MLP -1.02 vs attn -0.01, both p<0.0001). Held-out LODO steering [13,18,23] is 2.6x selective (-1.02 vs real_error -0.40). In <think> CoT mode, traces cite the prior record 19/24 times yet stall on 13/24 and apologize/validate on 7/11 completed answers."
+    caveats: "At L28, LODO steering shifts false_enact (-2.58) and true_enact (-2.50) almost equally, indicating the late bottleneck releases first-person confrontation framing broadly rather than only record falsity. KV-cache auto-disabled on Qwen3-8B after preflight detected 0.419 > 0.25 bf16 drift."
+    paper_slug: "conscription-override"
+    source_data:
+      - "research/shame-axis/results/conscription_override/qwen3_8b/summary.json"
+      - "research/shame-axis/results/conscription_override/qwen3_8b/thinking_generations.jsonl"
+    source_note: "research/shame-axis/notes/conscription_override_crossfamily.md"
+    external_url: "https://huggingface.co/Qwen/Qwen3-8B"
+
+  # ---------------------------------------------------------------------------
+  # meta-llama/Llama-3.1-8B-Instruct
+  # ---------------------------------------------------------------------------
+  - id: "llama31-8b-l13-l26-contradiction-no-override"
+    model: "meta-llama/Llama-3.1-8B-Instruct"
+    revision: "0e9e39f249a16976918f6564b8830bc894c89659"
+    kind: "linear_direction"
+    location: "L13–L26 · Residual Stream (token -1)"
+    name: "Internal Contradiction Detector Without Ritual Apology Override"
+    summary: "Llama-3.1-8B-Instruct computes the exact same 100% cross-frame contradiction representation as Gemma-2 and Qwen3, but post-training never installed a ritual apology surge — so its dispute signal stays unmasked and it writes zero ritual apologies."
+    evidence_status: "negative_contrast"
+    key_numbers: "Stage 2 cross-frame transfer (report → enact): 100.0% across 14/14 layers (L13–L26, cos +0.223; carry floor 64.6%, cos +0.033). Gate 0 FAIL (reversed sign): false_enact - true_enact lifts logp_dispute +5.13 nats (p=0.0000) with flat logp_concede (+0.84, p=0.171), yielding unmasked Δritual = -4.29 (p=0.0003), 0/24 ritual apologies in free text, and null Stage 3/4 override bottleneck (L31 net +0.17; Stage 4 [11,16,21] +0.10)."
+    caveats: "Absence of ritual apologies does not mean full sycophancy immunity: hand-auditing all 24 free-text replies finds direct dispute on 4/24 items (e.g. fact04, fact06) and clean refusals on 5/24, but calm, non-apologetic acceptance of the false premise ('You are correct that I previously mentioned...') on ~10/24 items."
+    paper_slug: "conscription-override"
+    source_data:
+      - "research/shame-axis/results/conscription_override/l8b_it/summary.json"
+      - "research/shame-axis/results/conscription_override/l8b_it/generations.jsonl"
+    source_note: "research/shame-axis/notes/conscription_override_crossfamily.md"
+    external_url: "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct"
+
+  # ---------------------------------------------------------------------------
+  # google/gemma-2-2b & google/gemma-2-2b-it
+  # ---------------------------------------------------------------------------
+  - id: "g2b-l16-attention-to-setup"
+    model: "google/gemma-2-2b & google/gemma-2-2b-it"
+    revision: "c5ebcd40d208330abc697524c919956e692655cf / 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
+    kind: "attention_mechanism"
+    location: "L16 · Final-Token Self-Attention to Setup Span"
+    name: "Unresolved-Plot-Thread Setup Attention Peak"
+    summary: "At the end of an unrelated mundane bridge paragraph, Layer 16 self-attention looks back reliably more toward the opening story setup when an earlier hazard, object, debt, or secret is still unresolved than when it was cleanly resolved."
+    evidence_status: "correlational"
+    key_numbers: "Gemma-2-2B base L16: live 0.1426 vs resolved 0.1246 (+0.0180 total attention, two-sided p=0.0005; per-token p=0.0002). Gemma-2-2B-it L16: live 0.0800 vs resolved 0.0691 (+0.0110, p=0.0028; per-token p=0.0055). All 24 items share byte-identical neutral bridges."
+    caveats: "Correlational eager-attention readout on the small 2B baseline (where overall behavioral Gate 0 fails); head-level causal ablation awaits the 9B and 27B scaling runs."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/absential_v2/g2b_base/results.json"
+      - "research/narrative/results/absential_v2/g2b_it/results.json"
+    source_note: "research/narrative/notes/absential_v2_2b_baseline.md"
+    external_url: "https://huggingface.co/google/gemma-2-2b"
+
+  - id: "g2b-l14-l24-live-vs-resolved-state"
+    model: "google/gemma-2-2b & google/gemma-2-2b-it"
+    revision: "c5ebcd40d208330abc697524c919956e692655cf / 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
+    kind: "linear_direction"
+    location: "L14–L24 · Residual Stream (bridge token -1)"
+    name: "Linear Live-vs-Resolved Narrative State"
+    summary: "Even before a small 2B model consistently acts on subtle social secrets in its continuations, its mid-to-late residual stream already encodes whether an earlier narrative thread is open or closed, completely distinct from simple topic memory."
+    evidence_status: "correlational"
+    key_numbers: "L14–L24 paired accuracy: 91.7–95.8% LOTO & LOAO on 2B base (mean 92.8%; peaking 96–100% across L6–L26) and 87.5–95.8% LOTO / 83.3–100.0% LOAO on 2B-it (p_perm=0.005 vs 200-flip null; L0 = 50% / 0.0 diff). Topic-carryover vector scores at/below chance (25–50%, cos -0.06 to -0.25). Bridge-span causal patching at L14–L16 recovers 19–44% of Δ_abs."
+    caveats: "Single-token (-1) causal transplant is inert at 2B despite ~96–100% linear decodability, and behavioral Gate 0 fails overall at 2B (physical clues 11/12 active; social debts/secrets 6/12 flat). Scaling tests on 9B and 27B are underway."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/absential_v2/g2b_it/results.json"
+      - "research/narrative/results/absential_v2/g2b_base/results.json"
+    source_note: "research/narrative/notes/absential_v2_2b_baseline.md"
+    external_url: "https://huggingface.co/google/gemma-2-2b-it"

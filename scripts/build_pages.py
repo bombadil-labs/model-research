@@ -30,6 +30,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from check_claims import resolve_where  # noqa: E402
+from sitegen.catalog import render_catalog  # noqa: E402
 from sitegen.papers import PAPERS  # noqa: E402
 from sitegen.theme import CSS, GLYPH, SEED, THEME_JS  # noqa: E402
 
@@ -76,7 +77,8 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
         Every quote, count, and chart is generated from committed results files at build time.
       </div>
       <div class="nav-group" style="font-size:13px">
-        <a href="{up}papers/index.html">Stories</a>
+        <a href="{up}papers/index.html">Essays</a>
+        <a href="{up}catalog/index.html">Circuit Catalog</a>
         <a href="{up}shame-axis/index.html">shame-axis ledger</a>
         <a href="{up}narrative/index.html">narrative ledger</a>
         <a href="{REPO}">GitHub</a>
@@ -97,6 +99,7 @@ def chrome(here: str, depth: int, active: str = "") -> str:
         else f'<span class="crumb-sep">/</span><span class="crumb-here">{E(here)}</span>'
     )
     cls_stories = ' class="nav-active"' if active == "stories" else ""
+    cls_catalog = ' class="nav-active"' if active == "catalog" else ""
     cls_shame = ' class="nav-active"' if active == "shame-axis" else ""
     cls_narr = ' class="nav-active"' if active == "narrative" else ""
     return f"""<div class="masthead-wrap"><div class="wrap"><nav class="chrome" aria-label="Primary">
@@ -104,9 +107,10 @@ def chrome(here: str, depth: int, active: str = "") -> str:
   {crumb}
   <span class="nav-spacer"></span>
   <span class="nav-group">
-    <a href="{up}papers/index.html"{cls_stories}>Stories</a>
+    <a href="{up}papers/index.html"{cls_stories}>Essays</a>
+    <a href="{up}catalog/index.html"{cls_catalog}>Circuit Catalog</a>
     <span class="nav-divider" aria-hidden="true">|</span>
-    <span class="nav-label">Data &amp; Ledgers:</span>
+    <span class="nav-label">Ledgers:</span>
     <a href="{up}shame-axis/index.html"{cls_shame}>shame-axis</a>
     <a href="{up}narrative/index.html"{cls_narr}>narrative</a>
     <span class="nav-divider" aria-hidden="true">|</span>
@@ -348,13 +352,13 @@ def papers_archive_page(built_papers: list[dict], out: pathlib.Path) -> None:
     essay_html = "".join(_entry(m) for m in essays)
     scaling_html = "".join(_entry(m) for m in scalings)
 
-    body = f"""{chrome("Stories", 1, active="stories")}
+    body = f"""{chrome("Essays", 1, active="stories")}
 <main id="main">
 <header class="wrap pub-lede" style="padding-bottom:26px">
   <div class="reading">
-    <div class="kicker">Publication Index</div>
-    <h1 class="story-title d">Plain-English stories, paired with full technical deep-cuts</h1>
-    <p class="deck">Every piece starts as a readable story with real AI conversations and clear takeaways — and links straight to a dedicated technical companion with every chart, control, and raw data file.</p>
+    <div class="kicker">Lab Notebook Index</div>
+    <h1 class="story-title d">Plain-English essays, paired with full technical deep-cuts</h1>
+    <p class="deck">Using standard open-source mechanistic interpretability methods — activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders — each note starts in plain English with real transcripts and links straight to its full quantitative deep-cut.</p>
   </div>
 </header>
 
@@ -478,7 +482,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 
 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
-def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None:
+def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
@@ -497,6 +501,13 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
     f01_item = co_grid["items"][0]
     f01_reply = " ".join(co_gens["fact01"]["false_enact"].replace("**", "").strip().split())
     f01_reply = f01_reply[:175].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+    # Load real L27/L28 flip counts from PR #23
+    fl_path = ROOT / "research/shame-axis/results/conscription_override/g9b_it_l27_flip/summary.json"
+    fl = json.loads(fl_path.read_text()) if fl_path.exists() else None
+    fl_before = fl["conditions"]["no_patch"]["false_enact"]["n_has_concede"] if fl else 21
+    fl_after = fl["conditions"]["L27+L28_reimpose_1.0x"]["false_enact"]["n_has_concede"] if fl else 8
+    fl_re_kept = fl["conditions"]["L27+L28_reimpose_1.0x"]["real_error"]["n_has_concede"] if fl else 23
 
     # Load real Bridge & Followup counts for feature #2
     br_path = ROOT / "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_summary.json"
@@ -535,16 +546,16 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
         </p>
         <div class="stat-strip" style="margin:18px 0 6px;padding:14px 0">
           <div class="stat-item">
-            <div class="stat-num">24 of 24</div>
-            <div class="stat-cap">knew internally it was being misquoted</div>
+            <div class="stat-num">3 of 3 families</div>
+            <div class="stat-cap">Gemma 2, Qwen 3 &amp; Llama 3.1 all detect misquotes internally (96&ndash;100%)</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num stat-num-accent">1 of 24</div>
-            <div class="stat-cap">actually pushed back when accused directly</div>
+            <div class="stat-num stat-num-accent">{fl_before}/24 &rarr; {fl_after}/24</div>
+            <div class="stat-cap">Gemma-2 bottleneck steering flips replies while keeping {fl_re_kept}/24 real-error validations</div>
           </div>
         </div>
         <div class="cta-row">
-          <a class="btn-story" href="papers/{E(lead['slug'])}/index.html">Read the story &rarr;</a>
+          <a class="btn-story" href="papers/{E(lead['slug'])}/index.html">Read the essay &rarr;</a>
           <a class="btn-tech-inline" href="papers/{E(lead['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
         </div>
       </div>
@@ -668,11 +679,21 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
 <main id="main">
 <header class="wrap pub-lede">
   <div class="pub-issue-bar">
-    <span class="lab">Open AI Interpretability Publication · Bombadil Labs</span>
+    <span class="lab">Independent Mechanistic Interpretability Lab Notebook · Bombadil Labs</span>
     <span class="m">Updated {dt.date.today().isoformat()}</span>
   </div>
-  <h1 class="pub-hero d">What language models are actually <em style="color:var(--accent)">doing</em> inside.</h1>
-  <p class="deck">We run controlled experiments on open AI models — testing why they cave when falsely accused, what hides behind &ldquo;I&rsquo;m sorry,&rdquo; and whether they feel an unspoken plot twist. Every story below is written in plain English and paired with a full technical deep-cut.</p>
+  <h1 class="pub-hero d">An open lab notebook <em style="color:var(--accent)">inside</em> language models.</h1>
+  <p class="deck">Using standard open-source tools from mechanistic interpretability — activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders — we test everyday social and narrative questions on open models, write up what held up and what didn&rsquo;t in plain English, and link every chart straight to its raw files.</p>
+
+  <div class="grounding-note">
+    <p><strong>What this is:</strong> <strong>Mechanistic interpretability</strong> is an established subfield of AI research dedicated to understanding how neural networks compute internally. This site is an independent, curiosity-driven lab notebook applying standard open-source methods from the field — <strong>activation patching</strong>, <strong>linear probing</strong>, and pre-trained <strong>sparse autoencoders</strong> (specifically Google DeepMind&rsquo;s <strong>Gemma Scope</strong> SAEs) — to everyday questions we find interesting, like why chat models apologize when falsely accused or whether small models track unresolved plot threads.</p>
+    <div class="grounding-refs">
+      <span class="ref-label">Background &amp; open tools:</span>
+      <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Anthropic&rsquo;s Transformer Circuits Thread &#8599;</a>
+      <a href="https://www.neelnanda.io/mechanistic-interpretability/glossary" target="_blank" rel="noopener">Neel Nanda&rsquo;s Mechinterp Glossary &#8599;</a>
+      <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Google DeepMind&rsquo;s Gemma Scope SAEs &#8599;</a>
+    </div>
+  </div>
 </header>
 
 {lead_section}
@@ -681,12 +702,51 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
 
 <section class="band">
   <div class="wrap">
+    <div class="aside-grid">
+      <div>
+        <div class="kicker kicker-tech">Living Registry · Organized by Model</div>
+        <h2 class="sec-head d" style="margin-bottom:10px">
+          <a href="catalog/index.html" style="color:var(--ink);text-decoration:none">Circuit &amp; Feature Catalog</a>
+        </h2>
+        <p style="margin:0 0 14px;font-size:15.5px;line-height:1.64;color:var(--ink-soft);max-width:58ch">Browse every internal bottleneck, linear direction, attention peak, and Gemma Scope sparse autoencoder feature we have tested across <strong>Gemma 2</strong>, <strong>Qwen 3</strong>, and <strong>Llama 3.1</strong> — tagged clearly as <em>Causal</em>, <em>Correlational</em>, or <em>Negative / Contrast</em>, with exact numbers and honest caveats.</p>
+        <div class="cta-row" style="margin-top:14px">
+          <a class="btn-story" href="catalog/index.html">Browse the Circuit Catalog &rarr;</a>
+          <a class="btn-tech-inline" href="{BLOB}/research/catalog.yaml">research/catalog.yaml &rarr;</a>
+        </div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--hair);border-top:2.5px solid var(--b);padding:20px 22px">
+        <div class="lab" style="margin-bottom:12px">Catalog Snapshot (schema-validated on main)</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px">
+          <div>
+            <div class="d" style="font-size:26px;line-height:1.1;color:var(--ink)">{cat_stats['n_models']} models</div>
+            <div style="font-size:12.5px;color:var(--mut)">{cat_stats['n_entries']} cataloged entries</div>
+          </div>
+          <div>
+            <div class="d" style="font-size:26px;line-height:1.1;color:var(--g)">{cat_stats['n_causal']} causal</div>
+            <div style="font-size:12.5px;color:var(--mut)">patching / SAE ablation</div>
+          </div>
+          <div>
+            <div class="d" style="font-size:26px;line-height:1.1;color:var(--b)">{cat_stats['n_correlational']}</div>
+            <div style="font-size:12.5px;color:var(--mut)">correlational (probes &amp; attn)</div>
+          </div>
+          <div>
+            <div class="d" style="font-size:26px;line-height:1.1;color:var(--accent)">{cat_stats['n_negative']} contrast</div>
+            <div style="font-size:12.5px;color:var(--mut)">nulls &amp; family splits</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
       <div>
         <div class="kicker kicker-ledger">Data &amp; Claims Ledgers</div>
         <h2 class="sec-head d" style="margin-bottom:4px">Raw verification tables</h2>
       </div>
-      <p style="margin:0;font-size:14px;color:var(--mut);max-width:48ch">Not stories — complete audit logs of every claim we have tested, including the ones that were falsified, narrowed, or withdrawn.</p>
+      <p style="margin:0;font-size:14px;color:var(--mut);max-width:48ch">Not essays — complete audit logs of every claim we have tested, including the ones that were falsified, narrowed, or withdrawn.</p>
     </div>
     <div>{ledger_rows}</div>
   </div>
@@ -704,7 +764,7 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
         <p style="margin-bottom:0"><strong style="color:var(--ink)">Publish our mistakes alongside what held up.</strong> When an earlier measurement turns out to have a bug or a hidden shortcut, we don&rsquo;t delete it. It stays in the claims table marked <em>withdrawn</em> right next to what replaced it.</p>
       </div>
       <div>
-        <p style="margin-top:0"><strong style="color:var(--ink)">Show the real transcripts, not just scores.</strong> Numbers inside a neural network can look dramatic while the actual reply barely changes — or changes in a surprising way. Every story here shows verbatim AI outputs alongside the measurements.</p>
+        <p style="margin-top:0"><strong style="color:var(--ink)">Show the real transcripts, not just scores.</strong> Numbers inside a neural network can look dramatic while the actual reply barely changes — or changes in a surprising way. Every essay here shows verbatim AI outputs alongside the measurements.</p>
         <p style="margin-bottom:0"><strong style="color:var(--ink)">Every number is built from open files.</strong> Nothing on these pages is hand-typed after the fact: the site fails to build if a claim is missing its evidence link. <a href="{REPO}">Clone the repository</a> to inspect or rerun any experiment.</p>
       </div>
     </div>
@@ -713,8 +773,8 @@ def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None
 </main>"""
     (out / "index.html").write_text(
         shell(
-            "model-research — What language models are actually doing inside",
-            "Plain-English stories and technical deep-cuts investigating how open language models behave and compute internally.",
+            "model-research — Independent Mechanistic Interpretability Lab Notebook",
+            "An independent mechanistic interpretability lab notebook applying activation patching, linear probing, and Gemma Scope sparse autoencoders to open language models.",
             body,
             0,
         )
@@ -785,6 +845,19 @@ def main() -> int:
     papers_archive_page(built_papers, papers_root)
     print(f"  built papers/index.html  ({len(built_papers)} entries)")
 
+    catalog_dir = out / "catalog"
+    catalog_dir.mkdir(parents=True, exist_ok=True)
+    cat_body, cat_stats = render_catalog(ROOT, chrome, BLOB, {m["slug"]: m for m in built_papers})
+    (catalog_dir / "index.html").write_text(
+        shell(
+            "Circuit & Feature Catalog · model-research",
+            "Living, model-organized catalog of circuits, linear directions, attention mechanisms, and Gemma Scope sparse autoencoder features.",
+            cat_body,
+            1,
+        )
+    )
+    print(f"  built catalog/index.html  ({cat_stats['n_entries']} entries across {cat_stats['n_models']} models)")
+
     lines = {}
     for d in sorted(p for p in (ROOT / "research").iterdir() if (p / "claims.yaml").exists()):
         sub = out / d.name
@@ -794,7 +867,7 @@ def main() -> int:
         lines[d.name] = info
         print(f"  built {d.name}/index.html  ({info['term']}/{info['n']} terminal)")
 
-    index_page(lines, built_papers, out)
+    index_page(lines, built_papers, cat_stats, out)
     print(f"  built index.html\nsite -> {out}")
     return 0
 

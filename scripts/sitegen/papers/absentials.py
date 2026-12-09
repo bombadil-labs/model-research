@@ -15,7 +15,7 @@ META = {
     "kind": "scaling",
     "kicker": "Ongoing Scaling Study · Stage 1 of 3",
     "title": "Chekhov's Gun Inside a Transformer",
-    "subtitle": "When a story introduces a hidden hazard, a missing key, or an unspoken secret — and then moves on to ordinary small talk — does an AI still feel the hanging thread?",
+    "subtitle": "When a story introduces a hidden hazard, a missing key, or an unspoken secret — and then moves on to ordinary small talk — does a language model still track the hanging thread? Using linear probing and activation patching, we are measuring how this behaves as models grow from 2B to 9B and 27B.",
     "plain_summary": "Our first baseline on small 2B models is complete, while 9B and 27B scaling runs are actively underway. Even a small model already tracks internally whether an earlier plot thread is open or closed — and feels concrete physical clues (11 of 12 stories) — while subtle social tensions like debts and secrets wait to see if scale switches them on.",
     "highlight_num": "11/12 vs 6/12",
     "highlight_caption": "physical clues vs. social secrets at 2B (9B & 27B scaling underway)",
@@ -118,6 +118,9 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <span>Field report from an active scaling study · Not a finished confirmatory verdict</span>
       <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
     </div>
+    <div class="grounding-note" style="margin-top:16px">
+      <p><strong>Methods &amp; lineage:</strong> This scaling notebook uses standard <strong>mechanistic interpretability</strong> techniques — <strong>linear probing</strong>, attention inspection, and <strong>activation patching</strong> — to test whether open Gemma-2 models track unresolved story elements beyond simple word memory. For background on these methods, see Anthropic&rsquo;s <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Transformer Circuits Thread</a>, Neel Nanda&rsquo;s <a href="https://www.neelnanda.io/mechanistic-interpretability/glossary" target="_blank" rel="noopener">Mechinterp Glossary</a>, or our <a href="../../catalog/index.html">Circuit Catalog</a>.</p>
+    </div>
   </div>
 </header>
 
@@ -189,7 +192,7 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <div class="lab">What we saw inside — and what happens next</div>
       <h2 class="sec-head d">The small model already tracks &ldquo;open vs. closed&rdquo; internally</h2>
       <div class="prose">
-        <p>Even though the small 2B model barely acted on social secrets in its writing, peeking inside at the very last word of the ordinary bridge revealed something intriguing: <strong>the model&rsquo;s internal state already tracked whether the earlier plot thread was still live or resolved across 96&ndash;100% of unseen story types</strong> — completely distinct from simple topic memory. It even looked back slightly more toward the opening setup sentence when the thread was still hanging.</p>
+        <p>Even though the small 2B model barely acted on social secrets in its writing, applying a standard linear probe at the very last word of the ordinary bridge revealed something intriguing: <strong>the model&rsquo;s internal state already tracked whether the earlier plot thread was still live or resolved across 96&ndash;100% of unseen story types</strong> — completely distinct from simple topic memory. Its attention weights also looked back slightly more toward the opening setup sentence when the thread was still hanging.</p>
         <p>In other words, the small model <em>knows</em> whether Chekhov&rsquo;s gun is still loaded, even before it is large enough to consistently pull the trigger on subtle dramatic irony.</p>
       </div>
       <div class="caveat-box" style="margin-top:20px">
@@ -378,6 +381,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a class="artifact-link" href="{E(blob_url)}/{E(META['note'])}">absential_v2_2b_baseline.md</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data'])}">g2b_it/results.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_base'])}">g2b_base/results.json</a>
+    <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
     <a class="artifact-link" href="../../../narrative/index.html">narrative Claims Ledger &rarr;</a>
   </div>
   <div style="margin-top:26px">

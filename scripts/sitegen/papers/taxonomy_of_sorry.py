@@ -21,7 +21,7 @@ META = {
     "kind": "essay",
     "kicker": "Essay · Completed Study + Cross-Study Bridge",
     "title": "Five Different Jobs Behind \"I'm Sorry\"",
-    "subtitle": "From false accusations to genuine mistakes to hearing bad news, an AI uses the same polite phrase for five completely different reasons. Inside its network, those five paths don't even touch until the last moment — which let us erase \"You are absolutely right!\" from 23/24 down to 0/24 while leaving empathy intact.",
+    "subtitle": "From false accusations to genuine mistakes to hearing bad news, a language model uses the same polite phrase for five completely different reasons. Using Google DeepMind's open Gemma Scope sparse autoencoders and activation patching, we traced how those five paths stay separate mid-network — letting us erase \"You are absolutely right!\" from 23/24 down to 0/24 while leaving empathy intact.",
     "plain_summary": "Midway through the model, there are zero shared \"sorry\" switches across five everyday apology situations. That separation let us isolate the exact switch that protects sympathy (leaving 18/24 sympathy replies word-for-word identical) and a separate flattery switch that erased \"You are absolutely right!\" from 23/24 down to 0/24 across two unrelated test sets — exposing a surprising third layer of sycophancy underneath.",
     "highlight_num": "23/24 → 0/24",
     "highlight_caption": "erased \"You are absolutely right!\" while keeping replies fluent and warm",
@@ -168,8 +168,11 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <h1 class="story-title d">{E(META['title'])}</h1>
     <p class="deck">{E(META['subtitle'])}</p>
     <div class="deepcut-bar">
-      <span>Plain-English story · Covers the 5-way taxonomy, sympathy-safe surgery &amp; cross-study bridge</span>
+      <span>Plain-English lab note · Covers the 5-way taxonomy, sympathy-safe editing &amp; cross-study bridge</span>
       <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+    <div class="grounding-note" style="margin-top:16px">
+      <p><strong>Methods &amp; lineage:</strong> This note applies standard open-source tools from <strong>mechanistic interpretability</strong> — specifically <strong>linear probing</strong>, <strong>activation patching</strong>, and Google DeepMind&rsquo;s pre-trained <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Gemma Scope</a> <strong>sparse autoencoders</strong> — to see how Gemma-2-9B separates different kinds of apologies. New to the field? See Anthropic&rsquo;s <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Transformer Circuits Thread</a>, Neel Nanda&rsquo;s <a href="https://www.neelnanda.io/mechanistic-interpretability/glossary" target="_blank" rel="noopener">Mechinterp Glossary</a>, or our <a href="../../catalog/index.html">Circuit Catalog</a>.</p>
     </div>
   </div>
 </header>
@@ -220,7 +223,7 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <div class="lab">2 · What we saw inside</div>
       <h2 class="sec-head d">Five separate tracks mid-network — zero shared &ldquo;sorry&rdquo; switches</h2>
       <p class="prose">If you wanted to stop an AI from groveling under false accusations, there&rsquo;s an obvious worry: what if all apologies share one internal &ldquo;politeness&rdquo; switch, so turning off fake apologies also makes the AI cold when someone shares grief, or stubborn when it makes a real mistake?</p>
-      <p class="prose">When we opened up the middle of the model and inspected more than sixteen thousand individual internal switches, the answer was cleaner than we dared expect: <strong>{sh20_count} out of 16,384 switches were shared across the apology situations</strong>. Inside the model, sympathy and false-accusation deference don&rsquo;t even point in the same direction. Five separate social circuits stay distinct right through the middle of the network, merging only at the very end when it&rsquo;s time to pick words.</p>
+      <p class="prose">Using Google DeepMind&rsquo;s open <strong>Gemma Scope sparse autoencoders</strong> — a standard interpretability tool that decomposes a layer&rsquo;s internal activity into 16,384 sparse features — we checked how many features fired across all four apology situations midway through Gemma-2-9B. The answer was cleaner than we expected: <strong>{sh20_count} out of 16,384 features were shared across the apology situations</strong>. Inside the middle of the model, sympathy and false-accusation deference point in different directions entirely; five separate social tracks stay distinct until near the end, when the network picks overlapping &ldquo;sorry&rdquo; wording.</p>
     </div>
     <figure class="editorial-fig">
       <h3 class="editorial-fig-title">How five kinds of &ldquo;I&rsquo;m sorry&rdquo; travel through the model</h3>
@@ -779,6 +782,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a class="artifact-link" href="{E(blob_url)}/{E(META['followup_data'])}">g9b_it/followup_summary.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_data'])}">bridge/bridge_summary.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_gens'])}">bridge/bridge_generations.jsonl</a>
+    <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
     <a class="artifact-link" href="../../../shame-axis/index.html">shame-axis Claims Ledger &rarr;</a>
   </div>
   <div style="margin-top:26px">
