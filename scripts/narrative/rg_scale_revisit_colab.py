@@ -155,8 +155,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 break
             except Exception as e:
                 last_err = e
-                if "HTTP 503" in str(e):
-                    print(f"[colab] {gpu_choice} returned 503; trying next GPU...", flush=True)
+                if "503" in str(e):
+                    print(f"[colab] {gpu_choice} returned transient 503; trying next GPU...", flush=True)
                     continue
                 raise
         if res is not None:
