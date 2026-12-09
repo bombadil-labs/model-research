@@ -44,7 +44,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["conscription-override", "taxonomy-of-sorry", "absentials"]
+    slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "papers" / "index.html",
@@ -55,6 +55,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     ledger_pages = [
         out / "shame-axis" / "index.html",
         out / "narrative" / "index.html",
+        out / "relational-posture" / "index.html",
     ]
     all_pages = layer1_pages + layer2_tech_pages + [catalog_page] + ledger_pages
 

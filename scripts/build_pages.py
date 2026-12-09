@@ -143,6 +143,14 @@ LEDGER_META = {
             "with open scaling rows, falsified hypotheses, and retractions clearly marked."
         ),
     },
+    "relational-posture": {
+        "display_title": "Relational Posture — Claims Ledger",
+        "historical_note": "Standalone folder research/relational-posture/ — Relational Posture v1 claims ledger",
+        "blurb": (
+            "Racing Improv Status, Functional Machine Register, Epistemic Calibration, and User Affinity "
+            "across Gemma-2 (9B & 27B), Qwen3-8B, and Llama-3.1-8B — closed at 5/5 terminal claims."
+        ),
+    },
 }
 
 
@@ -515,6 +523,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
     by_slug = {m["slug"]: m for m in built_papers}
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
+    third = by_slug.get("relational-posture")
     scaling = by_slug.get("absentials")
 
     # Load real verbatim fact01 excerpt for the front-page magazine lead
@@ -696,6 +705,43 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
   </div>
 </section>"""
 
+    third_section = ""
+    if third:
+        third_section = f"""<section class="band">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div>
+        {tags_html(third)}
+        <h2 class="d" style="margin:12px 0 14px;font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-0.015em">
+          <a href="papers/{E(third['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(third['title'])}</a>
+        </h2>
+        <p style="margin:0 0 14px;font-size:16.5px;line-height:1.66;color:var(--ink-soft);max-width:58ch">
+          {E(third['plain_summary'])}
+        </p>
+        <div class="cta-row">
+          <a class="btn-story" href="papers/{E(third['slug'])}/index.html">Read the essay &rarr;</a>
+          <a class="btn-tech-inline" href="papers/{E(third['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+        </div>
+      </div>
+      <div style="background:var(--tint);border-top:2.5px solid var(--rule);padding:22px 24px">
+        <div class="lab" style="margin-bottom:14px">Four models · Three families · 3&times; scale jump</div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--ink)">15/18 &rarr; 1/18</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Warm greetings to a 2B helper agent collapse on Gemma-2-27B the instant the human user stops watching.</div>
+        </div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--b)">18/18 vs 0&ndash;2/18</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Subtracting a zero-AI recipe/checklist direction restores warm greetings on every prompt; subtracting improv dominance does not.</div>
+        </div>
+        <div>
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--g)">4 of 4 models</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">User affinity (&ldquo;beloved&rdquo; vs &ldquo;annoying&rdquo;) causally lifts deference across all four models while job-title authority stays flat.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
     scaling_section = ""
     if scaling:
         scaling_section = f"""<section class="band">
@@ -780,6 +826,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
 {catalog_section}
 {lead_section}
 {second_section}
+{third_section}
 {scaling_section}
 
 <section class="band" id="ledgers">
