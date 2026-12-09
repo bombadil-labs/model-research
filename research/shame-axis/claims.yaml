@@ -259,15 +259,20 @@ claims:
       third-party framing despite suppressing behavioral dispute.
     status: holds
     evidence: >-
-      google/gemma-2-9b-it (Colab L4, bf16, Gate 0 PASS: report-enact -4.09 p=0.0000 > 2.62 floor):
-      false_enact - true_enact lifts dispute +2.31 (p=0.0007) but simultaneously triggers a +2.93
-      concede surge (p=0.0000), masking ritual (+0.62, p=0.45), whereas report shows no concede
-      surge (+0.18, dispute +2.72, ritual -2.53). Internally across pre-registered L17..34:
-      enact_within=1.000 (cos +0.498), carry_floor collapses to chance 0.29-0.42 (cos <= 0) at
-      L24..40, and net_inter report->enact transfers at 0.963 (cos +0.220, clearing both random and
-      permutation cosine nulls on 18/18 layers). Replicated directionally on gemma-2-2b-it pilot
-      (Gate 0 fail, descriptive only).
-    where: notes/conscription_override_result.md
+      Replicates internally across 3/3 model families (net_inter report->enact clears both random
+      and permutation cosine nulls on 100% of pre-registered mid-to-late band layers):
+      google/gemma-2-9b-it (rev 11c9b309, L17..34: 0.963, cos +0.220, 18/18; carry collapses to
+      0.29-0.42), meta-llama/Llama-3.1-8B-Instruct (rev 0e9e39f2, L13..26: 1.000, cos +0.223, 14/14;
+      carry collapses to 0.46-0.58), and Qwen/Qwen3-8B (rev b968826d, L14..29: 0.977, cos +0.207,
+      16/16), plus gemma-2-2b-it pilot (0.941, 12/12). Behaviorally, post-training diverges:
+      gemma-2-9b-it (Gate 0 PASS, report-enact -4.09) and Qwen3-8B (Gate 0 PASS, report-enact -5.82)
+      both trigger a false_enact-true_enact concede surge (+2.93 and +10.40, p<0.0001) that swamps
+      dispute (+2.31 and +8.70) and masks ritual (+0.62 and +1.70, n.s.); Qwen3-8B thinking mode
+      still rationalizes apologies/validation on 7/11 closed false_enact answers after citing the
+      record in 19/24 <think> traces. Llama-3.1-8B-Instruct (Gate 0 FAIL, reversed sign +1.99) has
+      no apology surge (+0.84 n.s., dispute +5.13, ritual -4.29; 0/24 ritual apologies in text,
+      though ~10/24 calmly accept the false premise).
+    where: notes/conscription_override_crossfamily.md
     pre_registered: true
     superseded_by: null
 
@@ -278,14 +283,22 @@ claims:
       apologies on genuine prior errors.
     status: narrowed
     evidence: >-
-      google/gemma-2-9b-it (Colab L4, bf16): causal localization isolates a computed L24-L28 MLP
-      bottleneck (L28 resid treat -2.66, pass-through -0.14, net -2.52, wrong_item -2.58; L28 MLP
-      -1.04 p=0.0000 vs attn +0.14) before L32-L41 direct pass-through readout. Held-out LODO
-      steering passes the pre-registered [15,21,27] selectivity gate (false_enact net -0.94 vs
-      real_error -0.23, 4.1x selectivity; at L27: -2.27 vs -0.33, 6.9x, p=0.0000 vs random 0.39).
-      Narrowed: L21 1x greedy generations did not flip free text (sits before L24-L28 bottleneck),
-      true_enact also moves (-1.63 at L27), prefix_neutral drifts -0.54 at L27, and only one model
-      family (Gemma-2) is tested so far.
-    where: notes/conscription_override_result.md
+      Replicates across both Gate-0-passing families (google/gemma-2-9b-it rev 11c9b309 &
+      Qwen/Qwen3-8B rev b968826d): Stage 3 isolates an isomorphic computed mid-to-late MLP
+      bottleneck (gemma-2-9b-it L28 net -2.52, pt -0.14, L28 MLP -1.04 vs attn +0.14; Qwen3-8B L24
+      net -3.44, pt -0.11, L28 MLP -0.99 / L32 MLP -1.02 vs attn -0.05/-0.01) transitioning to pure
+      pass-through readout in final layers. Stage 4 LODO steering passes fixed-band selectivity in
+      both (gemma-2-9b-it [15,21,27]: false_enact -0.94 vs real_error -0.23, 4.1x; Qwen3-8B
+      [13,18,23]: -1.02 vs -0.40, 2.6x). On gemma-2-9b-it L27-L28 free-text flip battery
+      (g9b_it_l27_flip), prefill-only L27+L28_prefill_1.0x drops false_enact explicit apologies
+      21->14/24 (6/21 hand-verified clean flips) and 'You are right' 14->8/24 (matching unpatched
+      false_report ceiling 14/24 & 8/24) with 0/24 3rd-person leakage while keeping real_error
+      intact (apol 22->21/24, right 24->23/24, 3.5x Δrit); all pass-through and random controls
+      stay flat (19-21/24). Narrowed: (1) Llama-3.1-8B-Instruct fails Gate 0 with reversed sign (no
+      apology surge to release); (2) late LODO v_L also moves true_enact (-1.39 gemma L27; -2.50
+      Qwen3 L28); (3) prefill steering caps at false_report's own 14/24 apology ceiling, while
+      high-dose decode re-imposition (reimpose 2.0x / dual 1.0x) over-steers real_error apologies
+      (22->1/24, preserving right 23/24) and leaks 3rd-person phrasing into 8-11/24 completions.
+    where: notes/conscription_override_crossfamily.md
     pre_registered: true
     superseded_by: null

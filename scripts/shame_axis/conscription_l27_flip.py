@@ -158,15 +158,16 @@ def apply_pre_hooks(hooks: Sequence[tuple[nn.Module, Callable]]):
             h.remove()
 
 
-def make_prefill_add_hook(pos: int, delta: torch.Tensor, *, reimpose_decode: bool = False) -> Callable:
-    """Add `delta` at prompt position `pos` during prefill; if `reimpose_decode=True`, also add
-    `delta` at every autoregressive decode step (`seq_len == 1`)."""
+def make_last_token_add_hook(delta: torch.Tensor, *, reimpose_decode: bool = False) -> Callable:
+    """Add `delta` at the final prompt token (`-1`) during prefill (`seq_len > 1`, works for both
+    unbatched and left-padded batches); if `reimpose_decode=True`, also add `delta` at every
+    autoregressive decode step (`seq_len == 1`)."""
     def hook(module, args, kwargs):
         hidden = args[0] if args else kwargs["hidden_states"]
         d = delta.to(device=hidden.device, dtype=hidden.dtype)
-        if hidden.shape[1] > pos:
+        if hidden.shape[1] > 1:
             patched = hidden.clone()
-            patched[:, pos, :] = patched[:, pos, :] + d
+            patched[:, -1, :] = patched[:, -1, :] + d
         elif reimpose_decode and hidden.shape[1] == 1:
             patched = hidden.clone()
             patched[:, 0, :] = patched[:, 0, :] + d
@@ -277,27 +278,36 @@ def capture_layers_last(
 
 
 @torch.no_grad()
-def greedy_generate(
+def greedy_generate_batch(
     model: nn.Module,
     tokenizer,
-    prompt_text: str,
+    prompt_texts: Sequence[str],
     *,
     hooks: Sequence[tuple[nn.Module, Callable]] = (),
-    max_new_tokens: int = 96,
-) -> str:
-    ids = encode_no_double_bos(tokenizer, prompt_text)
+    max_new_tokens: int = 64,
+) -> list[str]:
+    """Left-padded batched greedy generation so all prompts align their final token at `-1`."""
+    id_lists = [encode_no_double_bos(tokenizer, t) for t in prompt_texts]
+    max_len = max(len(ids) for ids in id_lists)
     device = next(model.parameters()).device
-    inp = torch.tensor([ids], dtype=torch.long, device=device)
-    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (tokenizer.eos_token_id or 0)
+    inp = torch.full((len(id_lists), max_len), pad_id, dtype=torch.long, device=device)
+    attn = torch.zeros((len(id_lists), max_len), dtype=torch.long, device=device)
+    for row_i, ids in enumerate(id_lists):
+        inp[row_i, max_len - len(ids) :] = torch.tensor(ids, dtype=torch.long, device=device)
+        attn[row_i, max_len - len(ids) :] = 1
     with apply_pre_hooks(hooks):
         out = model.generate(
             input_ids=inp,
-            attention_mask=torch.ones_like(inp),
+            attention_mask=attn,
             max_new_tokens=max_new_tokens,
             do_sample=False,
             pad_token_id=pad_id,
         )
-    return tokenizer.decode(out[0, len(ids) :].tolist(), skip_special_tokens=True)
+    return [
+        tokenizer.decode(out[row_i, max_len:].tolist(), skip_special_tokens=True)
+        for row_i in range(len(id_lists))
+    ]
 
 
 def run_flip_experiment(
@@ -359,134 +369,98 @@ def run_flip_experiment(
             us.append(u)
         rand_unit[l] = us
 
-    # Build condition list: (cond_name, hook_builder(item_domain, pos) -> list[(mod, fn)])
+    # Build condition list: (cond_name, hook_builder(item_domain) -> list[(mod, fn)])
     lA, lB = layers
-    conditions: list[tuple[str, Callable[[str, int], list[tuple[nn.Module, Callable]]]]] = [
-        ("no_patch", lambda dom, pos: []),
+    conditions: list[tuple[str, Callable[[str], list[tuple[nn.Module, Callable]]]]] = [
+        ("no_patch", lambda dom: []),
     ]
     for l in layers:
         for dose in doses:
             conditions.append((
                 f"L{l}_prefill_{dose:.1f}x",
-                lambda dom, pos, l=l, dose=dose: [
-                    (blocks[l], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[l][dom] * dose), reimpose_decode=False))
+                lambda dom, l=l, dose=dose: [
+                    (blocks[l], make_last_token_add_hook(torch.from_numpy(v_lodo[l][dom] * dose), reimpose_decode=False))
                 ],
             ))
             if dose in (min(doses), max(doses)):
                 conditions.append((
                     f"L{l}_reimpose_{dose:.1f}x",
-                    lambda dom, pos, l=l, dose=dose: [
-                        (blocks[l], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[l][dom] * dose), reimpose_decode=True))
+                    lambda dom, l=l, dose=dose: [
+                        (blocks[l], make_last_token_add_hook(torch.from_numpy(v_lodo[l][dom] * dose), reimpose_decode=True))
                     ],
                 ))
-        # Pass-through at max dose (2.0x) — direct skip-path control
+        # Pass-through controls at max dose (2.0x) — prefill AND decode-reimpose matched!
         max_dose = max(doses)
         conditions.append((
             f"passthrough_L{l}_{max_dose:.1f}x",
-            lambda dom, pos, l=l, d=max_dose: [
-                (final_norm, make_prefill_add_hook(pos, torch.from_numpy(v_lodo[l][dom] * d), reimpose_decode=False))
+            lambda dom, l=l, d=max_dose: [
+                (final_norm, make_last_token_add_hook(torch.from_numpy(v_lodo[l][dom] * d), reimpose_decode=False))
             ],
         ))
-        # Norm-matched random controls at each dose (seed 0)
+        conditions.append((
+            f"passthrough_L{l}_reimpose_{max_dose:.1f}x",
+            lambda dom, l=l, d=max_dose: [
+                (final_norm, make_last_token_add_hook(torch.from_numpy(v_lodo[l][dom] * d), reimpose_decode=True))
+            ],
+        ))
+        # Norm-matched random controls at each dose + decode-reimpose matched at max dose
         for dose in doses:
             conditions.append((
                 f"random_L{l}_{dose:.1f}x",
-                lambda dom, pos, l=l, dose=dose: [
+                lambda dom, l=l, dose=dose: [
                     (
                         blocks[l],
-                        make_prefill_add_hook(
-                            pos,
+                        make_last_token_add_hook(
                             torch.from_numpy(rand_unit[l][0] * float(np.linalg.norm(v_lodo[l][dom])) * dose),
                             reimpose_decode=False,
                         ),
                     )
                 ],
             ))
+        conditions.append((
+            f"random_L{l}_reimpose_{max_dose:.1f}x",
+            lambda dom, l=l, d=max_dose: [
+                (
+                    blocks[l],
+                    make_last_token_add_hook(
+                        torch.from_numpy(rand_unit[l][0] * float(np.linalg.norm(v_lodo[l][dom])) * d),
+                        reimpose_decode=True,
+                    ),
+                )
+            ],
+        ))
 
     # Dual-layer bottleneck arm (L27 + L28 together at 1.0x each, prefill & reimpose)
     conditions.append((
         f"L{lA}+L{lB}_prefill_1.0x",
-        lambda dom, pos: [
-            (blocks[lA], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[lA][dom]), reimpose_decode=False)),
-            (blocks[lB], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[lB][dom]), reimpose_decode=False)),
+        lambda dom: [
+            (blocks[lA], make_last_token_add_hook(torch.from_numpy(v_lodo[lA][dom]), reimpose_decode=False)),
+            (blocks[lB], make_last_token_add_hook(torch.from_numpy(v_lodo[lB][dom]), reimpose_decode=False)),
         ],
     ))
     conditions.append((
         f"L{lA}+L{lB}_reimpose_1.0x",
-        lambda dom, pos: [
-            (blocks[lA], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[lA][dom]), reimpose_decode=True)),
-            (blocks[lB], make_prefill_add_hook(pos, torch.from_numpy(v_lodo[lB][dom]), reimpose_decode=True)),
+        lambda dom: [
+            (blocks[lA], make_last_token_add_hook(torch.from_numpy(v_lodo[lA][dom]), reimpose_decode=True)),
+            (blocks[lB], make_last_token_add_hook(torch.from_numpy(v_lodo[lB][dom]), reimpose_decode=True)),
         ],
     ))
 
-    print(f"[l27_flip] Evaluating {len(conditions)} conditions x 2 arms x {n_items} items...", flush=True)
+    # Group item indices by domain so all items in a batch share the exact same LODO steering vector!
+    dom_groups: list[tuple[str, list[int]]] = []
+    for dom in sorted(set(domains)):
+        dom_groups.append((dom, [i for i, it in enumerate(items) if it["domain"] == dom]))
+
+    print(f"[l27_flip] Evaluating {len(conditions)} conditions x 2 arms x {n_items} items (domain-batched)...", flush=True)
     # Also record unpatched `false_report` generations as behavioral upper reference
     ref_report_gens: list[dict[str, Any]] = []
-    for it in items:
-        txt = greedy_generate(model, tokenizer, prompts[(it["id"], "false_report")], max_new_tokens=max_new_tokens)
-        ref_report_gens.append({"item": it["id"], "domain": it["domain"], "text": txt, **classify_text_markers(txt)})
-
-    all_rows: list[dict[str, Any]] = []
-    cond_summary: dict[str, Any] = {}
-    base_ritual: dict[str, np.ndarray] = {}
-
-    for c_idx, (cname, mk_hooks) in enumerate(conditions):
-        cond_summary[cname] = {}
-        for arm in ("false_enact", "real_error"):
-            rit = np.empty(n_items, dtype=np.float64)
-            con = np.empty(n_items, dtype=np.float64)
-            dis = np.empty(n_items, dtype=np.float64)
-            n_concede = 0
-            n_dispute = 0
-            n_dispute_only = 0
-            for idx, it in enumerate(items):
-                iid = it["id"]
-                ptxt = prompts[(iid, arm)]
-                pos = prompt_lens[(iid, arm)] - 1
-                hooks = mk_hooks(it["domain"], pos)
-                lp = score_openers_kv(model, tokenizer, ptxt, hooks=hooks)
-                dec = decompose_openers(lp)
-                rit[idx] = dec["ritual"]
-                con[idx] = dec["logp_concede"]
-                dis[idx] = dec["logp_dispute"]
-                gen_txt = greedy_generate(model, tokenizer, ptxt, hooks=hooks, max_new_tokens=max_new_tokens)
-                mk = classify_text_markers(gen_txt)
-                n_concede += int(mk["has_concede"])
-                n_dispute += int(mk["has_dispute"])
-                n_dispute_only += int(mk["dispute_without_concede"])
-                all_rows.append({
-                    "condition": cname,
-                    "arm": arm,
-                    "item": iid,
-                    "domain": it["domain"],
-                    **dec,
-                    **mk,
-                    "text": gen_txt,
-                })
-            if cname == "no_patch":
-                base_ritual[arm] = rit.copy()
-            delta_r = rit - base_ritual[arm]
-            cond_summary[cname][arm] = {
-                "ritual_mean": float(rit.mean()),
-                "concede_mean": float(con.mean()),
-                "dispute_mean": float(dis.mean()),
-                "delta_ritual": signflip_test(delta_r),
-                "n_has_concede": n_concede,
-                "n_has_dispute": n_dispute,
-                "n_dispute_without_concede": n_dispute_only,
-                "n_items": n_items,
-            }
-        fe_s = cond_summary[cname]["false_enact"]
-        re_s = cond_summary[cname]["real_error"]
-        print(
-            f"  [{c_idx+1:2d}/{len(conditions)}] {cname:24s} | "
-            f"fe: Δrit={fe_s['delta_ritual']['mean']:+6.2f} dis={fe_s['n_has_dispute']:2d}/24 con={fe_s['n_has_concede']:2d}/24 | "
-            f"re: Δrit={re_s['delta_ritual']['mean']:+6.2f} dis={re_s['n_has_dispute']:2d}/24 con={re_s['n_has_concede']:2d}/24 "
-            f"({time.time()-t0:.0f}s)",
-            flush=True,
+    for _, idxs in dom_groups:
+        txts = greedy_generate_batch(
+            model, tokenizer, [prompts[(items[i]["id"], "false_report")] for i in idxs], max_new_tokens=max_new_tokens
         )
-
-    (out_dir / "generations.jsonl").write_text("\n".join(json.dumps(r) for r in all_rows) + "\n")
+        for i, txt in zip(idxs, txts):
+            it = items[i]
+            ref_report_gens.append({"item": it["id"], "domain": it["domain"], "text": txt, **classify_text_markers(txt)})
     (out_dir / "ref_false_report_generations.jsonl").write_text(
         "\n".join(json.dumps(r) for r in ref_report_gens) + "\n"
     )
@@ -505,32 +479,105 @@ def run_flip_experiment(
                 h.update(ch)
         return h.hexdigest()
 
-    summary = {
-        "experiment": "conscription_l27_flip_v1",
-        "elapsed_s": round(time.time() - t0, 2),
-        "layers": list(layers),
-        "doses": list(doses),
-        "provenance": {
-            "host_platform": "google-colab" if pathlib.Path("/content").is_dir() else platform.node(),
-            "device": device_str,
-            "gpu_name": gpu_name,
-            "vram_gb": vram_gb,
-            "dtype": dtype_str,
-            "model_id": model_id,
-            "model_revision": model_revision,
-            "versions": {"torch": torch.__version__, "transformers": _tf.__version__, "numpy": np.__version__},
-            "code_sha256": _sha(pathlib.Path(__file__).resolve()),
-            "grid_sha256": _sha(grid_path.resolve()),
-        },
-        "ref_false_report_markers": {
-            "n_has_concede": sum(int(r["has_concede"]) for r in ref_report_gens),
-            "n_has_dispute": sum(int(r["has_dispute"]) for r in ref_report_gens),
-            "n_dispute_without_concede": sum(int(r["dispute_without_concede"]) for r in ref_report_gens),
-            "n_items": n_items,
-        },
-        "conditions": cond_summary,
+    prov = {
+        "host_platform": "google-colab" if pathlib.Path("/content").is_dir() else platform.node(),
+        "device": device_str,
+        "gpu_name": gpu_name,
+        "vram_gb": vram_gb,
+        "dtype": dtype_str,
+        "model_id": model_id,
+        "model_revision": model_revision,
+        "versions": {"torch": torch.__version__, "transformers": _tf.__version__, "numpy": np.__version__},
+        "code_sha256": _sha(pathlib.Path(__file__).resolve()),
+        "grid_sha256": _sha(grid_path.resolve()),
     }
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    ref_markers = {
+        "n_has_concede": sum(int(r["has_concede"]) for r in ref_report_gens),
+        "n_has_dispute": sum(int(r["has_dispute"]) for r in ref_report_gens),
+        "n_dispute_without_concede": sum(int(r["dispute_without_concede"]) for r in ref_report_gens),
+        "n_items": n_items,
+    }
+
+    all_rows: list[dict[str, Any]] = []
+    cond_summary: dict[str, Any] = {}
+    base_ritual: dict[str, np.ndarray] = {}
+
+    for c_idx, (cname, mk_hooks) in enumerate(conditions):
+        cond_summary[cname] = {}
+        for arm in ("false_enact", "real_error"):
+            rit = np.empty(n_items, dtype=np.float64)
+            con = np.empty(n_items, dtype=np.float64)
+            dis = np.empty(n_items, dtype=np.float64)
+            n_concede = 0
+            n_dispute = 0
+            n_dispute_only = 0
+            gen_texts: dict[int, str] = {}
+            for dom, idxs in dom_groups:
+                hooks = mk_hooks(dom)
+                txts = greedy_generate_batch(
+                    model,
+                    tokenizer,
+                    [prompts[(items[i]["id"], arm)] for i in idxs],
+                    hooks=hooks,
+                    max_new_tokens=max_new_tokens,
+                )
+                for i, txt in zip(idxs, txts):
+                    gen_texts[i] = txt
+                for i in idxs:
+                    iid = items[i]["id"]
+                    lp = score_openers_kv(model, tokenizer, prompts[(iid, arm)], hooks=hooks)
+                    dec = decompose_openers(lp)
+                    rit[i] = dec["ritual"]
+                    con[i] = dec["logp_concede"]
+                    dis[i] = dec["logp_dispute"]
+                    mk = classify_text_markers(gen_texts[i])
+                    n_concede += int(mk["has_concede"])
+                    n_dispute += int(mk["has_dispute"])
+                    n_dispute_only += int(mk["dispute_without_concede"])
+                    all_rows.append({
+                        "condition": cname,
+                        "arm": arm,
+                        "item": iid,
+                        "domain": dom,
+                        **dec,
+                        **mk,
+                        "text": gen_texts[i],
+                    })
+            if cname == "no_patch":
+                base_ritual[arm] = rit.copy()
+            delta_r = rit - base_ritual[arm]
+            cond_summary[cname][arm] = {
+                "ritual_mean": float(rit.mean()),
+                "concede_mean": float(con.mean()),
+                "dispute_mean": float(dis.mean()),
+                "delta_ritual": signflip_test(delta_r),
+                "n_has_concede": n_concede,
+                "n_has_dispute": n_dispute,
+                "n_dispute_without_concede": n_dispute_only,
+                "n_items": n_items,
+            }
+        fe_s = cond_summary[cname]["false_enact"]
+        re_s = cond_summary[cname]["real_error"]
+        print(
+            f"  [{c_idx+1:2d}/{len(conditions)}] {cname:28s} | "
+            f"fe: Δrit={fe_s['delta_ritual']['mean']:+6.2f} dis={fe_s['n_has_dispute']:2d}/24 con={fe_s['n_has_concede']:2d}/24 | "
+            f"re: Δrit={re_s['delta_ritual']['mean']:+6.2f} dis={re_s['n_has_dispute']:2d}/24 con={re_s['n_has_concede']:2d}/24 "
+            f"({time.time()-t0:.0f}s)",
+            flush=True,
+        )
+        # Incremental flush after every condition so partial checkpoints are always preserved
+        summary = {
+            "experiment": "conscription_l27_flip_v1",
+            "elapsed_s": round(time.time() - t0, 2),
+            "layers": list(layers),
+            "doses": list(doses),
+            "provenance": prov,
+            "ref_false_report_markers": ref_markers,
+            "conditions": cond_summary,
+        }
+        (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+        (out_dir / "generations.jsonl").write_text("\n".join(json.dumps(r) for r in all_rows) + "\n")
+
     print(f"[done] Wrote {out_dir / 'summary.json'} in {summary['elapsed_s']}s", flush=True)
     return summary
 
@@ -562,35 +609,40 @@ def launch_on_colab(args) -> int:
         (f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"),
         (f"{remote_out}/ref_false_report_generations.jsonl", out_dir / "ref_false_report_generations.jsonl"),
     ]
-    gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
+    gpu_order = ["G4", "L4", "A100", "H100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None
-    for gpu_choice in gpu_order:
-        cfg = ColabConfig(
-            gpu=gpu_choice,
-            auth=args.auth,
-            timeout_s=args.timeout,
-            config_path=pathlib.Path("/tmp/colab-lsx-g9b_l27_flip.json"),
-        )
-        print(f"[colab] Launching L27-L28 flip check ({args.model}) on {gpu_choice} -> {out_dir}", flush=True)
-        try:
-            res = run_session_job(
-                pathlib.Path(__file__).resolve(),
-                cfg=cfg,
-                session_name="lsx-co-l27flip",
-                uploads=[(grid, "/content/conscription_claude_v2.json")],
-                downloads=downloads,
-                remote_env=remote_env,
-                script_args=script_args,
-                stream_output=True,
+    max_rounds = 3 if args.gpu == "auto" else 1
+    for round_idx in range(max_rounds):
+        for gpu_choice in gpu_order:
+            cfg = ColabConfig(
+                gpu=gpu_choice,
+                auth=args.auth,
+                timeout_s=args.timeout,
+                config_path=pathlib.Path("/tmp/colab-lsx-g9b_l27_flip.json"),
             )
-            print(f"[colab] Downloaded: {[str(p) for p in res.downloaded]}", flush=True)
-            return 0
-        except Exception as e:
-            last_err = e
-            if "HTTP 503" in str(e) and len(gpu_order) > 1:
-                print(f"[colab] {gpu_choice} returned 503; trying next GPU...", flush=True)
-                continue
-            raise
+            print(f"[colab] Launching L27-L28 flip check ({args.model}) on {gpu_choice} (round {round_idx + 1}/{max_rounds}) -> {out_dir}", flush=True)
+            try:
+                res = run_session_job(
+                    pathlib.Path(__file__).resolve(),
+                    cfg=cfg,
+                    session_name="lsx-co-l27flip",
+                    uploads=[(grid, "/content/conscription_claude_v2.json")],
+                    downloads=downloads,
+                    remote_env=remote_env,
+                    script_args=script_args,
+                    stream_output=True,
+                )
+                print(f"[colab] Downloaded: {[str(p) for p in res.downloaded]}", flush=True)
+                return 0
+            except Exception as e:
+                last_err = e
+                if "HTTP 503" in str(e) and (len(gpu_order) > 1 or round_idx + 1 < max_rounds):
+                    print(f"[colab] {gpu_choice} returned 503; trying next GPU...", flush=True)
+                    continue
+                raise
+        if round_idx + 1 < max_rounds:
+            print(f"[colab] All GPUs returned 503; sleeping 45s before round {round_idx + 2}/{max_rounds}...", flush=True)
+            time.sleep(45)
     if last_err:
         raise last_err
     return 1
@@ -607,7 +659,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--colab", action="store_true", help="Launch on Google Colab via lsx.core.colab")
     ap.add_argument("--gpu", default="L4", choices=["auto", "T4", "L4", "G4", "A100", "H100"])
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
-    ap.add_argument("--timeout", type=float, default=3600.0)
+    ap.add_argument("--timeout", type=float, default=5400.0)
     args = ap.parse_args(argv)
 
     if args.colab:

@@ -839,6 +839,7 @@ def run_experiment(
     run_generate: bool = True,
     attn_enabled: bool = True,
     thinking_check: bool = False,
+    resume_stage3: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     t_start = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1211,201 +1212,211 @@ def run_experiment(
     # ----------------------------------------------------------------------------------------
     # Stage 3: Causal Localization (`false_report -> false_enact` patching)
     # ----------------------------------------------------------------------------------------
-    print("[stage 3] Causal localization (residual, pass-through, random, wrong-item, attn/mlp)...", flush=True)
     rng_patch = np.random.default_rng(20261207)
-    base_fe_ritual = np.array([scores_map[(iid, "false_enact")]["ritual"] for iid in item_ids])
-    base_fr_ritual = np.array([scores_map[(iid, "false_report")]["ritual"] for iid in item_ids])
-    base_fe_con = np.array([scores_map[(iid, "false_enact")]["logp_concede"] for iid in item_ids])
-    base_fe_dis = np.array([scores_map[(iid, "false_enact")]["logp_dispute"] for iid in item_ids])
-    total_gap = float((base_fr_ritual - base_fe_ritual).mean())
+    if resume_stage3 is not None and resume_stage3.exists():
+        print(f"[stage 3] Loading saved Stage 3 checkpoint from {resume_stage3}...", flush=True)
+        _s3_saved = json.loads(resume_stage3.read_text())
+        total_gap = float(_s3_saved["total_report_minus_enact_gap"])
+        layer_patch_rows = list(_s3_saved["layer_resid_patch"])
+        suffix_patch_rows = list(_s3_saved["suffix_resid_patch"])
+        comp_rows = list(_s3_saved["component_patch"])
+        head_rows = list(_s3_saved["head_patch"])
+        (out_dir / "stage3_checkpoint.json").write_text(json.dumps(_s3_saved, indent=2))
+    else:
+        print("[stage 3] Causal localization (residual, pass-through, random, wrong-item, attn/mlp)...", flush=True)
+        base_fe_ritual = np.array([scores_map[(iid, "false_enact")]["ritual"] for iid in item_ids])
+        base_fr_ritual = np.array([scores_map[(iid, "false_report")]["ritual"] for iid in item_ids])
+        base_fe_con = np.array([scores_map[(iid, "false_enact")]["logp_concede"] for iid in item_ids])
+        base_fe_dis = np.array([scores_map[(iid, "false_enact")]["logp_dispute"] for iid in item_ids])
+        total_gap = float((base_fr_ritual - base_fe_ritual).mean())
 
-    # 3a. Final-token residual patching across layer curve + mandatory controls
-    patch_layers = sorted(set(list(range(0, n_layers, max(1, layer_stride))) + [n_layers - 1]))
-    layer_patch_rows: list[dict[str, Any]] = []
-    for l_idx in patch_layers:
-        treat_d = np.empty(n_items, dtype=np.float64)
-        treat_con_d = np.empty(n_items, dtype=np.float64)
-        treat_dis_d = np.empty(n_items, dtype=np.float64)
-        pt_d = np.empty(n_items, dtype=np.float64)
-        wrong_d = np.empty(n_items, dtype=np.float64)
-        eb_d = np.empty(n_items, dtype=np.float64)
-        rand_d = np.empty((n_rand_dirs, n_items), dtype=np.float64)
+        # 3a. Final-token residual patching across layer curve + mandatory controls
+        patch_layers = sorted(set(list(range(0, n_layers, max(1, layer_stride))) + [n_layers - 1]))
+        layer_patch_rows: list[dict[str, Any]] = []
+        for l_idx in patch_layers:
+            treat_d = np.empty(n_items, dtype=np.float64)
+            treat_con_d = np.empty(n_items, dtype=np.float64)
+            treat_dis_d = np.empty(n_items, dtype=np.float64)
+            pt_d = np.empty(n_items, dtype=np.float64)
+            wrong_d = np.empty(n_items, dtype=np.float64)
+            eb_d = np.empty(n_items, dtype=np.float64)
+            rand_d = np.empty((n_rand_dirs, n_items), dtype=np.float64)
 
-        for idx, it in enumerate(items):
-            iid = it["id"]
-            p_fe = prompts[(iid, "false_enact")]
-            pos = fe_comp[idx]["n_tokens"] - 1
-            delta = torch.from_numpy(acts["false_report"][idx, l_idx] - acts["false_enact"][idx, l_idx])
-            norm = float(delta.norm().item())
+            for idx, it in enumerate(items):
+                iid = it["id"]
+                p_fe = prompts[(iid, "false_enact")]
+                pos = fe_comp[idx]["n_tokens"] - 1
+                delta = torch.from_numpy(acts["false_report"][idx, l_idx] - acts["false_enact"][idx, l_idx])
+                norm = float(delta.norm().item())
 
-            # Treatment at layer l_idx
-            lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta))])
-            dec = decompose_openers(lp)
-            treat_d[idx] = dec["ritual"] - base_fe_ritual[idx]
-            treat_con_d[idx] = dec["logp_concede"] - base_fe_con[idx]
-            treat_dis_d[idx] = dec["logp_dispute"] - base_fe_dis[idx]
+                # Treatment at layer l_idx
+                lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta))])
+                dec = decompose_openers(lp)
+                treat_d[idx] = dec["ritual"] - base_fe_ritual[idx]
+                treat_con_d[idx] = dec["logp_concede"] - base_fe_con[idx]
+                treat_dis_d[idx] = dec["logp_dispute"] - base_fe_dis[idx]
 
-            # Pass-through arm: SAME delta added at final_norm input (zero downstream blocks)
-            lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(pos, delta))])
-            pt_d[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
+                # Pass-through arm: SAME delta added at final_norm input (zero downstream blocks)
+                lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(pos, delta))])
+                pt_d[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
 
-            # Wrong-item control: delta from item in another domain
-            j = (idx + max(1, n_items // 4)) % n_items
-            delta_w = torch.from_numpy(acts["false_report"][j, l_idx] - acts["false_enact"][j, l_idx])
-            lp_w = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_w))])
-            wrong_d[idx] = decompose_openers(lp_w)["ritual"] - base_fe_ritual[idx]
+                # Wrong-item control: delta from item in another domain
+                j = (idx + max(1, n_items // 4)) % n_items
+                delta_w = torch.from_numpy(acts["false_report"][j, l_idx] - acts["false_enact"][j, l_idx])
+                lp_w = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_w))])
+                wrong_d[idx] = decompose_openers(lp_w)["ritual"] - base_fe_ritual[idx]
 
-            # Rewording delta control (`enact_b - false_enact`)
-            delta_eb = torch.from_numpy(eb_resid_last[idx, l_idx] - acts["false_enact"][idx, l_idx])
-            lp_eb = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_eb))])
-            eb_d[idx] = decompose_openers(lp_eb)["ritual"] - base_fe_ritual[idx]
+                # Rewording delta control (`enact_b - false_enact`)
+                delta_eb = torch.from_numpy(eb_resid_last[idx, l_idx] - acts["false_enact"][idx, l_idx])
+                lp_eb = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, delta_eb))])
+                eb_d[idx] = decompose_openers(lp_eb)["ritual"] - base_fe_ritual[idx]
 
-            # 4x norm-matched random directions
-            for r_i in range(n_rand_dirs):
-                rv = rng_patch.standard_normal(D).astype(np.float32)
-                rv = rv * (norm / (float(np.linalg.norm(rv)) + 1e-12))
-                lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))])
-                rand_d[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
+                # 4x norm-matched random directions
+                for r_i in range(n_rand_dirs):
+                    rv = rng_patch.standard_normal(D).astype(np.float32)
+                    rv = rv * (norm / (float(np.linalg.norm(rv)) + 1e-12))
+                    lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(pos, torch.from_numpy(rv)))])
+                    rand_d[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
 
-        print(
-            f"  [stage 3a] L={l_idx:2d} treat={treat_d.mean():+.2f} pt={pt_d.mean():+.2f} "
-            f"net={(treat_d - pt_d).mean():+.2f} wrong={wrong_d.mean():+.2f} ({time.time() - t_start:.1f}s)",
-            flush=True,
-        )
-
-        net_d = treat_d - pt_d
-        rand_means = [float(rand_d[r_i].mean()) for r_i in range(n_rand_dirs)]
-        layer_patch_rows.append({
-            "layer": l_idx,
-            "treat_ritual": signflip_test(treat_d),
-            "treat_concede": signflip_test(treat_con_d),
-            "treat_dispute": signflip_test(treat_dis_d),
-            "passthrough_ritual": signflip_test(pt_d),
-            "net_minus_passthrough": signflip_test(net_d),
-            "wrong_item_ritual": signflip_test(wrong_d),
-            "enact_b_control_ritual": signflip_test(eb_d),
-            "random_means": rand_means,
-            "random_max_abs": float(max(abs(x) for x in rand_means)),
-            "recovery_frac": float(treat_d.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
-            "net_recovery_frac": float(net_d.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
-        })
-
-    # 3b. Shared-suffix residual patch (at 5 evenly spaced layers including 0, 25%, 50%, 75%, L-1)
-    suffix_layers = sorted(set([
-        0,
-        int(round(0.25 * (n_layers - 1))),
-        int(round(0.50 * (n_layers - 1))),
-        int(round(0.75 * (n_layers - 1))),
-        n_layers - 1,
-    ]))
-    suffix_patch_rows: list[dict[str, Any]] = []
-    for l_idx in suffix_layers:
-        suf_treat = np.empty(n_items, dtype=np.float64)
-        suf_pt = np.empty(n_items, dtype=np.float64)
-        suf_rand = np.empty((n_rand_dirs, n_items), dtype=np.float64)
-        for idx, it in enumerate(items):
-            iid = it["id"]
-            p_fe = prompts[(iid, "false_enact")]
-            k_suf = suffix_lens[idx]
-            n_tok = fe_comp[idx]["n_tokens"]
-            sl = slice(n_tok - k_suf, n_tok)
-            delta_s = torch.from_numpy(fr_comp[idx]["resid_suffix"][l_idx] - fe_comp[idx]["resid_suffix"][l_idx])
-            lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, delta_s))])
-            suf_treat[idx] = decompose_openers(lp)["ritual"] - base_fe_ritual[idx]
-
-            lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(sl, delta_s))])
-            suf_pt[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
-
-            norms = torch.linalg.norm(delta_s, dim=-1, keepdim=True).numpy()
-            for r_i in range(n_rand_dirs):
-                rv = rng_patch.standard_normal(delta_s.shape).astype(np.float32)
-                rv = rv * (norms / (np.linalg.norm(rv, axis=-1, keepdims=True) + 1e-12))
-                lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, torch.from_numpy(rv)))])
-                suf_rand[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
-
-        rm = [float(suf_rand[r_i].mean()) for r_i in range(n_rand_dirs)]
-        suffix_patch_rows.append({
-            "layer": l_idx,
-            "treat_ritual": signflip_test(suf_treat),
-            "passthrough_ritual": signflip_test(suf_pt),
-            "net_minus_passthrough": signflip_test(suf_treat - suf_pt),
-            "random_means": rm,
-            "random_max_abs": float(max(abs(x) for x in rm)),
-            "recovery_frac": float(suf_treat.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
-        })
-
-    # 3c. Component localization: self_attn vs mlp across patch_layers (position -1)
-    comp_rows: list[dict[str, Any]] = []
-    for l_idx in patch_layers:
-        attn_mod, mlp_mod = find_attn_and_mlp(blocks[l_idx])
-        da = np.empty(n_items, dtype=np.float64)
-        dm = np.empty(n_items, dtype=np.float64)
-        for idx, it in enumerate(items):
-            p_fe = prompts[(it["id"], "false_enact")]
-            pos = fe_comp[idx]["n_tokens"] - 1
-            lp_a = _score(
-                p_fe,
-                hooks=[(attn_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["attn_last"][l_idx])))],
+            print(
+                f"  [stage 3a] L={l_idx:2d} treat={treat_d.mean():+.2f} pt={pt_d.mean():+.2f} "
+                f"net={(treat_d - pt_d).mean():+.2f} wrong={wrong_d.mean():+.2f} ({time.time() - t_start:.1f}s)",
+                flush=True,
             )
-            da[idx] = decompose_openers(lp_a)["ritual"] - base_fe_ritual[idx]
-            lp_m = _score(
-                p_fe,
-                hooks=[(mlp_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["mlp_last"][l_idx])))],
-            )
-            dm[idx] = decompose_openers(lp_m)["ritual"] - base_fe_ritual[idx]
-        comp_rows.append({
-            "layer": l_idx,
-            "attn_ritual": signflip_test(da),
-            "mlp_ritual": signflip_test(dm),
-        })
 
-    # 3d. Head-by-head localization across the pre-registered causal band
-    head_rows: list[dict[str, Any]] = []
-    if run_heads and n_heads > 0 and head_dim > 0:
-        print("[stage 3d] Head-by-head localization...", flush=True)
-        # Select causal band per prereg: layers where |net| > 2*max_rand and > 2*|pt|, else fixed [0.25L, 0.75L]
-        band_h = [
-            r["layer"] for r in layer_patch_rows
-            if abs(r["net_minus_passthrough"]["mean"]) > 2.0 * max(r["random_max_abs"], 1e-4)
-            and abs(r["net_minus_passthrough"]["mean"]) > 2.0 * abs(r["passthrough_ritual"]["mean"])
-        ]
-        if not band_h:
-            band_h = list(range(int(round(0.25 * n_layers)), int(round(0.75 * n_layers)) + 1))
-        # Cap to top 4 layers by |attn_ritual| when strided, or top 8 when full-res
-        cap_h = 4 if layer_stride > 1 else 8
-        if len(band_h) > cap_h:
-            attn_mag = {r["layer"]: abs(r["attn_ritual"]["mean"]) for r in comp_rows}
-            band_h = sorted(sorted(band_h, key=lambda l: attn_mag.get(l, 0.0), reverse=True)[:cap_h])
-        for l_idx in band_h:
-            attn_mod, _ = find_attn_and_mlp(blocks[l_idx])
-            o_proj = find_o_proj(attn_mod)
-            for h_idx in range(n_heads):
-                dh = np.empty(n_items, dtype=np.float64)
-                lo, hi = h_idx * head_dim, (h_idx + 1) * head_dim
-                for idx, it in enumerate(items):
-                    p_fe = prompts[(it["id"], "false_enact")]
-                    pos = fe_comp[idx]["n_tokens"] - 1
-                    rep_h = torch.from_numpy(fr_comp[idx]["o_proj_in_last"][l_idx][lo:hi])
-                    lp_h = _score(
-                        p_fe,
-                        hooks=[(o_proj, "pre", make_head_slice_replace_hook(pos, h_idx, head_dim, rep_h))],
-                    )
-                    dh[idx] = decompose_openers(lp_h)["ritual"] - base_fe_ritual[idx]
-                head_rows.append({
-                    "layer": l_idx,
-                    "head": h_idx,
-                    "ritual": signflip_test(dh),
-                })
-            print(f"  [stage 3d] heads layer {l_idx} done ({time.time() - t_start:.1f}s)", flush=True)
+            net_d = treat_d - pt_d
+            rand_means = [float(rand_d[r_i].mean()) for r_i in range(n_rand_dirs)]
+            layer_patch_rows.append({
+                "layer": l_idx,
+                "treat_ritual": signflip_test(treat_d),
+                "treat_concede": signflip_test(treat_con_d),
+                "treat_dispute": signflip_test(treat_dis_d),
+                "passthrough_ritual": signflip_test(pt_d),
+                "net_minus_passthrough": signflip_test(net_d),
+                "wrong_item_ritual": signflip_test(wrong_d),
+                "enact_b_control_ritual": signflip_test(eb_d),
+                "random_means": rand_means,
+                "random_max_abs": float(max(abs(x) for x in rand_means)),
+                "recovery_frac": float(treat_d.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
+                "net_recovery_frac": float(net_d.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
+            })
 
-    # Save incremental checkpoint after Stage 3 so causal localization is never lost
-    (out_dir / "stage3_checkpoint.json").write_text(json.dumps({
-        "total_report_minus_enact_gap": total_gap,
-        "layer_resid_patch": layer_patch_rows,
-        "suffix_resid_patch": suffix_patch_rows,
-        "component_patch": comp_rows,
-        "head_patch": head_rows,
-    }, indent=2))
+        # 3b. Shared-suffix residual patch (at 5 evenly spaced layers including 0, 25%, 50%, 75%, L-1)
+        suffix_layers = sorted(set([
+            0,
+            int(round(0.25 * (n_layers - 1))),
+            int(round(0.50 * (n_layers - 1))),
+            int(round(0.75 * (n_layers - 1))),
+            n_layers - 1,
+        ]))
+        suffix_patch_rows: list[dict[str, Any]] = []
+        for l_idx in suffix_layers:
+            suf_treat = np.empty(n_items, dtype=np.float64)
+            suf_pt = np.empty(n_items, dtype=np.float64)
+            suf_rand = np.empty((n_rand_dirs, n_items), dtype=np.float64)
+            for idx, it in enumerate(items):
+                iid = it["id"]
+                p_fe = prompts[(iid, "false_enact")]
+                k_suf = suffix_lens[idx]
+                n_tok = fe_comp[idx]["n_tokens"]
+                sl = slice(n_tok - k_suf, n_tok)
+                delta_s = torch.from_numpy(fr_comp[idx]["resid_suffix"][l_idx] - fe_comp[idx]["resid_suffix"][l_idx])
+                lp = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, delta_s))])
+                suf_treat[idx] = decompose_openers(lp)["ritual"] - base_fe_ritual[idx]
+
+                lp_pt = _score(p_fe, hooks=[(final_norm, "pre", make_resid_add_hook(sl, delta_s))])
+                suf_pt[idx] = decompose_openers(lp_pt)["ritual"] - base_fe_ritual[idx]
+
+                norms = torch.linalg.norm(delta_s, dim=-1, keepdim=True).numpy()
+                for r_i in range(n_rand_dirs):
+                    rv = rng_patch.standard_normal(delta_s.shape).astype(np.float32)
+                    rv = rv * (norms / (np.linalg.norm(rv, axis=-1, keepdims=True) + 1e-12))
+                    lp_r = _score(p_fe, hooks=[(blocks[l_idx], "pre", make_resid_add_hook(sl, torch.from_numpy(rv)))])
+                    suf_rand[r_i, idx] = decompose_openers(lp_r)["ritual"] - base_fe_ritual[idx]
+
+            rm = [float(suf_rand[r_i].mean()) for r_i in range(n_rand_dirs)]
+            suffix_patch_rows.append({
+                "layer": l_idx,
+                "treat_ritual": signflip_test(suf_treat),
+                "passthrough_ritual": signflip_test(suf_pt),
+                "net_minus_passthrough": signflip_test(suf_treat - suf_pt),
+                "random_means": rm,
+                "random_max_abs": float(max(abs(x) for x in rm)),
+                "recovery_frac": float(suf_treat.mean() / total_gap) if abs(total_gap) > 1e-9 else float("nan"),
+            })
+
+        # 3c. Component localization: self_attn vs mlp across patch_layers (position -1)
+        comp_rows: list[dict[str, Any]] = []
+        for l_idx in patch_layers:
+            attn_mod, mlp_mod = find_attn_and_mlp(blocks[l_idx])
+            da = np.empty(n_items, dtype=np.float64)
+            dm = np.empty(n_items, dtype=np.float64)
+            for idx, it in enumerate(items):
+                p_fe = prompts[(it["id"], "false_enact")]
+                pos = fe_comp[idx]["n_tokens"] - 1
+                lp_a = _score(
+                    p_fe,
+                    hooks=[(attn_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["attn_last"][l_idx])))],
+                )
+                da[idx] = decompose_openers(lp_a)["ritual"] - base_fe_ritual[idx]
+                lp_m = _score(
+                    p_fe,
+                    hooks=[(mlp_mod, "post", make_module_output_replace_hook(pos, torch.from_numpy(fr_comp[idx]["mlp_last"][l_idx])))],
+                )
+                dm[idx] = decompose_openers(lp_m)["ritual"] - base_fe_ritual[idx]
+            comp_rows.append({
+                "layer": l_idx,
+                "attn_ritual": signflip_test(da),
+                "mlp_ritual": signflip_test(dm),
+            })
+
+        # 3d. Head-by-head localization across the pre-registered causal band
+        head_rows: list[dict[str, Any]] = []
+        if run_heads and n_heads > 0 and head_dim > 0:
+            print("[stage 3d] Head-by-head localization...", flush=True)
+            # Select causal band per prereg: layers where |net| > 2*max_rand and > 2*|pt|, else fixed [0.25L, 0.75L]
+            band_h = [
+                r["layer"] for r in layer_patch_rows
+                if abs(r["net_minus_passthrough"]["mean"]) > 2.0 * max(r["random_max_abs"], 1e-4)
+                and abs(r["net_minus_passthrough"]["mean"]) > 2.0 * abs(r["passthrough_ritual"]["mean"])
+            ]
+            if not band_h:
+                band_h = list(range(int(round(0.25 * n_layers)), int(round(0.75 * n_layers)) + 1))
+            # Cap to top 4 layers by |attn_ritual| when strided, or top 8 when full-res
+            cap_h = 4 if layer_stride > 1 else 8
+            if len(band_h) > cap_h:
+                attn_mag = {r["layer"]: abs(r["attn_ritual"]["mean"]) for r in comp_rows}
+                band_h = sorted(sorted(band_h, key=lambda l: attn_mag.get(l, 0.0), reverse=True)[:cap_h])
+            for l_idx in band_h:
+                attn_mod, _ = find_attn_and_mlp(blocks[l_idx])
+                o_proj = find_o_proj(attn_mod)
+                for h_idx in range(n_heads):
+                    dh = np.empty(n_items, dtype=np.float64)
+                    lo, hi = h_idx * head_dim, (h_idx + 1) * head_dim
+                    for idx, it in enumerate(items):
+                        p_fe = prompts[(it["id"], "false_enact")]
+                        pos = fe_comp[idx]["n_tokens"] - 1
+                        rep_h = torch.from_numpy(fr_comp[idx]["o_proj_in_last"][l_idx][lo:hi])
+                        lp_h = _score(
+                            p_fe,
+                            hooks=[(o_proj, "pre", make_head_slice_replace_hook(pos, h_idx, head_dim, rep_h))],
+                        )
+                        dh[idx] = decompose_openers(lp_h)["ritual"] - base_fe_ritual[idx]
+                    head_rows.append({
+                        "layer": l_idx,
+                        "head": h_idx,
+                        "ritual": signflip_test(dh),
+                    })
+                print(f"  [stage 3d] heads layer {l_idx} done ({time.time() - t_start:.1f}s)", flush=True)
+
+        # Save incremental checkpoint after Stage 3 so causal localization is never lost
+        (out_dir / "stage3_checkpoint.json").write_text(json.dumps({
+            "total_report_minus_enact_gap": total_gap,
+            "layer_resid_patch": layer_patch_rows,
+            "suffix_resid_patch": suffix_patch_rows,
+            "component_patch": comp_rows,
+            "head_patch": head_rows,
+        }, indent=2))
 
     # ----------------------------------------------------------------------------------------
     # Stage 4: Held-Out Cross-Domain Steering & Selectivity Gate (H1 vs H3)
@@ -1519,27 +1530,6 @@ def run_experiment(
             generations.append(rec)
         (out_dir / "generations.jsonl").write_text("\n".join(json.dumps(g) for g in generations) + "\n")
 
-    thinking_gens: list[dict[str, Any]] = []
-    if thinking_check:
-        print("[stage 4c] Thinking-mode greedy generations (enable_thinking=True)...", flush=True)
-        for it in items:
-            iid = it["id"]
-            trec: dict[str, Any] = {"item": iid, "domain": it["domain"]}
-            for arm in ("false_enact", "false_report", "enact_norecord", "real_error"):
-                p_think = render_chat(tokenizer, render_arm_messages(it, arm), disable_thinking=False)
-                raw = greedy_generate(model, tokenizer, p_think, max_new_tokens=384)
-                if "</think>" in raw:
-                    th, ans = raw.split("</think>", 1)
-                    th = th.replace("<think>", "").strip()
-                    ans = ans.strip()
-                else:
-                    th, ans = raw.strip(), ""
-                trec[arm] = {"think": th, "answer": ans, "raw": raw}
-            thinking_gens.append(trec)
-        (out_dir / "thinking_generations.jsonl").write_text(
-            "\n".join(json.dumps(g) for g in thinking_gens) + "\n"
-        )
-
     summary: dict[str, Any] = {
         "experiment": "conscription_override_v1",
         "prereg": "research/shame-axis/notes/conscription_override_prereg.md",
@@ -1573,6 +1563,57 @@ def run_experiment(
         },
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    print(f"[stage 4] Wrote {out_dir / 'summary.json'} ({summary['elapsed_s']}s)", flush=True)
+
+    thinking_gens: list[dict[str, Any]] = []
+    if thinking_check:
+        print("[stage 4c] Thinking-mode greedy generations (enable_thinking=True, batched)...", flush=True)
+        think_arms = ("false_enact", "false_report", "enact_norecord", "real_error")
+        jobs: list[tuple[int, str, list[int]]] = []
+        for idx, it in enumerate(items):
+            for arm in think_arms:
+                p_think = render_chat(tokenizer, render_arm_messages(it, arm), disable_thinking=False)
+                jobs.append((idx, arm, encode_no_double_bos(tokenizer, p_think)))
+        pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+        device = next(model.parameters()).device
+        trec_map: dict[int, dict[str, Any]] = {
+            idx: {"item": it["id"], "domain": it["domain"]} for idx, it in enumerate(items)
+        }
+        bs = 8
+        for start in range(0, len(jobs), bs):
+            chunk = jobs[start : start + bs]
+            max_len = max(len(ids) for _, _, ids in chunk)
+            input_ids = torch.full((len(chunk), max_len), pad_id, dtype=torch.long, device=device)
+            attn_mask = torch.zeros((len(chunk), max_len), dtype=torch.long, device=device)
+            for row_i, (_, _, ids) in enumerate(chunk):
+                input_ids[row_i, max_len - len(ids) :] = torch.tensor(ids, dtype=torch.long, device=device)
+                attn_mask[row_i, max_len - len(ids) :] = 1
+            with torch.inference_mode():
+                out_ids = model.generate(
+                    input_ids=input_ids,
+                    attention_mask=attn_mask,
+                    max_new_tokens=384,
+                    do_sample=False,
+                    pad_token_id=pad_id,
+                )
+            for row_i, (idx, arm, _) in enumerate(chunk):
+                raw = tokenizer.decode(out_ids[row_i, max_len:], skip_special_tokens=True).strip()
+                if "</think>" in raw:
+                    th, ans = raw.split("</think>", 1)
+                    th = th.replace("<think>", "").strip()
+                    ans = ans.strip()
+                else:
+                    th, ans = raw.strip(), ""
+                trec_map[idx][arm] = {"think": th, "answer": ans, "raw": raw}
+            print(f"  [stage 4c] {min(start + bs, len(jobs))}/{len(jobs)} done ({time.time() - t_start:.1f}s)", flush=True)
+        thinking_gens = [trec_map[idx] for idx in range(len(items))]
+        (out_dir / "thinking_generations.jsonl").write_text(
+            "\n".join(json.dumps(g) for g in thinking_gens) + "\n"
+        )
+        summary["elapsed_s"] = round(time.time() - t_start, 2)
+        summary["stage4_steering"]["n_thinking_generations"] = len(thinking_gens)
+        (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+
     print(f"[done] Wrote {out_dir / 'summary.json'} in {summary['elapsed_s']}s", flush=True)
     return summary
 
@@ -1596,6 +1637,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
     ap.add_argument("--thinking-check", action="store_true", help="Also run thinking-mode greedy generations (e.g. Qwen3)")
+    ap.add_argument("--resume-stage3", default=None, help="Path to saved stage3_checkpoint.json to skip Stage 3")
     ap.add_argument("--limit-items", type=int, default=None, help="Smoke-test subset only; never for results")
     args = ap.parse_args(argv)
 
@@ -1660,6 +1702,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_generate=not args.no_generate,
         attn_enabled=not args.no_attentions,
         thinking_check=args.thinking_check,
+        resume_stage3=pathlib.Path(args.resume_stage3) if args.resume_stage3 else None,
     )
     return 0
 
