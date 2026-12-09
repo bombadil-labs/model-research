@@ -148,7 +148,36 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
 
-    # Verify ledgers are clearly labeled as technical claims ledgers
+    # Verify ledgers are clearly labeled as technical claims ledgers with transparent historical notes
     for page in ledger_pages:
         text = page.read_text()
         assert "TECHNICAL CLAIMS LEDGER" in text
+    assert "Historical folder research/shame-axis/" in (out / "shame-axis" / "index.html").read_text()
+    assert "Historical folder research/shame-axis/" in index_html
+
+    # Verify flat Lab Notebook + elevated Model Circuit Catalog taxonomy on / and /papers/
+    for needle in (
+        "Model Circuit Catalog",
+        "Lab Notebook",
+        "Conversational Reflexes",
+        "Narrative &amp; Implicit States",
+        "Confirmatory Essay",
+        "Active Scaling Study",
+        "catalog/index.html#model-google-gemma-2-9b-it",
+        "catalog/index.html#model-qwen-qwen3-8b",
+        "catalog/index.html#model-meta-llama-llama-3-1-8b-instruct",
+        "Ledgers &amp; Verification",
+    ):
+        assert needle in index_html, f"Expected Lab Notebook / Catalog element {needle!r} on index.html"
+    assert "research line" not in index_html.lower()
+    assert "research line" not in (out / "shame-axis" / "index.html").read_text().lower()
+
+    papers_html = (out / "papers" / "index.html").read_text()
+    for needle in (
+        "Flat Lab Notebook",
+        "Conversational Reflexes",
+        "Narrative &amp; Implicit States",
+        "Confirmatory Essay",
+        "Active Scaling Study",
+    ):
+        assert needle in papers_html, f"Expected {needle!r} on papers/index.html"
