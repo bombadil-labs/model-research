@@ -32,8 +32,8 @@ jobs:
       - name: Validate the claims tables
         run: python scripts/check_claims.py
 
-      - name: Test the claims validator itself
-        run: python -m pytest tests/lsx/test_check_claims.py -q
+      - name: Test the claims validator & catalog schema
+        run: python -m pytest tests/lsx/test_check_claims.py tests/lsx/test_catalog.py tests/lsx/test_build_pages.py -q
 
       - name: Build
         run: python scripts/build_pages.py --out site

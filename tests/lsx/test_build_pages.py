@@ -51,11 +51,12 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         *[out / "papers" / s / "index.html" for s in slugs],
     ]
     layer2_tech_pages = [out / "papers" / s / "technical" / "index.html" for s in slugs]
+    catalog_page = out / "catalog" / "index.html"
     ledger_pages = [
         out / "shame-axis" / "index.html",
         out / "narrative" / "index.html",
     ]
-    all_pages = layer1_pages + layer2_tech_pages + ledger_pages
+    all_pages = layer1_pages + layer2_tech_pages + [catalog_page] + ledger_pages
 
     for page in all_pages:
         assert page.exists(), f"Missing built page: {page}"
@@ -96,6 +97,56 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     tos_tech = (out / "papers" / "taxonomy-of-sorry" / "technical" / "index.html").read_text()
     for needle in ("f14816", "f6758", "252.7", "23/24", "0/24", "bridge_summary.json", "followup_summary.json"):
         assert needle in tos_tech, f"Expected {needle!r} in taxonomy-of-sorry technical deep-cut"
+
+    # Verify epistemic grounding & outbound lineage links on landing page and every story page
+    index_html = (out / "index.html").read_text()
+    for needle in (
+        "mechanistic interpretability",
+        "transformer-circuits.pub",
+        "neelnanda.io/mechanistic-interpretability/glossary",
+        "huggingface.co/google/gemma-scope-9b-it-res",
+        "catalog/index.html",
+    ):
+        assert needle in index_html, f"Expected grounding reference {needle!r} on index.html"
+
+    for s in slugs:
+        story_html = (out / "papers" / s / "index.html").read_text()
+        assert "mechanistic interpretability" in story_html.lower(), f"Missing mechinterp grounding on papers/{s}"
+        assert "transformer-circuits.pub" in story_html, f"Missing Transformer Circuits link on papers/{s}"
+
+    # Verify PR #23 cross-family + L27/L28 flip findings on conscription-override (story + technical)
+    co_story = (out / "papers" / "conscription-override" / "index.html").read_text()
+    for needle in ("Qwen3-8B", "Llama-3.1-8B", "21/24", "8/24", "23/24"):
+        assert needle in co_story, f"Expected {needle!r} in conscription-override story"
+
+    co_tech = (out / "papers" / "conscription-override" / "technical" / "index.html").read_text()
+    for needle in (
+        "Qwen3-8B",
+        "Llama-3.1-8B-Instruct",
+        "L28_reimpose_2.0x",
+        "L27+L28_prefill_1.0x",
+        "conscription_override_crossfamily.md",
+        "thinking_generations.jsonl",
+    ):
+        assert needle in co_tech, f"Expected {needle!r} in conscription-override technical deep-cut"
+
+    # Verify /catalog/ page renders models, filter buttons, badges, and key entries
+    cat_html = catalog_page.read_text()
+    for needle in (
+        "google/gemma-2-9b-it",
+        "Qwen/Qwen3-8B",
+        "meta-llama/Llama-3.1-8B-Instruct",
+        "google/gemma-2-2b",
+        "badge-causal",
+        "badge-correlational",
+        "badge-negative",
+        "filter-btn",
+        "f14816",
+        "f2833",
+        "f6758",
+        "research/catalog.yaml",
+    ):
+        assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
 
     # Verify ledgers are clearly labeled as technical claims ledgers
     for page in ledger_pages:

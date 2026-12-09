@@ -834,6 +834,265 @@ td.n, th.n {
   .index-entry { grid-template-columns: 1fr; gap: 8px; }
 }
 
+/* Epistemic grounding note ("What this is") */
+.grounding-note {
+  margin-top: 24px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--b);
+  max-width: 76ch;
+  font-size: 14.5px;
+  line-height: 1.64;
+  color: var(--ink-soft);
+}
+.grounding-note p { margin: 0 0 10px; }
+.grounding-note p:last-child { margin-bottom: 0; }
+.grounding-note strong { color: var(--ink); }
+.grounding-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+}
+.grounding-refs .ref-label {
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--mut);
+}
+.grounding-refs a {
+  color: var(--b);
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--b) 40%, transparent);
+}
+.grounding-refs a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* Living Circuit & Feature Catalog (/catalog/) */
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 22px 0 8px;
+}
+.filter-btn {
+  appearance: none;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  color: var(--ink-soft);
+  padding: 6px 12px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.filter-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.filter-btn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.filter-btn .f-count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  opacity: 0.78;
+  margin-left: 4px;
+}
+.model-group {
+  border-top: 2px solid var(--rule);
+  padding: clamp(26px, 4vw, 42px) 0;
+}
+.model-group[hidden] { display: none; }
+.model-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.model-title {
+  margin: 0;
+  font-size: clamp(24px, 2.8vw, 32px);
+  line-height: 1.14;
+  color: var(--ink);
+}
+.model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--mut);
+  margin-bottom: 18px;
+}
+.model-meta code { word-break: break-all; }
+.entry-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+.entry-card {
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--hair);
+  padding: 18px 20px;
+}
+.entry-card[data-status="causal"] { border-left-color: var(--g); }
+.entry-card[data-status="correlational"] { border-left-color: var(--b); }
+.entry-card[data-status="negative_contrast"] { border-left-color: var(--accent); }
+.entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.entry-name {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.entry-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.badge-causal {
+  background: color-mix(in srgb, var(--g) 13%, var(--surface));
+  color: var(--g);
+  border: 1px solid color-mix(in srgb, var(--g) 35%, transparent);
+}
+.badge-correlational {
+  background: color-mix(in srgb, var(--b) 12%, var(--surface));
+  color: var(--b);
+  border: 1px solid color-mix(in srgb, var(--b) 35%, transparent);
+}
+.badge-negative {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.kind-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  color: var(--mut);
+  background: var(--tint);
+  border: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.entry-location {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--mut);
+  margin: 4px 0 10px;
+  word-break: break-word;
+}
+.entry-summary {
+  margin: 0 0 12px;
+  font-size: 15.5px;
+  line-height: 1.62;
+  color: var(--ink-soft);
+  max-width: 74ch;
+}
+.entry-details {
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
+}
+.entry-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--b);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.entry-details summary::-webkit-details-marker { display: none; }
+.entry-details summary::before {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--mut);
+}
+.entry-details[open] summary::before { content: "−"; }
+.entry-details summary:hover { color: var(--accent); }
+.entry-tech-body {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--tint);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.entry-tech-body p { margin: 0 0 10px; }
+.entry-tech-body p:last-child { margin-bottom: 0; }
+.entry-tech-body strong { color: var(--ink); }
+.entry-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font-size: 12.5px;
+}
+.entry-links a {
+  text-decoration: none;
+  font-weight: 500;
+}
+.entry-links a:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+  .entry-card { padding: 15px 15px; }
+  .entry-name { font-size: 19px; }
+  .catalog-filters { gap: 6px; }
+  .filter-btn { padding: 6px 10px; font-size: 12.5px; }
+}
+
 /* Misc */
 figure { margin: 0; }
 svg { max-width: 100%; height: auto; display: block; }
