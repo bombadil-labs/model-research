@@ -61,6 +61,7 @@ def build_script_args(args: argparse.Namespace, remote_out: str) -> list[str]:
         "--out-dir", remote_out,
         "--device", "cuda",
         "--dtype", args.dtype,
+        "--quantization", args.quantization,
         "--mode", args.mode,
         "--layer-stride", str(args.layer_stride),
         "--max-new-tokens", str(args.max_new_tokens),
@@ -78,6 +79,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--high-mem", action="store_true")
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
+    ap.add_argument("--quantization", default="none", choices=["none", "int8", "nf4"])
     ap.add_argument("--mode", default="auto", choices=["auto", "base", "instruct"])
     ap.add_argument("--layer-stride", type=int, default=4)
     ap.add_argument("--max-new-tokens", type=int, default=60)
@@ -129,10 +131,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             flush=True,
         )
         try:
+            packages = ("bitsandbytes",) if args.quantization != "none" else ()
             res = run_session_job(
                 SCRIPT,
                 cfg=cfg,
                 session_name=f"lsx-abs2-{args.tag}",
+                packages=packages,
                 uploads=[(GRID, "/content/absential_v2.json")],
                 downloads=downloads,
                 remote_env=remote_env,

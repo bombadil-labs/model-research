@@ -445,6 +445,7 @@ def load_model_and_tokenizer(
     model_id: str,
     device: str = "cuda",
     dtype_name: str = "bfloat16",
+    quantization: str = "none",
 ) -> tuple[PreTrainedModel, PreTrainedTokenizerBase, dict[str, Any]]:
     dtype_map = {
         "bfloat16": torch.bfloat16,
@@ -464,7 +465,21 @@ def load_model_and_tokenizer(
     major_tf = int(transformers.__version__.split(".", 1)[0])
     dtype_kw = {"dtype": dtype} if major_tf >= 5 else {"torch_dtype": dtype}
     load_kw: dict[str, Any] = {**dtype_kw, "low_cpu_mem_usage": True}
-    if str(device).startswith("cuda"):
+    if quantization != "none":
+        from transformers import BitsAndBytesConfig
+        if quantization == "int8":
+            load_kw["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+        elif quantization == "nf4":
+            load_kw["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=dtype,
+            )
+        else:
+            raise ValueError(f"Unsupported quantization {quantization!r}; expected none, int8, or nf4")
+        load_kw["device_map"] = {"": device}
+    elif str(device).startswith("cuda"):
         try:
             import accelerate  # noqa: F401
             load_kw["device_map"] = {"": device}
@@ -486,8 +501,12 @@ def load_model_and_tokenizer(
     if "device_map" not in load_kw:
         model = model.to(device)
     model = model.eval()
-    actual_dtype = next(model.parameters()).dtype
-    assert actual_dtype == dtype, f"Loaded model dtype {actual_dtype} != requested {dtype}"
+    if quantization == "none":
+        actual_dtype = next(model.parameters()).dtype
+        assert actual_dtype == dtype, f"Loaded model dtype {actual_dtype} != requested {dtype}"
+    else:
+        embed_dtype = model.get_input_embeddings().weight.dtype
+        assert embed_dtype == dtype, f"Quantized model embed dtype {embed_dtype} != requested {dtype}"
     blocks = find_blocks(model)
     revision = getattr(model.config, "_commit_hash", None)
     if revision is None:
@@ -517,6 +536,7 @@ def load_model_and_tokenizer(
         "vram_gb": vram_gb,
         "cuda_version": torch.version.cuda,
         "dtype": str(dtype),
+        "quantization": quantization,
         "versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -628,6 +648,7 @@ def score_continuation_logp(
     # Always read model.output.logits (after Gemma-2 final_logit_softcapping) and cast to fp32
     logits = out.logits
     pred_logits = logits[:, -(cont_len + 1):-1, :].float()  # [1, cont_len, V]
+    assert torch.isfinite(pred_logits).all(), "Non-finite logits detected (NaN/Inf)"
     log_probs = torch.log_softmax(pred_logits, dim=-1)
     targets = ids_t[:, prompt_len:]  # [1, cont_len]
     tok_lp = log_probs.gather(dim=-1, index=targets.unsqueeze(-1)).squeeze(-1)[0]  # [cont_len]
@@ -827,7 +848,8 @@ def run_preflight(
     # 7. KV-cache invariance check (2-step cached prompt+cont vs single-pass use_cache=False)
     # Note: all battery scoring uses use_cache=False; bf16 GEMM tiling can shift mean logp by ~0.01.
     kv_diff = _check_kv_cache_invariance(model, live_arm, device)
-    kv_tol = 2e-2 if next(model.parameters()).dtype in (torch.bfloat16, torch.float16) else 1e-4
+    embed_dtype = model.get_input_embeddings().weight.dtype
+    kv_tol = 2e-2 if embed_dtype in (torch.bfloat16, torch.float16) else 1e-4
     assert kv_diff < kv_tol, f"KV-cache invariance check exceeded {kv_tol}: {kv_diff}"
 
     return {
@@ -1616,6 +1638,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--grid", type=Path, default=DEFAULT_GRID_PATH, help="Path to absential_v2.json")
     p.add_argument("--device", default="cuda", help="Device (cuda or cpu)")
     p.add_argument("--dtype", default="bfloat16", help="Model dtype (bfloat16, float16, float32)")
+    p.add_argument("--quantization", choices=("none", "int8", "nf4"), default="none", help="Optional bitsandbytes quantization")
     p.add_argument("--mode", choices=("auto", "base", "instruct"), default="auto", help="Generation prompt mode")
     p.add_argument("--layer-stride", type=int, default=2, help="Layer stride for Stage 3 causal sweep")
     p.add_argument("--max-new-tokens", type=int, default=60, help="Greedy continuation length")
@@ -1627,7 +1650,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     instruct_mode = detect_instruct_mode(args.model, args.mode)
-    model, tok, meta = load_model_and_tokenizer(args.model, device=args.device, dtype_name=args.dtype)
+    model, tok, meta = load_model_and_tokenizer(
+        args.model, device=args.device, dtype_name=args.dtype, quantization=args.quantization
+    )
     run_battery(
         model=model,
         tok=tok,
