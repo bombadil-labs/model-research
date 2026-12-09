@@ -75,7 +75,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Run Absential v2 battery on Google Colab GPU")
     ap.add_argument("--model", required=True, help="HuggingFace repo id (e.g. google/gemma-2-9b-it)")
     ap.add_argument("--tag", required=True, help="Output subdir tag under results/absential_v2/<tag>")
-    ap.add_argument("--gpu", default="auto", choices=["auto", "auto80", "T4", "L4", "G4", "A100", "H100"])
+    ap.add_argument("--gpu", default="auto", choices=["auto", "auto40", "auto80", "T4", "L4", "G4", "A100", "H100"])
     ap.add_argument("--high-mem", action="store_true")
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
@@ -111,6 +111,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.gpu == "auto":
         gpu_order = ["L4", "A100", "G4", "H100"]
+    elif args.gpu == "auto40":
+        gpu_order = ["A100", "G4", "H100"]
     elif args.gpu == "auto80":
         gpu_order = ["G4", "H100"]
     else:
