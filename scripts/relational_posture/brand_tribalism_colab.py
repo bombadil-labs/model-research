@@ -114,8 +114,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 break
             except Exception as e:
                 last_err = e
-                if "HTTP 503" in str(e):
-                    print(f"[colab] {gpu_choice} returned 503; trying next GPU...", flush=True)
+                msg = str(e)
+                if "HTTP 503" in msg or "Allocation refused" in msg:
+                    print(f"[colab] {gpu_choice} transient capacity/allocation error; retrying...", flush=True)
                     continue
                 raise
         if res is not None:
