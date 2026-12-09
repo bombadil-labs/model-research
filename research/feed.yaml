@@ -28,6 +28,40 @@ version: 1
 updated: "2026-12-09"
 
 posts:
+  - id: "2026-12-09-narrative-math-scale-9b-27b"
+    date: "2026-12-09 15:20"
+    kind: "scale-up"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Qwen3-8B"
+    headline: "Narrative algebra at 9B & 27B: composable story roles and late-reveal planning emerge"
+    body: >-
+      Scaling three earlier small-model narrative tests to Gemma-2-9B, Gemma-2-27B, and Qwen3-8B
+      separates genuine emergence from stubborn nulls. On 9B, ablating 16 shared sparse features
+      cuts cross-story tension transfer by 35% at layer 24 while leaving layer 20's story-specific
+      tracking intact; two-step story-role rotations compose cleanly across held-out domains
+      (94–98% of direct accuracy at 9B and 80–86% at 27B) and scale generator lift 5× (+1.00
+      log-prob at 9B), though ~70% of that lift remains non-source-specific. Order-invariant
+      goal-relative roles emerge at both 9B (82%) and 27B (72%), and 27B clears every late-reveal
+      route-choice gate (29/32 across chronological, late, and near-adjacent orders, shrinking
+      9B's late-reveal bias 17×). Two nulls survive an 18× jump in scale: reversing clause order
+      still flips the final-period interaction sign at 27B, and forced-name goal reversals still
+      fail calibration because default action priors grow faster (+70%) than goal shifts (+39%).
+    links:
+      - label: "Catalog: 9B Absential Sparse Dissection"
+        url: "catalog/#g9b-l20-l24-l31-absential-sae-dissection"
+      - label: "Catalog: 9B Composable Relation Operator"
+        url: "catalog/#g9b-l16-l28-rotate-law-l9-operator"
+      - label: "Catalog: 27B Composition & Late-Reveal Pass"
+        url: "catalog/#g27b-l17-l31-rotate-law-l9-and-late-reveal"
+      - label: "Catalog: 27B Clause-Order & Prior Nulls"
+        url: "catalog/#g27b-l16-l30-reveal-clause-order-inversion"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/narrative_math_scale_revisit_9b_27b.md"
+      - label: "PR #31"
+        url: "https://github.com/bombadil-labs/model-research/pull/31"
+
   - id: "2026-12-09-rg-flow-revisit-9b-27b"
     date: "2026-12-09 15:05"
     kind: "scale-up"
