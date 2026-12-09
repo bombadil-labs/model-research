@@ -44,7 +44,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "absentials"]
+    slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -184,9 +184,9 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     ):
         assert needle in papers_html, f"Expected {needle!r} on papers/index.html"
 
-    # Verify Absential v2 2B -> 9B -> 27B scaling findings & catalog entries
+    # Verify Absential v2 2B -> 9B -> 27B scaling + Wave 1 SAE/plateau follow-ups
     abs_story = (out / "papers" / "absentials" / "index.html").read_text()
-    for needle in ("Gemma-2-9B (raw base)", "Gemma-2-27B", "21 of 24", "34.8%"):
+    for needle in ("Gemma-2-9B (raw base)", "Gemma-2-27B", "21 of 24", "34.8%", "narrative-scale/index.html", "0.878"):
         assert needle in abs_story, f"Expected {needle!r} in absentials story"
     abs_tech = (out / "papers" / "absentials" / "technical" / "index.html").read_text()
     for needle in (
@@ -196,8 +196,29 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b_it/results.json",
         "+0.233",
         "+0.413",
+        "absential_v2_sae_9b_summary.json",
+        "0.0104",
+        "0.878",
     ):
         assert needle in abs_tech, f"Expected {needle!r} in absentials technical deep-cut"
+
+    # Verify new Wave 1 Narrative Scale Synthesis essay & technical deep-cut (PR #31 & PR #32)
+    ns_story = (out / "papers" / "narrative-scale" / "index.html").read_text()
+    for needle in ("94&ndash;98%", "29 of 32", "17&times;", "0.88", "0.0%", "Neutral-Prior Paradox"):
+        assert needle in ns_story, f"Expected {needle!r} in narrative-scale story"
+    ns_tech = (out / "papers" / "narrative-scale" / "technical" / "index.html").read_text()
+    for needle in (
+        "+0.944",
+        "0.0002",
+        "0.9929",
+        "0.878",
+        "0.0104",
+        "narrative_math_scale_revisit_9b_27b.md",
+        "rg_scale_revisit_9b_27b.md",
+        "g9b-l16-l28-rotate-law-l9-operator",
+        "g27b-l17-l45-depth-rg-absential-plateau",
+    ):
+        assert needle in ns_tech, f"Expected {needle!r} in narrative-scale technical deep-cut"
     for needle in (
         "g9b-l16-l20-entity-absential-circuit",
         "g9b-l24-l36-domain-general-tension",

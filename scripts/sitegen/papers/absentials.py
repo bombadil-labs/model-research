@@ -20,13 +20,15 @@ META = {
     "subtitle": "When a story introduces a hidden hazard, an unpaid debt, or a missing object — and then moves on to ordinary small talk — when does a language model start tracking the hanging thread? Across Gemma-2 from 2B to 9B (base and chat) to 27B, we watched genuine narrative tension switch on with scale — and transplanted it across unrelated stories.",
     "plain_summary": "Across five Gemma-2 models (2B base/chat, 9B base/chat, and 27B chat), sensitivity to unresolved plot threads climbs cleanly from 13 of 24 stories at 2B base to 20 of 24 at 9B chat and 21 of 24 at 27B chat — while mere keyword memory shrinks. Even the raw pretrained 9B base model clears our strict test. Inside 9B, transplanting mid-layer states reveals a two-stage mechanism: an earlier story-specific state followed by a domain-general 'unfinished business' tension state that transfers across completely different stories.",
     "highlight_num": "2B → 9B → 27B",
-    "highlight_caption": "13/24 → 20/24 → 21/24 stories; domain-general tension emerges at L24",
-    "status": "2B → 9B → 27B Complete · SAE & Cross-Family Next",
+    "highlight_caption": "13/24 → 20/24 → 21/24 stories; L24 sparse knob (35%) & 27B late-depth plateau (0.88)",
+    "status": "2B → 9B → 27B Complete · L24 Sparse SAE Dissection & 27B Depth Plateau Verified",
     "date": "2026-12-09",
-    "models": "google/gemma-2-2b, 9b (base & -it), 27b-it",
+    "models": "google/gemma-2-2b, 9b (base & -it), 27b-it (+ Gemma Scope 16k SAEs)",
     "prereg": "research/narrative/notes/absential_v2_prereg.md",
     "note": "research/narrative/notes/absential_v2_scaling_result.md",
     "note_2b": "research/narrative/notes/absential_v2_2b_baseline.md",
+    "note_math": "research/narrative/notes/narrative_math_scale_revisit_9b_27b.md",
+    "note_rg": "research/narrative/notes/rg_scale_revisit_9b_27b.md",
     "data": "research/narrative/results/absential_v2/g9b_it/results.json",
     "data_2b_base": "research/narrative/results/absential_v2/g2b_base/results.json",
     "data_2b_it": "research/narrative/results/absential_v2/g2b_it/results.json",
@@ -34,6 +36,9 @@ META = {
     "data_9b_it": "research/narrative/results/absential_v2/g9b_it/results.json",
     "data_27b_it": "research/narrative/results/absential_v2/g27b_it/results.json",
     "cont_27b_it": "research/narrative/results/absential_v2/g27b_it/continuations.json",
+    "data_sae9": "research/narrative/results/scale_revisit_9b_27b/absential_sae_9b/absential_v2_sae_9b_summary.json",
+    "data_rg9_depth": "research/narrative/results/rg_scale_revisit/g9b_it/depth_flow.json",
+    "data_rg27_depth": "research/narrative/results/rg_scale_revisit/g27b_it_nf4/depth_flow.json",
 }
 
 
@@ -46,6 +51,9 @@ def _load(root: pathlib.Path) -> dict:
         "g27b_it": json.loads((root / META["data_27b_it"]).read_text()),
         "cont_27b": json.loads((root / META["cont_27b_it"]).read_text()),
         "grid": json.loads((root / "research/narrative/prompts/absential_v2.json").read_text()),
+        "sae9": json.loads((root / META["data_sae9"]).read_text()),
+        "rg9_depth": json.loads((root / META["data_rg9_depth"]).read_text()),
+        "rg27_depth": json.loads((root / META["data_rg27_depth"]).read_text()),
     }
 
 
@@ -109,6 +117,33 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     n27_pos = g27b_i["stage1"]["overall"]["delta_abs"]["n_positive"]
     n27_sec = g27b_i["stage1"]["by_absence_type"]["unspoken_secret"]["delta_abs"]["n_positive"]
 
+    # Live-loaded Wave 1 follow-up stats (PR #31 L24 SAE dissection & PR #32 27B depth plateau)
+    l24_arms = b["sae9"]["sae_layers"]["L24_pt"]["bridge_causal"]["arms"]
+    l24_drop_pct = round(
+        (1.0 - l24_arms["ablate_shared16_from_wrong"]["mean"] / l24_arms["dense_wrong"]["mean"]) * 100.0
+    )
+    df9_layers = b["rg9_depth"]["layers"]
+    df27_layers = b["rg27_depth"]["layers"]
+    ge50_27 = [
+        r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"]
+        for r in df27_layers
+        if r["rel_depth"] >= 0.50
+    ]
+    ge75_27 = [
+        r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"]
+        for r in df27_layers
+        if r["rel_depth"] >= 0.75
+    ]
+    ge75_9 = [
+        r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"]
+        for r in df9_layers
+        if r["rel_depth"] >= 0.75
+    ]
+    plat_27_50 = sum(ge50_27) / len(ge50_27)
+    plat_27_75 = sum(ge75_27) / len(ge75_27)
+    plat_9_75 = sum(ge75_9) / len(ge75_9)
+    plat_gap = plat_27_75 - plat_9_75
+
     return f"""{chrome_fn("Chekhov's Gun Inside a Transformer", 2, active="stories")}
 <main id="main">
 
@@ -140,7 +175,7 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     </div>
 
     <div class="deepcut-bar">
-      <span>2B &rarr; 9B &rarr; 27B scaling complete &middot; Sparse feature &amp; cross-family follow-ups next</span>
+      <span>2B &rarr; 9B &rarr; 27B scaling complete &middot; L20/L24 sparse dissection &amp; 27B depth plateau verified</span>
       <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
     </div>
     <div class="grounding-note" style="margin-top:16px">
@@ -228,8 +263,15 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
           <li><strong>Hybrid lookup in late layers:</strong> Attention weights keep glancing back at the opening setup paragraph significantly more on Live stories (across 22 of 24 mid-to-late layers in 9B chat, and in the final layers of 27B), showing the model combines a compressed bridge state with direct lookbacks to the earlier scene.</li>
         </ul>
       </div>
+      <div class="grounding-note" style="margin-top:20px">
+        <p><strong>Wave 1 Follow-Up &mdash; Sparse Switches at Layer 24 &amp; the 27B Late-Depth Plateau:</strong> Two follow-up experiments just sharpened this two-stage picture further (covered in full in our companion scale synthesis, <a href="../narrative-scale/index.html">What Scale Unlocks in Story Structure &rarr;</a>):</p>
+        <ul style="margin:8px 0 0 18px">
+          <li><strong>L20 vs. L24 Gemma Scope 16k sparse dissection (Gemma-2-9B):</strong> Opening 9B with 16,384-feature sparse autoencoders confirmed the depth split directly. Turning off just <strong>16 shared tension-and-closure features</strong> (0.1% of the dictionary, chosen strictly on other story types) left Layer 20&rsquo;s story-specific memory completely untouched while cutting Layer 24&rsquo;s cross-story transfer by <strong>~{l24_drop_pct}%</strong> (replicating at Layer 31 with a 44% cut at top-32) &mdash; while honestly leaving ~60% spread across ~180 wider shared features and autoencoder error.</li>
+          <li><strong>27B&rsquo;s flat late-depth semantic plateau:</strong> Tracking unresolved plot threads layer-by-layer after stripping generic grammar revealed a sharp 9B &rarr; 27B jump: 9B peaks mid-network and fades in its final quarter (<strong>{plat_9_75:.2f}</strong>), whereas 27B locks into a flat <strong>{plat_27_50:.3f}</strong> plateau across the entire second half of the model (<strong>+{plat_gap:.3f}</strong> above 9B in late layers) even as surface writer style fades away.</li>
+        </ul>
+      </div>
       <div class="caveat-box" style="margin-top:20px">
-        <strong>What is still hard — and what comes next:</strong> Concrete hazards (6/6), unpaid debts (6/6, switching on sharply at 9B), and missing objects (5/6 at 27B) all work strongly at scale, whereas subtle <strong>unspoken secrets</strong> only just tip positive at 27B ({n27_sec} of 6 stories). Also note an important hardware detail: because Colab&rsquo;s A100 provisioned 40 GB rather than 80 GB, our 27B run used 4-bit compressed weights with full-precision activations, so unquantized 27B verification — plus Gemma Scope sparse-feature decomposition of 9B&rsquo;s Layer 20 vs. Layer 24 states and cross-family checks on Llama and Qwen — are queued next.
+        <strong>What is still hard &mdash; and what comes next:</strong> Concrete hazards (6/6), unpaid debts (6/6, switching on sharply at 9B), and missing objects (5/6 at 27B) all work strongly at scale, whereas subtle <strong>unspoken secrets</strong> only just tip positive at 27B ({n27_sec} of 6 stories). Also note an important hardware detail: because Colab&rsquo;s A100 provisioned 40 GB rather than 80 GB, our 27B run used 4-bit compressed weights with full-precision activations, so unquantized 27B verification and cross-family checks on Llama and Qwen remain on our queue. See <a href="../narrative-scale/index.html">What Scale Unlocks in Story Structure</a> (<a href="../narrative-scale/technical/index.html">Technical Deep-Cut</a>) for the full 9B/27B narrative algebra and coarse-graining synthesis.
       </div>
     </div>
   </div>
@@ -444,6 +486,38 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     l20_9i = _find_layer(g9b_i["stage3"]["layers"], 20)["directions"]["implant"]["sites"]["bridge_span"]
     l24_9i = _find_layer(g9b_i["stage3"]["layers"], 24)["directions"]["implant"]["sites"]["bridge_span"]
 
+    # Wave 1 follow-up: 16k SAE dissection rows (PR #31) + 27B PCA-16 depth plateau stats (PR #32)
+    sae9 = b["sae9"]
+    sae_rows_html = []
+    for tag in ("L20_it", "L23_pt", "L24_pt", "L31_it"):
+        d = sae9["sae_layers"][tag]
+        rm = d["recon_metrics"]
+        bg = d["bridge_geometry"]
+        arms = d["bridge_causal"]["arms"]
+        ct = d["bridge_causal"]["contrasts"]
+        sae_rows_html.append(
+            f"<tr>"
+            f"<td><strong>{E(tag)}</strong> <span style='font-size:11px;color:var(--mut)'>(pre {d['spec']['pre_block_layer']})</span></td>"
+            f"<td class='m'>{rm['mean_cos']:.3f} / {rm['explained_var']*100:.1f}%</td>"
+            f"<td class='m'>{bg['n_strict_shared_total']} ({bg['n_strict_shared_pos']}+/{bg['n_strict_shared_neg']}&minus;)</td>"
+            f"<td class='m'>{arms['dense_same']['mean']:+.4f}</td>"
+            f"<td class='m'>{arms['dense_wrong']['mean']:+.4f}</td>"
+            f"<td class='m'>{arms['shared16_only_wrong']['mean']:+.4f} (p={arms['shared16_only_wrong']['exact_p_gt']:.3f})</td>"
+            f"<td class='m'>{arms['ablate_shared16_from_wrong']['mean']:+.4f} ({ct['wrong_drop_after_ablate_shared16']['mean']:+.4f}, p={ct['wrong_drop_after_ablate_shared16']['exact_p_lt']:.4f})</td>"
+            f"<td class='m'>{arms['ablate_shared16_from_same']['mean']:+.4f}</td>"
+            f"</tr>"
+        )
+    df9_l = b["rg9_depth"]["layers"]
+    df27_l = b["rg27_depth"]["layers"]
+    ge50_27 = [r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"] for r in df27_l if r["rel_depth"] >= 0.50]
+    ge75_27 = [r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"] for r in df27_l if r["rel_depth"] >= 0.75]
+    ge75_9 = [r["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"] for r in df9_l if r["rel_depth"] >= 0.75]
+    p27_50 = sum(ge50_27) / len(ge50_27)
+    p27_75 = sum(ge75_27) / len(ge75_27)
+    p9_75 = sum(ge75_9) / len(ge75_9)
+    p27_l45 = df27_l[-1]["grids"]["absential_v2_last"]["content_pca16"]["binary_probes"]["live_vs_resolved"]["auc"]
+    p27_l45_raw = df27_l[-1]["grids"]["absential_v2_last"]["raw"]["binary_probes"]["live_vs_resolved"]["auc"]
+
     return f"""{chrome_fn("Deep-Cut · Absentials", 3, active="stories")}
 <div class="tech-banner">
   <div class="wrap tech-banner-inner">
@@ -479,7 +553,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a href="#stage1">1. Stage 1 Scaling Table &amp; Type Emergence</a>
     <a href="#stage2">2. Stage 2 LOTO/LOAO Cosine &amp; Setup Attention</a>
     <a href="#stage3">3. Stage 3 Causal Split (Same-Item vs. Wrong-Item)</a>
-    <a href="#artifacts">4. Provenance, Caveats &amp; Artifacts</a>
+    <a href="#wave1">4. Wave 1: L20/L24 16k SAE Dissection &amp; 27B Depth Plateau</a>
+    <a href="#artifacts">5. Provenance, Caveats &amp; Artifacts</a>
   </nav>
 </header>
 
@@ -554,26 +629,50 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
   </div>
 </div></section>
 
+<section class="band" id="wave1"><div class="wrap">
+  <div class="lab">Section 4 · Wave 1 Follow-Up (PR #31 &amp; PR #32) — 16k SAE dissection &amp; 27B depth plateau</div>
+  <h2 class="s d">16/16,384 L24 SAE features carry ~35% of cross-story transfer; 27B holds a flat {p27_50:.3f} late-depth plateau</h2>
+  <p class="prose" style="max-width:78ch;margin-bottom:14px">Two Wave 1 follow-ups extended Absential v2 along sparse-feature and full-depth axes (full multi-experiment synthesis in <a href="../../narrative-scale/index.html">What Scale Unlocks in Story Structure</a> / <a href="../../narrative-scale/technical/index.html">Technical Deep-Cut &rarr;</a>):</p>
+  <div style="overflow-x:auto;margin-bottom:16px">
+    <table class="data-table" style="font-size:12px">
+      <thead>
+        <tr><th>9B-it 16k SAE Layer</th><th>Recon <code>cos</code> / EV</th><th>Strict Shared (4/4&times;3/3)</th><th><code>dense_same</code></th><th><code>dense_wrong</code></th><th><code>shared16_only_wrong</code></th><th><code>ablate16_from_wrong</code> (drop, <code>p_lt</code>)</th><th><code>ablate16_from_same</code></th></tr>
+      </thead>
+      <tbody>{"".join(sae_rows_html)}</tbody>
+    </table>
+  </div>
+  <div class="caveat-box" style="max-width:78ch">
+    <ul style="margin:0 0 0 18px">
+      <li><strong>L20 vs. L24/L31 sparse dissociation (PR #31):</strong> Strict out-of-type LOTO ablation of top-16 shared features spares <code>L20_it</code> entity-specific tracking completely (<code>+0.0542 &rarr; +0.0552</code>, <code>same &gt; wrong p = 0.0445</code>; <code>shared16_only_wrong = &minus;0.0007</code>), while at <code>L24_pt</code> (<code>211</code> strict shared features: live-positive <code>f9731</code>/<code>f13363</code>/<code>f8943</code> vs. closure-negative <code>f1927</code>/<code>f11333</code>/<code>f15814</code>) those <code>16 / 16,384</code> features account for <strong>~35%</strong> of <code>wrong_item</code> transfer (<code>&minus;0.0076</code>, exact <code>p = 0.0104</code>; <code>shared16_only_wrong = +0.0078</code>, <code>p = 0.046</code>, beating <code>pass_through p = 0.0354</code>), replicating on native IT <code>L31_it</code> (<code>&minus;44%</code> cut at top-32). Remaining ~60% stays distributed across ~180 broader shared features and SAE residual (<code>ablate16_wrong = +0.0139</code> still beats random <code>p = 0.024</code>).</li>
+      <li><strong>27B late-depth semantic plateau (PR #32):</strong> Projecting out 16 out-of-sample neutral broad-corpus PCs across all 42 layers of <code>9B-it</code> vs. 46 layers of <code>27B-it</code> shows <code>9B-it</code> peaking at <code>L22</code> (<code>0.896</code>) and decaying across the late quarter (<code>L&ge;75%</code> mean <strong><code>{p9_75:.3f}</code></strong>), whereas <code>27B-it</code> locks into a flat plateau (<code>L&ge;50%</code> mean <strong><code>{p27_50:.3f}</code></strong>, <code>L&ge;75%</code> mean <strong><code>{p27_75:.3f}</code></strong>, <strong><code>+{p27_75 - p9_75:.3f}</code></strong> over 9B; rescuing final-layer <code>L45</code> from <code>{p27_l45_raw:.3f} &rarr; {p27_l45:.3f}</code>) while author 8-NN (<code>0.797 &rarr; 0.583</code>) and voice 5-NN (<code>0.606 &rarr; 0.402</code>) decay monotonically.</li>
+    </ul>
+  </div>
+</div></section>
+
 <section class="band" id="artifacts"><div class="wrap">
-  <div class="lab">Section 4 · Hardware provenance, caveats &amp; committed artifacts</div>
+  <div class="lab">Section 5 · Hardware provenance, caveats &amp; committed artifacts</div>
   <h2 class="s d">Honest caveats &amp; next steps</h2>
   <div class="caveat-box" style="max-width:78ch">
     <strong>Provenance &amp; caveats:</strong>
     <ul style="margin:8px 0 0 18px">
       <li><strong>27B quantization &amp; stride:</strong> Colab&rsquo;s <code>--gpu A100</code> provisioned a 40 GB A100 (<code>39.49 GiB</code>), which OOM&rsquo;d on 54.4 GB unquantized <code>bf16</code> weights, while G4/H100 returned HTTP 503. <code>g27b_it</code> ran via double-quantized <code>nf4</code> weights with native <code>bfloat16</code> embeddings, residuals, and compute on L4 at <code>--layer-stride 8</code> (skipping L20); all preflight invariants passed (<code>ltk=0</code>, <code>L0=0</code>, <code>no_patch=0</code>, <code>kv=0.0133</code>, finite logits asserted).</li>
       <li><strong>Why single-layer bridge recovery caps at 12&ndash;33%:</strong> Strong late-layer attention directly back to the unpatched <code>setup + status</code> span (L17&ndash;L40 in 9B-it; L37&ndash;L45 in 27B-it) works alongside the compressed bridge state; single-layer bridge patching cannot override direct setup KV lookups.</li>
-      <li><strong>Next steps:</strong> Gemma Scope 9B SAE decomposition at L20 vs. L24 to isolate the sparse features driving domain-general tension, unquantized 27B L16&ndash;L24 fine-stride check if 80 GB capacity opens, and cross-family replication on Llama-3.1-8B / Qwen3-8B.</li>
+      <li><strong>Next steps:</strong> Unquantized 27B L16&ndash;L24 fine-stride check if 80 GB capacity opens, and cross-family replication on Llama-3.1-8B / Qwen3-8B (plus 70B frontier checks).</li>
     </ul>
   </div>
   <div class="artifact-row">
     <a class="artifact-link" href="{E(blob_url)}/{E(META['prereg'])}">absential_v2_prereg.md</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['note'])}">absential_v2_scaling_result.md</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['note_2b'])}">absential_v2_2b_baseline.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['note_math'])}">narrative_math_scale_revisit_9b_27b.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['note_rg'])}">rg_scale_revisit_9b_27b.md</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_9b_it'])}">g9b_it/results.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_9b_base'])}">g9b_base/results.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_27b_it'])}">g27b_it/results.json</a>
-    <a class="artifact-link" href="{E(blob_url)}/{E(META['data_2b_it'])}">g2b_it/results.json</a>
-    <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['data_sae9'])}">absential_v2_sae_9b_summary.json</a>
+    <a class="artifact-link" href="../../narrative-scale/index.html">Narrative Scale Synthesis Essay &rarr;</a>
+    <a class="artifact-link" href="../../../catalog/index.html#g9b-l20-l24-l31-absential-sae-dissection">Catalog: 9B SAE Dissection &rarr;</a>
+    <a class="artifact-link" href="../../../catalog/index.html#g27b-l17-l45-depth-rg-absential-plateau">Catalog: 27B Depth Plateau &rarr;</a>
     <a class="artifact-link" href="../../../narrative/index.html">Claims Ledger (research/narrative/) &rarr;</a>
   </div>
   <div style="margin-top:26px">

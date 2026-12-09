@@ -587,7 +587,7 @@ entries:
     evidence_status: "negative_contrast"
     key_numbers: "Width ladder L20: Null 1 merge 13/15 (null 5.78, p=9.98e-10), Null 2 z=6.86; L31: 11/15 (null 5.09, p=4.63e-6), z=10.81. Raw L20 16k narrative collapse 24.4x (clean 29.0x). Content-only Absential v2 LOAO AUC decays (L20 16k 0.73→0.56; L31 131k 0.69→0.46) and L20 LOAO top-8 ablation is null (g0.00 +0.0063 p=0.28; g0.55 +0.0035 p=0.52; g0.70 +0.0040 p=0.41; no_patch=0.0). On Taxonomy of Sorry L31, high-g content survivors (f10701 g=0.96, f8246 g=0.94) preserve linear AUC 0.95 (10 feats) / 0.93 (7 feats), but ablating g>=0.70 top-8 shifts 5-sorry margin only -0.060 nats (<1% of +8.74 baseline, vs random -0.009) — strictly smaller than offline pass-through (-0.095 nats, net +0.035 p=0.0003 attenuated)."
     caveats: "Hour 15/26 had already run on Gemma-2-9B-it L20 (not 2B) with a shared 'A ...' lead prefix; both with-lead and lead-free grids give the same Law L7 collapse verdict. High-g content survivors on narrative_theme_36 show modest masked ordering (theme 0.47 vs era chance 0.26–0.28) driven by broad polysemantic prose features rather than archetypes."
-    paper_slug: "absentials"
+    paper_slug: "narrative-scale"
     source_data:
       - "research/narrative/results/rg_scale_revisit/g9b_it/summary.json"
       - "research/narrative/results/rg_scale_revisit/g9b_it/sae_flow.json"
@@ -605,7 +605,7 @@ entries:
     evidence_status: "correlational"
     key_numbers: "46-layer depth RG flow (PCA-16 out-of-sample neutral broad-corpus projection; L0 diff=0.0): Absential v2 live-vs-resolved LOAO AUC peaks 0.920 @ L20 and holds 0.878 across L>=50% and 0.876 across L>=75% (L45 rescued 0.734→0.870), beating 9B-it's decaying late quarter (L>=75% mean 0.706, +0.170 AUC), while Absential author purity drops 0.797→0.583 and narrative voice drops 0.606→0.402. 27B PT→IT 131k SAEs (fp32 token cache after catching >65504 fp16 outlier overflow): L22 cos=0.9929 R2=0.9551, L34 cos=0.9819 R2=0.9409; content-only Absential v2 AUC stays non-significant by g>=0.40 (L22 0.64→0.59; L34 0.53→0.55), while L34 Taxonomy of Sorry retains linear AUC 0.90 on 17 g>=0.90 features (collapsing to 0.58 when g>=0.90 is capped)."
     caveats: "Executed in double-quantized nf4 (bf16 compute) on L4; gemma-scope-27b-it-res does not exist on HF and gemma-scope-27b-pt-res ships 131k width only. Depth plateau is a correlational linear readout (causal 27B Absential patching is recorded separately in g27b-l16-l24-absential-circuit)."
-    paper_slug: "absentials"
+    paper_slug: "narrative-scale"
     source_data:
       - "research/narrative/results/rg_scale_revisit/g27b_it_nf4/summary.json"
       - "research/narrative/results/rg_scale_revisit/g27b_it_nf4/depth_flow.json"
@@ -641,7 +641,7 @@ entries:
     evidence_status: "causal"
     key_numbers: "40-domain LODO selector (all 30 pairs, mid-rank chance 3.500): L16 rr=1.567 (wrong 2.541, win 68.1%), L22 rr=1.596 (win 70.4%; ridge=100 1.553), L24 rr=1.606 (win 70.7%). Strict 3-way disjoint Law L9 (120 triples; pure noise cos -0.0002): L16 cos=+0.260/ceil +0.264 (98.4%), L22 +0.259/+0.268 (96.4%, rr_comp 2.077 vs wrong_hop2 3.237 / wrong_src 3.161 / perm 3.513; 3.5–3.7× nulls, p=0.00001), L24 +0.269/+0.286 (93.8%). Batch-1 engine patching (12 domains x 6 pairs, no_patch=0.0, rank 3.500): L28 rel +0.959 & comp_l9_norm +0.998 vs rand +0.014 (p=0.00098) and pt +0.006 (p=0.00073); source-specific margin +0.293 direct (p=0.066) and +0.323 composed (p=0.0403)."
     caveats: "Engine patching remains ~70% non-source-specific (wrong_nat lifts +0.666 at L28, paired win 57.2%) and does not improve 6-span rank over role_only (1.319 → 1.528). Order-invariant goal-relative circumstance transfer also emerges cleanly on 9B-it (L15–27 primary 0.8237, p=0.0020)."
-    paper_slug: "absentials"
+    paper_slug: "narrative-scale"
     source_data:
       - "research/narrative/results/scale_revisit_9b_27b/rotate_l9/g9b_it/rotate_scale_l9_summary.json"
       - "research/narrative/results/scale_revisit_9b_27b/goal_reveal/g9b_it/goal_reveal_scale_summary.json"
@@ -658,7 +658,7 @@ entries:
     evidence_status: "correlational"
     key_numbers: "Law L9 (strict 3-way disjoint folds): L24 sel_rr 2.098 (win 67.8%), cos(comp,dir)=+0.275 vs ceiling +0.343 (80.2%), wrong_hop2 +0.071 (3.9×), wrong_src +0.059 (4.7×), perm +0.001, rev +0.118 (p=0.00001). Goal-relative circumstance probe (L16–30): primary 0.7194 (cos +0.163, p=0.0050, within 0.7194, L0/pre_handover/no_world=0.500). Late-reveal route choice (600 cells): registered_all_gates_pass=True — chrono 29/32 (strict 26, q00 7/8), late 29/32 (strict 24 vs 9B's 16, plan-A offset +0.834 → +0.049 nat = 17× drop), near-adjacent 29/32 (strict 22, q00 6/8 PASS vs 9B's 4/8 FAIL), all3 27/32 (p=1/256), drift=0.0."
     caveats: "Evaluated in nf4 quantization with native bf16 compute on L4. Stage 3 27B engine patching logged L17 (+0.246 vs wrong +0.311) and L24 (+0.673 / comp +0.693 vs wrong +0.546 / rand -0.236 / pt -0.005) before hitting its 5400s timeout during L31 and was not re-run to respect the 12 CU budget cap; only committed JSON metrics are claimed as verified."
-    paper_slug: "absentials"
+    paper_slug: "narrative-scale"
     source_data:
       - "research/narrative/results/scale_revisit_9b_27b/rotate_l9/g27b_it/stage2_selector_l9_checkpoint.json"
       - "research/narrative/results/scale_revisit_9b_27b/goal_reveal/g27b_it/goal_reveal_scale_summary.json"
@@ -675,7 +675,7 @@ entries:
     evidence_status: "negative_contrast"
     key_numbers: "reveal-order-invariance (192 passages, L0/pre/no_world=0.500): 27B-it primary 0.0000 [0.000, 0.000], cos -0.582, timing-only 1.0000, clause-only 0.0000 (matching 9B-it 0.0144 / cos -0.414 and Qwen3-8B 0.0227 / cos -0.349). V5 goal reversal (272 cells): cal 26/32 (9B 27/32, Qwen3-8B 25/32); story goal shift grows +5.81 → +8.09 nat (87/96 = 90.6% pairs right, 12/12 domains, p=1/4096) while no-goal baseline |neutral| grows +70% (3.99 → 6.79 nat; Qwen3-8B 8.97), leaving strict reversals at 35/96 (9/24 dp vs 21/24 ceiling)."
     caveats: "Negative contrast applies to the linear final-period interaction direction on reveal_invariance_v1 and bare zero-shot forced-name scoring on goal_reversal_v5; non-linear or multi-token CoT readouts were not tested."
-    paper_slug: "absentials"
+    paper_slug: "narrative-scale"
     source_data:
       - "research/narrative/results/scale_revisit_9b_27b/goal_reveal/g27b_it/goal_reveal_scale_summary.json"
       - "research/narrative/results/scale_revisit_9b_27b/goal_reveal/g9b_it/goal_reveal_scale_summary.json"
