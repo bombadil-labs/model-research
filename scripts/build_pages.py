@@ -529,6 +529,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
     third = by_slug.get("relational-posture")
+    fourth = by_slug.get("narrative-scale")
     scaling = by_slug.get("absentials")
 
     # Load real verbatim fact01 excerpt for the front-page magazine lead
@@ -568,11 +569,15 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
             and r["outputs"].get("l31_sympathy_safe_top8_persist8_x2") == r["outputs"].get("unsteered")
         )
 
-    # Load real Absential 2B physical vs social counts for the scaling dispatch
+    # Load real Absential 2B -> 9B -> 27B counts + Wave 1 scale highlights for the homepage
     ab_it = json.loads((ROOT / "research/narrative/results/absential_v2/g2b_it/results.json").read_text())
     ab_t = ab_it["stage1"]["by_absence_type"]
     ab_phys = ab_t["hidden_hazard"]["delta_abs"]["n_positive"] + ab_t["missing_object"]["delta_abs"]["n_positive"]
     ab_soc = ab_t["unfulfilled_debt"]["delta_abs"]["n_positive"] + ab_t["unspoken_secret"]["delta_abs"]["n_positive"]
+    ab_9i = json.loads((ROOT / "research/narrative/results/absential_v2/g9b_it/results.json").read_text())
+    ab_27i = json.loads((ROOT / "research/narrative/results/absential_v2/g27b_it/results.json").read_text())
+    ab_9_pos = ab_9i["stage1"]["overall"]["delta_abs"]["n_positive"]
+    ab_27_pos = ab_27i["stage1"]["overall"]["delta_abs"]["n_positive"]
 
     # Elevated Model Circuit Catalog tiles generated live from research/catalog.yaml
     model_tiles = []
@@ -747,6 +752,43 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
   </div>
 </section>"""
 
+    fourth_section = ""
+    if fourth:
+        fourth_section = f"""<section class="band">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div>
+        {tags_html(fourth)}
+        <h2 class="d" style="margin:12px 0 14px;font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-0.015em">
+          <a href="papers/{E(fourth['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(fourth['title'])}</a>
+        </h2>
+        <p style="margin:0 0 14px;font-size:16.5px;line-height:1.66;color:var(--ink-soft);max-width:58ch">
+          {E(fourth['plain_summary'])}
+        </p>
+        <div class="cta-row">
+          <a class="btn-story" href="papers/{E(fourth['slug'])}/index.html">Read the scale synthesis &rarr;</a>
+          <a class="btn-tech-inline" href="papers/{E(fourth['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+        </div>
+      </div>
+      <div style="background:var(--tint);border-top:2.5px solid var(--rule);padding:22px 24px">
+        <div class="lab" style="margin-bottom:14px">1.5B &rarr; 9B &rarr; 27B · Emergent vs. Stubborn</div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--g)">94&ndash;98% &middot; 29/32</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Two-step role composition holds on disjoint domains (9B/27B) and 27B flips late-reveal route planning to all gates passing (17&times; lower bias).</div>
+        </div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--b)">0.88 vs 0.71</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Once generic grammar is removed, 27B locks unresolved plot threads into a flat late-depth plateau (+0.17 over 9B) as writer style fades.</div>
+        </div>
+        <div>
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--accent)">3 stubborn nulls</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Clause-order sign flip sharpens to 0.0% at 27B, default priors grow +70% faster than goal shifts, and broad sparse features still collapse onto punctuation.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
     scaling_section = ""
     if scaling:
         scaling_section = f"""<section class="band">
@@ -763,27 +805,27 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
           </p>
           <div class="cta-row" style="margin-top:14px">
             <a class="btn-story" href="papers/{E(scaling['slug'])}/index.html">Read the scaling dispatch &rarr;</a>
-            <a class="btn-tech-inline" href="papers/{E(scaling['slug'])}/technical/index.html">2B Technical Baseline &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(scaling['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
           </div>
         </div>
         <div>
-          <div class="lab" style="color:var(--amber);margin-bottom:8px">Where this experiment stands right now</div>
+          <div class="lab" style="color:var(--g);margin-bottom:8px">2B &rarr; 9B &rarr; 27B + Sparse Dissection Complete</div>
           <div class="scale-ladder" style="margin-top:0;grid-template-columns:1fr">
             <div class="scale-step scale-step-done">
-              <strong style="color:var(--g)">1. Small model (2B) &mdash; Complete:</strong> Physical clues active ({ab_phys}/12); social secrets &amp; debts flat ({ab_soc}/12).
+              <strong style="color:var(--g)">1. Small baseline (2B) &mdash; Complete:</strong> Physical clues active ({ab_phys}/12); social debts &amp; secrets flat ({ab_soc}/12).
             </div>
-            <div class="scale-step scale-step-now">
-              <strong style="color:var(--amber)">2. Medium model (9B) &mdash; Underway:</strong> Testing whether dramatic irony switches on with scale.
+            <div class="scale-step scale-step-done">
+              <strong style="color:var(--g)">2. Medium scale (9B + 16k SAE) &mdash; Complete:</strong> {ab_9_pos}/24 stories pass (even raw base); 16 L24 sparse features carry ~35% of cross-story transfer while sparing L20.
             </div>
-            <div class="scale-step scale-step-next">
-              <strong>3. Large model (27B) &mdash; Queued:</strong> Same 24 frozen stories on a larger frontier open model.
+            <div class="scale-step scale-step-done">
+              <strong style="color:var(--g)">3. Large scale (27B) &mdash; Complete:</strong> {ab_27_pos}/24 stories, all 3 writers significant, and a flat 0.88 late-depth plateau.
             </div>
           </div>
         </div>
       </div>
     </div>
     <div class="notebook-note">
-      <strong>Open-ended notebook:</strong> Each new study — such as upcoming work tagged <strong>Relational Posture</strong> — lands as its own standalone folder under <code>research/&lt;slug&gt;/</code> and appends any verified circuits directly to the <a href="catalog/index.html">Model Circuit Catalog</a>.
+      <strong>Open-ended notebook:</strong> Each new study &mdash; from <strong>Relational Posture</strong> to 9B/27B <strong>Narrative Scale</strong> &mdash; lands cleanly in the flat notebook and appends every verified circuit directly to the <a href="catalog/index.html">Model Circuit Catalog</a>.
     </div>
   </div>
 </section>"""
@@ -833,6 +875,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
 {lead_section}
 {second_section}
 {third_section}
+{fourth_section}
 {scaling_section}
 
 <section class="band" id="ledgers">
