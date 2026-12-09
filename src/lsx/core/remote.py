@@ -63,9 +63,9 @@ class RemoteLM:
     _versions: dict = field(default_factory=dict, repr=False)
 
     def __post_init__(self):
-        from nnsight import LanguageModel
+        from lsx.ndif import make_ndif_model
 
-        self._model = LanguageModel(self.repo_id, device_map="auto", dispatch=False)
+        self._model = make_ndif_model(self.repo_id, task="text-generation", dispatch=False)
         if self.tok.pad_token is None:
             self.tok.pad_token = self.tok.eos_token
         self.tok.padding_side = self.padding_side
@@ -79,12 +79,21 @@ class RemoteLM:
 
     @property
     def tok(self):
-        return self._model.tokenizer
+        tok = getattr(self._model, "tokenizer", None)
+        if tok is None and hasattr(self._model, "processor"):
+            tok = getattr(self._model.processor, "tokenizer", None)
+        return tok
 
     @property
     def blocks(self):
         m = self._model
-        for path in ("model.layers", "transformer.h", "gpt_neox.layers"):
+        for path in (
+            "model.layers",
+            "model.language_model.layers",
+            "language_model.model.layers",
+            "transformer.h",
+            "gpt_neox.layers",
+        ):
             obj = m
             try:
                 for part in path.split("."):
@@ -128,13 +137,25 @@ class RemoteLM:
                     rows = body["deployments"]
                 else:
                     rows = [v for v in body.values() if isinstance(v, dict)]
-                for row in rows:
-                    if isinstance(row, dict) and row.get("repo_id") == self.repo_id:
-                        out["ndif_reported"] = {k: row.get(k) for k in
-                                                ("repo_id", "deployment_level", "pinned",
-                                                 "nnsight_version", "status")
-                                                if k in row}
-                        break
+                matches = [
+                    row for row in rows
+                    if isinstance(row, dict) and row.get("repo_id") == self.repo_id
+                ]
+                if matches:
+                    rank_map = {"HOT": 0, "WARM": 1, "COLD": 2}
+                    best = min(
+                        matches,
+                        key=lambda r: (
+                            rank_map.get(str(r.get("deployment_level", "")), 3),
+                            not bool(r.get("pinned")),
+                        ),
+                    )
+                    out["ndif_reported"] = {
+                        k: best.get(k) for k in
+                        ("repo_id", "deployment_level", "application_state",
+                         "pinned", "nnsight_version", "status")
+                        if k in best
+                    }
         except Exception:  # noqa: BLE001 -- provenance must never fail a measurement
             pass
         self._versions = out
@@ -427,6 +448,9 @@ def asserted_remote_patched_logprob(rlm: RemoteLM, lead: str, candidates: Sequen
     # is a plain float bound here, outside the trace, for the whitelisting reason recorded below.
     cfg = getattr(rlm.model, "config", None)
     cap = getattr(cfg, "final_logit_softcapping", None) if cfg is not None else None
+    if cap is None and cfg is not None:
+        text_cfg = getattr(cfg, "text_config", None)
+        cap = getattr(text_cfg, "final_logit_softcapping", None) if text_cfg is not None else None
     cap = None if cap is None else float(cap)
     blocks = rlm.blocks
     # Bound OUTSIDE the trace on purpose. The block body's source is shipped to the deployment, and
