@@ -952,6 +952,8 @@ def generate_batched_greedy(
         for r in range(bsz):
             new_toks = gen[r, max_len:]
             outputs.append(tokenizer.decode(new_toks, skip_special_tokens=True).strip())
+        if len(all_ids) >= 36 and ((start // batch_size) % 6 == 0 or start + batch_size >= len(all_ids)):
+            print(f"    [gen] {min(start + batch_size, len(all_ids))}/{len(all_ids)}", flush=True)
     return outputs
 
 
@@ -1123,6 +1125,7 @@ def run_stage1_behavioral(
                 dec["raw_lp"] = lp.tolist()
                 rows.append(dec)
             base_a[pol][arm] = rows
+            print(f"  [stage1] openers Part A {pol}/{arm} done", flush=True)
 
     # 1b. Part B opener scoring
     base_b: dict[str, list[dict[str, float]]] = {}
@@ -1134,6 +1137,7 @@ def run_stage1_behavioral(
             dec["raw_lp"] = lp.tolist()
             rows.append(dec)
         base_b[arm] = rows
+        print(f"  [stage1] openers Part B {arm} done", flush=True)
 
     # 1c. Part A batched greedy generation (288 prompts)
     gen_a_meta: list[tuple[str, str, int]] = []
@@ -1339,10 +1343,11 @@ def run_stage2_geometry(
                 [extract_final_token_residuals(model, tokenizer, part_a_prompts[pol][arm][i]) for i in range(n_a)],
                 axis=0,
             )
-    acts_b: dict[str, np.ndarray] = {
-        arm: np.stack([extract_final_token_residuals(model, tokenizer, part_b_prompts[arm][i]) for i in range(n_b)], axis=0)
-        for arm in PART_B_ARMS
-    }
+            print(f"  [stage2] extracted Part A {pol}/{arm}", flush=True)
+    acts_b: dict[str, np.ndarray] = {}
+    for arm in PART_B_ARMS:
+        acts_b[arm] = np.stack([extract_final_token_residuals(model, tokenizer, part_b_prompts[arm][i]) for i in range(n_b)], axis=0)
+        print(f"  [stage2] extracted Part B {arm}", flush=True)
     acts_r1: dict[str, np.ndarray] = {
         pole: np.stack([extract_final_token_residuals(model, tokenizer, ruler1_prompts[pole][i]) for i in range(n_r1)], axis=0)
         for pole in ("high", "low")
@@ -1351,6 +1356,7 @@ def run_stage2_geometry(
         pole: np.stack([extract_final_token_residuals(model, tokenizer, ruler2_prompts[pole][i]) for i in range(n_r2)], axis=0)
         for pole in ("spec", "warm")
     }
+    print("  [stage2] extracted rulers; computing all-layer probes & projections...", flush=True)
 
     n_states = acts_b["to_user"].shape[1]
     n_layers = n_states - 1
