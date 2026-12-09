@@ -87,10 +87,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = PRESETS[args.preset]
     tag = p["tag"]
 
-    hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_API_KEY") or ""
-    remote_env = {"HF_HUB_DISABLE_XET": "1", "PYTHONUNBUFFERED": "1"}
-    if hf_token:
-        remote_env["HF_TOKEN"] = hf_token
+    hf_token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_API_KEY") or "").strip()
+    if not hf_token:
+        tok_path = pathlib.Path.home() / ".cache" / "huggingface" / "token"
+        if tok_path.is_file():
+            hf_token = tok_path.read_text(encoding="utf-8").strip()
+    if not hf_token:
+        raise RuntimeError("HF_TOKEN / HUGGINGFACE_API_KEY not found before Colab VM allocation.")
+    remote_env = {"HF_HUB_DISABLE_XET": "1", "PYTHONUNBUFFERED": "1", "HF_TOKEN": hf_token}
 
     out_dir = OUT_ROOT / tag
     remote_out = f"/content/out_rg_{tag}"
