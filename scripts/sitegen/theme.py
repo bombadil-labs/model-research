@@ -157,6 +157,9 @@ a:hover { color: var(--accent); }
   color: var(--hair);
   user-select: none;
 }
+@media (max-width: 640px) {
+  .nav-divider { display: none; }
+}
 .nav-label {
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -224,6 +227,149 @@ a:hover { color: var(--accent); }
   letter-spacing: 0.1em;
 }
 .kicker-ledger::before { display: none; }
+
+/* Lightweight topic & stage tags (flat Lab Notebook taxonomy) */
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.topic-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--tint);
+  border: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.stage-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stage-tag::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.stage-essay {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.stage-scaling {
+  color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+}
+.stage-scaling::before { border-radius: 1px; }
+
+/* Elevated Model Circuit Catalog strip on front page */
+.model-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+@media (max-width: 960px) {
+  .model-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .model-strip { grid-template-columns: 1fr; }
+}
+.model-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-top: 2.5px solid var(--b);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.model-tile:hover {
+  border-color: var(--b);
+  transform: translateY(-1px);
+}
+.model-tile-name {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.18;
+  color: var(--ink);
+  margin: 0;
+}
+.model-tile:hover .model-tile-name { color: var(--b); }
+.model-tile-family {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--mut);
+  margin-top: 3px;
+}
+.model-tile-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--mut);
+}
+.model-tile-total {
+  font-weight: 600;
+  color: var(--ink);
+}
+.notebook-note {
+  margin-top: 24px;
+  padding: 14px 18px;
+  background: var(--tint);
+  border-left: 3px solid var(--hair);
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--mut);
+  max-width: 76ch;
+}
+.notebook-note strong { color: var(--ink); }
+.ledger-provenance {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--tint);
+  border-left: 3px solid var(--mut);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  max-width: 74ch;
+}
+.ledger-hist {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mut);
+  font-style: italic;
+  margin-top: 4px;
+}
 
 .lab {
   font-size: 11px;
@@ -743,9 +889,9 @@ td.n, th.n {
 /* Archival Data & Ledgers rows (index + ledger pages) */
 .ledger-row {
   display: grid;
-  grid-template-columns: 180px 1fr 250px;
+  grid-template-columns: minmax(210px, 250px) 1fr 210px;
   gap: 14px 24px;
-  align-items: baseline;
+  align-items: start;
   padding: 18px 0;
   border-bottom: 1px solid var(--hair);
   text-decoration: none;
@@ -759,8 +905,12 @@ td.n, th.n {
   font-weight: 500;
   color: var(--ink);
 }
+.ledger-meter {
+  text-align: right;
+}
 @media (max-width: 820px) {
-  .ledger-row { grid-template-columns: 1fr; gap: 6px; }
+  .ledger-row { grid-template-columns: 1fr; gap: 8px; }
+  .ledger-meter { text-align: left; }
 }
 
 /* Claims ledger list */

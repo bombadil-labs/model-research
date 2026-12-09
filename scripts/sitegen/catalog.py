@@ -3,9 +3,15 @@ from __future__ import annotations
 
 import html
 import pathlib
+import re
 import yaml
 
 E = lambda s: html.escape(str(s), quote=False)
+
+
+def model_anchor(model_id: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(model_id).lower()).strip("-")
+    return f"model-{slug}"
 
 STATUS_META = {
     "causal": ("Causal", "badge-causal", "Verified by targeted activation patching, steering, or sparse feature ablation against pass-through & random controls."),
@@ -85,13 +91,25 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
             f'{E(m["display_name"])} <span class="f-count">({cnt})</span></button>'
         )
 
-    # Render model groups
+    # Render model groups & collect per-model summary stats for the front page
     groups_html = []
+    model_summaries = []
     for m in models:
         mid = m["id"]
         mentries = by_model.get(mid, [])
         if not mentries:
             continue
+        m_anchor = model_anchor(mid)
+        model_summaries.append({
+            "id": mid,
+            "anchor": m_anchor,
+            "display_name": m["display_name"],
+            "family": m.get("family", ""),
+            "n_entries": len(mentries),
+            "n_causal": sum(1 for e in mentries if e["evidence_status"] == "causal"),
+            "n_correlational": sum(1 for e in mentries if e["evidence_status"] == "correlational"),
+            "n_negative": sum(1 for e in mentries if e["evidence_status"] == "negative_contrast"),
+        })
 
         cards = []
         for e in mentries:
@@ -101,6 +119,8 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
             slug = e["paper_slug"]
             paper = papers_by_slug.get(slug, {})
             paper_title = paper.get("title", slug)
+            paper_topic = paper.get("topic", "")
+            topic_pill = f'<span class="topic-tag">{E(paper_topic)}</span>' if paper_topic else ""
 
             data_links = "".join(
                 f'<a class="m" style="font-size:11.5px" href="{E(blob_url)}/{E(p)}">'
@@ -123,6 +143,7 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
     <div class="entry-badges">
       <span class="badge {st_cls}">{E(st_label)}</span>
       <span class="kind-pill">{E(kind_label)}</span>
+      {topic_pill}
     </div>
   </div>
   <div class="entry-location">{E(e['location'])}</div>
@@ -134,7 +155,7 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
       <p><strong>Honest caveats:</strong> {E(e['caveats'])}</p>
       <p class="m" style="font-size:11.5px;color:var(--mut)">Model: {E(e['model'])} &middot; Revision: {E(e['revision'])}</p>
       <div class="entry-links">
-        <a href="../papers/{E(slug)}/index.html">Essay: {E(paper_title)} &rarr;</a>
+        <a href="../papers/{E(slug)}/index.html">Notebook Essay: {E(paper_title)} &rarr;</a>
         <a href="../papers/{E(slug)}/technical/index.html">Technical Deep-Cut &rarr;</a>
         {data_links}
         {note_links}
@@ -147,7 +168,7 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
         sae_bit = f' &middot; SAEs: <a href="{E(m["sae_url"])}" target="_blank" rel="noopener">{E(m["sae_release"])}</a>' if m.get("sae_release") and m.get("sae_url") else ""
         hf_bit = f'<a href="{E(m["hf_url"])}" target="_blank" rel="noopener">{E(mid)} &#8599;</a>' if m.get("hf_url") else E(mid)
 
-        groups_html.append(f"""<section class="model-group" data-model="{E(mid)}">
+        groups_html.append(f"""<section class="model-group" id="{E(m_anchor)}" data-model="{E(mid)}">
   <div class="wrap">
     <div class="model-header">
       <h2 class="model-title d">{E(m['display_name'])}</h2>
@@ -167,9 +188,9 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
     body = f"""{chrome_fn("Circuit Catalog", 1, active="catalog")}
 <main id="main">
 <header class="wrap pub-lede" style="padding-bottom:26px">
-  <div class="kicker kicker-tech">Living Registry · research/catalog.yaml</div>
-  <h1 class="story-title d" style="max-width:26ch">Model-Organized Circuit &amp; Feature Catalog</h1>
-  <p class="deck" style="max-width:74ch">A living index of the internal bottlenecks, linear directions, attention peaks, and open sparse autoencoder features (including Google DeepMind&rsquo;s <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Gemma Scope</a>) we have measured across open language models. Every entry is schema-validated against committed results files and updated as new models and experiments land.</p>
+  <div class="kicker kicker-tech">Unifying Artifact · research/catalog.yaml</div>
+  <h1 class="story-title d" style="max-width:26ch">Model Circuit &amp; Feature Catalog</h1>
+  <p class="deck" style="max-width:74ch">The unifying, model-organized index across every standalone investigation in our Lab Notebook. Whether a study tests conversational reflexes, narrative tension, or relational posture, every verified internal bottleneck, linear direction, attention pattern, and Google DeepMind <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Gemma Scope</a> sparse autoencoder feature — along with informative nulls — lands here grouped by model checkpoint.</p>
 
   <div class="stat-strip" style="margin-top:22px">
     <div class="stat-item">
@@ -211,8 +232,8 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
     <div class="reading">
       <div class="lab">How this living catalog stays honest</div>
       <h2 class="sec-head d" style="margin-bottom:10px">Compiled directly from committed data</h2>
-      <p style="margin:0 0 12px;font-size:15px;line-height:1.66;color:var(--ink-soft)">This page is generated directly from <a href="{E(blob_url)}/research/catalog.yaml"><code>research/catalog.yaml</code></a>. Before any update reaches the site, <a href="{E(blob_url)}/tests/lsx/test_catalog.py"><code>tests/lsx/test_catalog.py</code></a> verifies every required field, evidence status, parent essay link, and cited JSON/note file path in the repository.</p>
-      <p style="margin:0;font-size:14.5px;line-height:1.62;color:var(--mut)">As we run new models (such as 9B and 27B narrative scaling or base-vs-instruct comparisons), new circuits, features, and informative negative contrasts are appended in three steps: add an entry to <code>research/catalog.yaml</code>, validate with <code>pytest tests/lsx/test_catalog.py</code>, and rebuild with <code>python scripts/build_pages.py</code>.</p>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.66;color:var(--ink-soft)">This page is generated directly from <a href="{E(blob_url)}/research/catalog.yaml"><code>research/catalog.yaml</code></a>. Before any update reaches the site, <a href="{E(blob_url)}/tests/lsx/test_catalog.py"><code>tests/lsx/test_catalog.py</code></a> verifies every required field, evidence status, parent notebook essay link, and cited JSON/note file path in the repository.</p>
+      <p style="margin:0;font-size:14.5px;line-height:1.62;color:var(--mut)">Every new standalone investigation in the Lab Notebook (from 9B/27B scaling studies to new topics like relational posture) appends its verified circuits, features, and informative negative contrasts here in three steps: add an entry to <code>research/catalog.yaml</code>, validate with <code>pytest tests/lsx/test_catalog.py</code>, and rebuild with <code>python scripts/build_pages.py</code>.</p>
     </div>
   </div>
 </section>
@@ -225,5 +246,6 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
         "n_causal": n_causal,
         "n_correlational": n_corr,
         "n_negative": n_neg,
+        "models": model_summaries,
     }
     return body, stats

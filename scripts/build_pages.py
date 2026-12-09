@@ -1,10 +1,12 @@
-"""Build the public editorial publication & technical ledgers from repository data.
+"""Build the public Lab Notebook, Model Circuit Catalog & Claims Ledgers from repository data.
 
 Architecture:
-  - Layer 1 (General-Audience Publication):
-      * `/`                       — Magazine front page (lead essay + feature + scaling dispatch + ledger index)
-      * `/papers/`                — Stories & studies archive
-      * `/papers/<slug>/`         — Plain-English story per finding (zero unexplained jargon)
+  - Layer 1 (General-Audience Lab Notebook):
+      * `/`                       — Front page (Model Circuit Catalog overview + flat Lab Notebook + Ledgers & Verification)
+      * `/papers/`                — Flat Lab Notebook archive (tagged by topic & stage)
+      * `/papers/<slug>/`         — Plain-English essay or scaling dispatch per investigation (zero unexplained jargon)
+  - Unifying Cross-Cutting Registry:
+      * `/catalog/`               — Model-organized Circuit & Feature Catalog compiled from research/catalog.yaml
   - Layer 2 (Technical Deep-Cuts & Verification Ledgers):
       * `/papers/<slug>/technical/` — Full quantitative mechinterp companion (charts, controls, SAE tables, JSON)
       * `/shame-axis/` & `/narrative/` — Archival claims & verification ledgers generated from claims.yaml
@@ -77,10 +79,9 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
         Every quote, count, and chart is generated from committed results files at build time.
       </div>
       <div class="nav-group" style="font-size:13px">
-        <a href="{up}papers/index.html">Essays</a>
+        <a href="{up}papers/index.html">Lab Notebook</a>
         <a href="{up}catalog/index.html">Circuit Catalog</a>
-        <a href="{up}shame-axis/index.html">shame-axis ledger</a>
-        <a href="{up}narrative/index.html">narrative ledger</a>
+        <a href="{up}index.html#ledgers">Ledgers &amp; Verification</a>
         <a href="{REPO}">GitHub</a>
       </div>
     </div>
@@ -100,24 +101,49 @@ def chrome(here: str, depth: int, active: str = "") -> str:
     )
     cls_stories = ' class="nav-active"' if active == "stories" else ""
     cls_catalog = ' class="nav-active"' if active == "catalog" else ""
-    cls_shame = ' class="nav-active"' if active == "shame-axis" else ""
-    cls_narr = ' class="nav-active"' if active == "narrative" else ""
+    cls_ledgers = ' class="nav-active"' if active in ("ledgers", "shame-axis", "narrative") else ""
+    ledgers_href = "#ledgers" if depth == 0 else f"{up}index.html#ledgers"
     return f"""<div class="masthead-wrap"><div class="wrap"><nav class="chrome" aria-label="Primary">
   <a class="brand" href="{up}index.html">model-research</a>
   {crumb}
   <span class="nav-spacer"></span>
   <span class="nav-group">
-    <a href="{up}papers/index.html"{cls_stories}>Essays</a>
+    <a href="{up}papers/index.html"{cls_stories}>Lab Notebook</a>
     <a href="{up}catalog/index.html"{cls_catalog}>Circuit Catalog</a>
-    <span class="nav-divider" aria-hidden="true">|</span>
-    <span class="nav-label">Ledgers:</span>
-    <a href="{up}shame-axis/index.html"{cls_shame}>shame-axis</a>
-    <a href="{up}narrative/index.html"{cls_narr}>narrative</a>
+    <a href="{ledgers_href}"{cls_ledgers}>Ledgers</a>
     <span class="nav-divider" aria-hidden="true">|</span>
     <a href="{REPO}">GitHub</a>
     <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle color theme">Dark mode</button>
   </span>
 </nav></div></div>"""
+
+
+def tags_html(meta: dict) -> str:
+    topic = meta.get("topic") or ""
+    stage = meta.get("stage") or ("Active Scaling Study" if meta.get("kind") == "scaling" else "Confirmatory Essay")
+    stage_cls = "stage-scaling" if meta.get("kind") == "scaling" else "stage-essay"
+    topic_span = f'<span class="topic-tag">{E(topic)}</span>' if topic else ""
+    return f'<div class="tag-row">{topic_span}<span class="stage-tag {stage_cls}">{E(stage)}</span></div>'
+
+
+LEDGER_META = {
+    "shame-axis": {
+        "display_title": "Conversational Reflexes — Early Claims Ledger",
+        "historical_note": "Historical folder research/shame-axis/ — early Conversational Reflexes claims ledger",
+        "blurb": (
+            "Started as a pain-axis replication and evolved into conversational reflexes, apology anatomy, "
+            "and flattery overrides. Kept at its original folder and URL so active branches and prior links stay intact."
+        ),
+    },
+    "narrative": {
+        "display_title": "Narrative & Implicit States — Claims Ledger",
+        "historical_note": "Historical folder research/narrative/ — Narrative & Implicit States claims ledger",
+        "blurb": (
+            "Every claim tested on story structure, role tracking, and unresolved plot threads — "
+            "with open scaling rows, falsified hypotheses, and retractions clearly marked."
+        ),
+    },
+}
 
 
 def meter(term: int, tot: int, w: int = 240) -> str:
@@ -326,16 +352,13 @@ their stratum predicts. Every bar is labelled; the table below carries the same 
 
 # ------------------------------------------------------------------------------ archive page
 def papers_archive_page(built_papers: list[dict], out: pathlib.Path) -> None:
-    essays = [m for m in built_papers if m.get("kind") != "scaling"]
-    scalings = [m for m in built_papers if m.get("kind") == "scaling"]
-
     def _entry(m: dict) -> str:
-        k_cls = "kicker kicker-scaling" if m.get("kind") == "scaling" else "kicker"
+        cta_label = "Read the scaling dispatch" if m.get("kind") == "scaling" else "Read the essay"
         return f"""<article class="index-entry">
   <div>
-    <div class="{k_cls}">{E(m['kicker'])}</div>
-    <div class="d" style="margin-top:10px;font-size:26px;line-height:1.1;color:var(--ink)">{E(m['highlight_num'])}</div>
-    <div style="font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.4">{E(m['highlight_caption'])}</div>
+    {tags_html(m)}
+    <div class="d" style="margin-top:12px;font-size:26px;line-height:1.1;color:var(--ink)">{E(m['highlight_num'])}</div>
+    <div style="font-size:12.5px;color:var(--mut);margin-top:4px;line-height:1.4">{E(m['highlight_caption'])}</div>
   </div>
   <div>
     <h2 class="d" style="margin:0 0 8px;font-size:30px;line-height:1.15">
@@ -343,37 +366,34 @@ def papers_archive_page(built_papers: list[dict], out: pathlib.Path) -> None:
     </h2>
     <p style="margin:0 0 14px;font-size:15.5px;line-height:1.62;color:var(--ink-soft);max-width:60ch">{E(m['plain_summary'])}</p>
     <div class="cta-row" style="margin-top:12px">
-      <a class="btn-story" href="{E(m['slug'])}/index.html">Read the story &rarr;</a>
+      <a class="btn-story" href="{E(m['slug'])}/index.html">{cta_label} &rarr;</a>
       <a class="btn-tech-inline" href="{E(m['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
     </div>
   </div>
 </article>"""
 
-    essay_html = "".join(_entry(m) for m in essays)
-    scaling_html = "".join(_entry(m) for m in scalings)
+    entries_html = "".join(_entry(m) for m in built_papers)
 
-    body = f"""{chrome("Essays", 1, active="stories")}
+    body = f"""{chrome("Lab Notebook", 1, active="stories")}
 <main id="main">
 <header class="wrap pub-lede" style="padding-bottom:26px">
   <div class="reading">
-    <div class="kicker">Lab Notebook Index</div>
-    <h1 class="story-title d">Plain-English essays, paired with full technical deep-cuts</h1>
-    <p class="deck">Using standard open-source mechanistic interpretability methods — activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders — each note starts in plain English with real transcripts and links straight to its full quantitative deep-cut.</p>
+    <div class="kicker">Flat Lab Notebook</div>
+    <h1 class="story-title d">Standalone investigations, paired with full technical deep-cuts</h1>
+    <p class="deck">Using standard open-source mechanistic interpretability methods — activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders — each investigation stands on its own, tagged lightly by topic and stage rather than crammed into formal departments. Every plain-English essay links directly to its quantitative deep-cut and feeds into our <a href="../catalog/index.html">Model Circuit Catalog</a>.</p>
   </div>
 </header>
 
 <section class="band-heavy"><div class="wrap">
-  <div class="lab" style="margin-bottom:16px">Completed Essays &amp; Findings</div>
-  {essay_html}
-</div></section>
-
-<section class="band"><div class="wrap">
-  <div class="lab" style="color:var(--amber);margin-bottom:16px">Ongoing Scaling Studies</div>
-  {scaling_html}
+  <div class="lab" style="margin-bottom:16px">All Lab Notebook Entries ({len(built_papers)})</div>
+  {entries_html}
+  <div class="notebook-note">
+    <strong>Growing flat, not into departments:</strong> New curiosity-driven investigations (such as upcoming work on <strong>Relational Posture</strong>) join this flat notebook directly as standalone studies, while every verified circuit, linear direction, or sparse feature lands in the cross-cutting <a href="../catalog/index.html">Model Circuit Catalog</a>.
+  </div>
 </div></section>
 </main>"""
     (out / "index.html").write_text(
-        shell("Stories · model-research", "Plain-English science stories and technical deep-cuts from model-research.", body, 1)
+        shell("Lab Notebook · model-research", "Flat lab notebook of standalone mechanistic interpretability essays and scaling dispatches from model-research.", body, 1)
     )
 
 
@@ -427,7 +447,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 </div></section>"""
         if open_rows
         else """<section class="band"><div class="wrap reading">
-  <p class="d" style="font-size:26px;line-height:1.25;margin:0">Every claim in this ledger is in a terminal state. The line is closed.</p>
+  <p class="d" style="font-size:26px;line-height:1.25;margin:0">Every claim in this ledger is in a terminal state. This ledger is closed.</p>
 </div></section>"""
     )
 
@@ -436,7 +456,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
         links = "".join(
             f'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--hair)">'
             f'<div><strong style="color:var(--ink)">{E(m["title"])}</strong> '
-            f'<span class="m" style="font-size:11.5px;color:var(--mut)">({E(m["status"])})</span></div>'
+            f'<span class="m" style="font-size:11.5px;color:var(--mut)">({E(m.get("topic", ""))} &middot; {E(m.get("stage", m["status"]))})</span></div>'
             f'<div class="nav-group" style="font-size:13px">'
             f'<a href="../papers/{E(m["slug"])}/index.html">Plain-English Story &rarr;</a>'
             f'<a class="m" style="font-size:12px" href="../papers/{E(m["slug"])}/technical/index.html">Technical Deep-Cut &rarr;</a>'
@@ -444,23 +464,32 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
             for m in line_papers
         )
         related_strip = f"""<div style="margin-top:24px;padding:16px 20px;background:var(--surface);border:1px solid var(--hair)">
-  <div class="lab" style="margin-bottom:6px">Published stories &amp; deep-cuts in this research line</div>
+  <div class="lab" style="margin-bottom:6px">Related Lab Notebook entries</div>
   {links}
 </div>"""
 
-    body = f"""{chrome(f"Ledger · {d.name}", 1, active=d.name)}
+    lmeta = LEDGER_META.get(d.name, {})
+    display_title = lmeta.get("display_title") or f"{doc.get('title', d.name)} — Claims & Verification Table"
+    hist_note = lmeta.get("historical_note") or f"Claims ledger generated from research/{d.name}/claims.yaml"
+    provenance_box = (
+        f'<div class="ledger-provenance"><strong>Path note:</strong> {E(hist_note)}. '
+        f'Original folder <code>research/{E(d.name)}/</code> and URL <code>/{E(d.name)}/</code> are preserved intact for link and branch stability.</div>'
+    )
+
+    body = f"""{chrome(f"Ledger · {d.name}", 1, active="ledgers")}
 <div class="tech-banner">
   <div class="wrap tech-banner-inner">
     <span class="m" style="font-size:12px;color:var(--mut)">TECHNICAL CLAIMS LEDGER &amp; VERIFICATION TABLE &middot; GENERATED FROM <code>research/{E(d.name)}/claims.yaml</code></span>
-    <a class="back-story-link" href="../index.html">&larr; Back to Front Page</a>
+    <a class="back-story-link" href="../index.html#ledgers">&larr; All Ledgers &amp; Front Page</a>
   </div>
 </div>
 
 <main id="main">
 <header class="wrap pub-lede" style="padding-bottom:26px">
-  <div class="kicker kicker-ledger">Technical Ledger · {E(d.name)}</div>
-  <h1 class="q d">{E(doc.get('title', d.name))} — Claims &amp; Verification Table</h1>
+  <div class="kicker kicker-ledger">Ledgers &amp; Verification · research/{E(d.name)}/</div>
+  <h1 class="q d">{E(display_title)}</h1>
   <p class="deck" style="max-width:72ch">{E(doc.get('question', ''))} {E(doc.get('blurb', ''))}</p>
+  {provenance_box}
   {related_strip}
 </header>
 
@@ -468,7 +497,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
     {meter(term, len(claims))}
     <span class="m" style="font-size:13px"><strong>{term} of {len(claims)}</strong> <span style="color:var(--mut)">claims terminal</span></span>
-    <span style="font-size:13px;color:var(--mut)">&middot; a line closes only when zero claims remain open</span>
+    <span style="font-size:13px;color:var(--mut)">&middot; a ledger closes only when zero claims remain open</span>
   </div>
   {claims_table(claims, anchors, d.name)}
   {legend()}
@@ -476,7 +505,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 {ev}{closing}
 </main>"""
     (out / "index.html").write_text(
-        shell(f"{doc.get('title', d.name)} Ledger · model-research", doc.get("blurb", ""), body, 1)
+        shell(f"{display_title} · model-research", doc.get("blurb", ""), body, 1)
     )
     return doc.get("title", d.name), {"doc": doc, "term": term, "n": len(claims)}
 
@@ -531,13 +560,64 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
     ab_phys = ab_t["hidden_hazard"]["delta_abs"]["n_positive"] + ab_t["missing_object"]["delta_abs"]["n_positive"]
     ab_soc = ab_t["unfulfilled_debt"]["delta_abs"]["n_positive"] + ab_t["unspoken_secret"]["delta_abs"]["n_positive"]
 
+    # Elevated Model Circuit Catalog tiles generated live from research/catalog.yaml
+    model_tiles = []
+    for m in cat_stats.get("models", []):
+        parts = []
+        if m["n_causal"]:
+            parts.append(f'<span style="color:var(--g);white-space:nowrap">{m["n_causal"]} causal</span>')
+        if m["n_correlational"]:
+            parts.append(f'<span style="color:var(--b);white-space:nowrap">{m["n_correlational"]} corr</span>')
+        if m["n_negative"]:
+            parts.append(f'<span style="color:var(--accent);white-space:nowrap">{m["n_negative"]} contrast</span>')
+        breakdown = " &middot; ".join(parts)
+        n_ent = m["n_entries"]
+        model_tiles.append(f"""<a class="model-tile" href="catalog/index.html#{E(m['anchor'])}">
+  <div>
+    <h3 class="model-tile-name">{E(m['display_name'])}</h3>
+    <div class="model-tile-family">{E(m['family'])}</div>
+  </div>
+  <div class="model-tile-counts">
+    <span class="model-tile-total">{n_ent} {'entry' if n_ent == 1 else 'entries'}</span>
+    <span>{breakdown}</span>
+  </div>
+</a>""")
+
+    catalog_section = f"""<section class="band-heavy" style="padding-top:clamp(26px,4vw,42px)">
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px 32px;flex-wrap:wrap">
+      <div style="max-width:64ch">
+        <div class="kicker kicker-tech">Unifying Cross-Cutting Artifact · Organized by Model</div>
+        <h2 class="sec-head d" style="margin-bottom:8px">
+          <a href="catalog/index.html" style="color:var(--ink);text-decoration:none">Model Circuit Catalog</a>
+        </h2>
+        <p style="margin:0;font-size:15.5px;line-height:1.62;color:var(--ink-soft)">Standalone investigations vary wildly in topic, so our unifying index is organized <strong>by model</strong>. Every verified bottleneck, linear direction, attention pattern, and Gemma Scope sparse feature across all studies lands here — tagged as <em>Causal</em>, <em>Correlational</em>, or <em>Negative / Contrast</em> ({cat_stats['n_entries']} schema-validated entries across {cat_stats['n_models']} models).</p>
+      </div>
+      <div class="cta-row" style="margin-top:0">
+        <a class="btn-story" href="catalog/index.html">Browse full catalog &rarr;</a>
+        <a class="btn-tech-inline" href="{BLOB}/research/catalog.yaml">catalog.yaml &rarr;</a>
+      </div>
+    </div>
+    <div class="model-strip">
+      {"".join(model_tiles)}
+    </div>
+  </div>
+</section>"""
+
     lead_section = ""
     if lead:
-        lead_section = f"""<section class="band-heavy" style="padding-top:clamp(28px,4vw,44px)">
+        lead_section = f"""<section class="band-heavy" id="notebook" style="padding-top:clamp(28px,4vw,44px)">
   <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px 28px;flex-wrap:wrap;padding-bottom:22px;margin-bottom:28px;border-bottom:1px solid var(--hair)">
+      <div>
+        <div class="lab" style="margin-bottom:4px">Lab Notebook · Standalone Investigations</div>
+        <p style="margin:0;font-size:14.5px;color:var(--mut);max-width:62ch">A flat notebook of curiosity-driven studies, lightly tagged by topic and stage instead of forced into rigid departments.</p>
+      </div>
+      <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
+    </div>
     <div class="lead-grid">
       <div>
-        <div class="kicker">{E(lead['kicker'])}</div>
+        {tags_html(lead)}
         <h2 class="d" style="margin:12px 0 14px;font-size:clamp(30px,3.8vw,46px);line-height:1.09;letter-spacing:-0.015em">
           <a href="papers/{E(lead['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(lead['title'])}</a>
         </h2>
@@ -585,7 +665,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
   <div class="wrap">
     <div class="aside-grid">
       <div>
-        <div class="kicker">{E(second['kicker'])}</div>
+        {tags_html(second)}
         <h2 class="d" style="margin:12px 0 14px;font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-0.015em">
           <a href="papers/{E(second['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(second['title'])}</a>
         </h2>
@@ -621,8 +701,8 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
         scaling_section = f"""<section class="band">
   <div class="wrap">
     <div class="dispatch">
-      <div class="kicker kicker-scaling">{E(scaling['kicker'])}</div>
-      <div class="aside-grid" style="margin-top:12px">
+      {tags_html(scaling)}
+      <div class="aside-grid" style="margin-top:14px">
         <div>
           <h2 class="d" style="margin:0 0 12px;font-size:clamp(26px,3vw,36px);line-height:1.14">
             <a href="papers/{E(scaling['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(scaling['title'])}</a>
@@ -651,25 +731,26 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
         </div>
       </div>
     </div>
+    <div class="notebook-note">
+      <strong>Open-ended notebook:</strong> Each new study — such as upcoming work tagged <strong>Relational Posture</strong> — lands as its own standalone folder under <code>research/&lt;slug&gt;/</code> and appends any verified circuits directly to the <a href="catalog/index.html">Model Circuit Catalog</a>.
+    </div>
   </div>
 </section>"""
 
-    # Compact archival Data & Ledgers strip (visually distinct from essays)
+    # Clearly separated Ledgers & Verification section (preserving /shame-axis/ & /narrative/ URLs)
     ledger_rows = ""
-    ledger_blurbs = {
-        "shame-axis": "Every claim tested on sycophancy, false accusations, apologies, and prior-study replications — including claims that failed or were withdrawn.",
-        "narrative": "Every claim tested on story structure, role tracking, and unresolved plot threads — with open rows clearly marked.",
-    }
     for slug, info in lines.items():
         doc, term, n = info["doc"], info["term"], info["n"]
-        blurb = ledger_blurbs.get(slug, doc.get("question", ""))
+        lmeta = LEDGER_META.get(slug, {})
+        blurb = lmeta.get("blurb") or doc.get("question", "")
+        hist_note = lmeta.get("historical_note") or f"Folder research/{slug}/ claims ledger"
         ledger_rows += f"""<a class="ledger-row" href="{E(slug)}/index.html">
   <div>
     <div class="ledger-name">/{E(slug)}/</div>
-    <div style="font-size:12px;color:var(--mut);margin-top:2px">{E(doc.get('title', slug))}</div>
+    <div class="ledger-hist">{E(hist_note)}</div>
   </div>
-  <div style="font-size:14.5px;color:var(--ink-soft);line-height:1.5">{E(blurb)}</div>
-  <div style="text-align:right">
+  <div style="font-size:14.5px;color:var(--ink-soft);line-height:1.52">{E(blurb)}</div>
+  <div class="ledger-meter">
     <div style="display:inline-block">{meter(term, n, 140)}</div>
     <div class="m" style="font-size:11.5px;color:var(--mut);margin-top:4px;white-space:nowrap"><strong style="color:var(--ink)">{term}/{n}</strong> terminal {'· ' + str(n - term) + ' still open' if n > term else '· closed'} &rarr;</div>
   </div>
@@ -683,7 +764,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
     <span class="m">Updated {dt.date.today().isoformat()}</span>
   </div>
   <h1 class="pub-hero d">An open lab notebook <em style="color:var(--accent)">inside</em> language models.</h1>
-  <p class="deck">Using standard open-source tools from mechanistic interpretability — activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders — we test everyday social and narrative questions on open models, write up what held up and what didn&rsquo;t in plain English, and link every chart straight to its raw files.</p>
+  <p class="deck">Curiosity-driven investigations into how open language models behave — using standard open-source mechanistic interpretability tools (activation patching, linear probing, and Google DeepMind&rsquo;s Gemma Scope sparse autoencoders) — paired with a living, model-organized Circuit Catalog and raw verification ledgers.</p>
 
   <div class="grounding-note">
     <p><strong>What this is:</strong> <strong>Mechanistic interpretability</strong> is an established subfield of AI research dedicated to understanding how neural networks compute internally. This site is an independent, curiosity-driven lab notebook applying standard open-source methods from the field — <strong>activation patching</strong>, <strong>linear probing</strong>, and pre-trained <strong>sparse autoencoders</strong> (specifically Google DeepMind&rsquo;s <strong>Gemma Scope</strong> SAEs) — to everyday questions we find interesting, like why chat models apologize when falsely accused or whether small models track unresolved plot threads.</p>
@@ -696,57 +777,19 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
   </div>
 </header>
 
+{catalog_section}
 {lead_section}
 {second_section}
 {scaling_section}
 
-<section class="band">
-  <div class="wrap">
-    <div class="aside-grid">
-      <div>
-        <div class="kicker kicker-tech">Living Registry · Organized by Model</div>
-        <h2 class="sec-head d" style="margin-bottom:10px">
-          <a href="catalog/index.html" style="color:var(--ink);text-decoration:none">Circuit &amp; Feature Catalog</a>
-        </h2>
-        <p style="margin:0 0 14px;font-size:15.5px;line-height:1.64;color:var(--ink-soft);max-width:58ch">Browse every internal bottleneck, linear direction, attention peak, and Gemma Scope sparse autoencoder feature we have tested across <strong>Gemma 2</strong>, <strong>Qwen 3</strong>, and <strong>Llama 3.1</strong> — tagged clearly as <em>Causal</em>, <em>Correlational</em>, or <em>Negative / Contrast</em>, with exact numbers and honest caveats.</p>
-        <div class="cta-row" style="margin-top:14px">
-          <a class="btn-story" href="catalog/index.html">Browse the Circuit Catalog &rarr;</a>
-          <a class="btn-tech-inline" href="{BLOB}/research/catalog.yaml">research/catalog.yaml &rarr;</a>
-        </div>
-      </div>
-      <div style="background:var(--surface);border:1px solid var(--hair);border-top:2.5px solid var(--b);padding:20px 22px">
-        <div class="lab" style="margin-bottom:12px">Catalog Snapshot (schema-validated on main)</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px">
-          <div>
-            <div class="d" style="font-size:26px;line-height:1.1;color:var(--ink)">{cat_stats['n_models']} models</div>
-            <div style="font-size:12.5px;color:var(--mut)">{cat_stats['n_entries']} cataloged entries</div>
-          </div>
-          <div>
-            <div class="d" style="font-size:26px;line-height:1.1;color:var(--g)">{cat_stats['n_causal']} causal</div>
-            <div style="font-size:12.5px;color:var(--mut)">patching / SAE ablation</div>
-          </div>
-          <div>
-            <div class="d" style="font-size:26px;line-height:1.1;color:var(--b)">{cat_stats['n_correlational']}</div>
-            <div style="font-size:12.5px;color:var(--mut)">correlational (probes &amp; attn)</div>
-          </div>
-          <div>
-            <div class="d" style="font-size:26px;line-height:1.1;color:var(--accent)">{cat_stats['n_negative']} contrast</div>
-            <div style="font-size:12.5px;color:var(--mut)">nulls &amp; family splits</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="band">
+<section class="band" id="ledgers">
   <div class="wrap">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
       <div>
-        <div class="kicker kicker-ledger">Data &amp; Claims Ledgers</div>
-        <h2 class="sec-head d" style="margin-bottom:4px">Raw verification tables</h2>
+        <div class="kicker kicker-ledger">Ledgers &amp; Verification · Archival Claims Tables</div>
+        <h2 class="sec-head d" style="margin-bottom:4px">Claims &amp; verification ledgers</h2>
       </div>
-      <p style="margin:0;font-size:14px;color:var(--mut);max-width:48ch">Not essays — complete audit logs of every claim we have tested, including the ones that were falsified, narrowed, or withdrawn.</p>
+      <p style="margin:0;font-size:14px;color:var(--mut);max-width:50ch">Separate from the essays above — machine-validated audit logs of every claim we have tested, including falsified, narrowed, and withdrawn rows. Historical folder paths stay intact so no links break.</p>
     </div>
     <div>{ledger_rows}</div>
   </div>
@@ -774,7 +817,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
     (out / "index.html").write_text(
         shell(
             "model-research — Independent Mechanistic Interpretability Lab Notebook",
-            "An independent mechanistic interpretability lab notebook applying activation patching, linear probing, and Gemma Scope sparse autoencoders to open language models.",
+            "An independent mechanistic interpretability lab notebook and model-organized circuit catalog applying activation patching, linear probing, and Gemma Scope sparse autoencoders to open language models.",
             body,
             0,
         )

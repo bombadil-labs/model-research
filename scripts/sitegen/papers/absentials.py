@@ -12,8 +12,10 @@ E = lambda s: html.escape(str(s), quote=False)
 META = {
     "slug": "absentials",
     "line": "narrative",
+    "topic": "Narrative & Implicit States",
+    "stage": "Active Scaling Study",
     "kind": "scaling",
-    "kicker": "Ongoing Scaling Study · Stage 1 of 3",
+    "kicker": "Narrative & Implicit States · Active Scaling Study",
     "title": "Chekhov's Gun Inside a Transformer",
     "subtitle": "When a story introduces a hidden hazard, a missing key, or an unspoken secret — and then moves on to ordinary small talk — does a language model still track the hanging thread? Using linear probing and activation patching, we are measuring how this behaves as models grow from 2B to 9B and 27B.",
     "plain_summary": "Our first baseline on small 2B models is complete, while 9B and 27B scaling runs are actively underway. Even a small model already tracks internally whether an earlier plot thread is open or closed — and feels concrete physical clues (11 of 12 stories) — while subtle social tensions like debts and secrets wait to see if scale switches them on.",
@@ -92,7 +94,10 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 
 <header class="wrap pub-lede">
   <div class="reading">
-    <div class="kicker kicker-scaling">{E(META['kicker'])}</div>
+    <div class="tag-row">
+      <span class="topic-tag">{E(META['topic'])}</span>
+      <span class="stage-tag stage-scaling">{E(META['stage'])}</span>
+    </div>
     <h1 class="story-title d">{E(META['title'])}</h1>
     <p class="deck">{E(META['subtitle'])}</p>
 
@@ -382,7 +387,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data'])}">g2b_it/results.json</a>
     <a class="artifact-link" href="{E(blob_url)}/{E(META['data_base'])}">g2b_base/results.json</a>
     <a class="artifact-link" href="../../../catalog/index.html">Circuit Catalog &rarr;</a>
-    <a class="artifact-link" href="../../../narrative/index.html">narrative Claims Ledger &rarr;</a>
+    <a class="artifact-link" href="../../../narrative/index.html">Claims Ledger (research/narrative/) &rarr;</a>
   </div>
   <div style="margin-top:26px">
     <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Dispatch</a>
