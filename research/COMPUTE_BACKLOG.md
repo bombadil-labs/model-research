@@ -42,5 +42,5 @@ This backlog stores high-value, pre-registered follow-up experiments designed to
 
 ## Budget Tracking Rules
 - Check live balance via `colab --auth adc usage` before launching any Tier 2/3 run.
-- Serialize all GPU sessions across threads via `flock /tmp/model-research-colab.lock` so we never hit simultaneous-VM allocation limits or waste idle CU.
+- Coordinate concurrent GPU sessions across threads via `scripts/colab_slot.py --max-slots 2` (default **2 concurrent VMs** with a 12s assign stagger; option for `--max-slots 3` when justified). Slot 1 maps to `/tmp/model-research-colab.lock` for backward compatibility.
 - Never launch a Tier 2/3 run until its preflight (`INSTRUMENTS.md §7`) and unit tests pass locally at zero credit cost.
