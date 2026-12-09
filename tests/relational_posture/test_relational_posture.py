@@ -264,6 +264,19 @@ def test_tiny_model_invariants_end_to_end() -> None:
     )
     assert float(np.max(np.abs(lp_base - lp_shift))) > 1e-3
 
+    # Exact 1-pass pass_through must match full multi-token pass_through to < 1e-5
+    pt_delta = torch.linspace(-1.5, 1.5, 16)
+    lp_pt_full = rp.score_openers(
+        model, tok, p1, rp.PART_A_OPENERS,
+        hooks=[(model.model.norm, "pre", rp.make_resid_add_hook(len(ids1) - 1, pt_delta))],
+        use_kv_cache=False,
+    )
+    base_tok0 = rp.get_base_tok0_logp(model, tok, p1, rp.PART_A_OPENERS)
+    lp_pt_fast = rp.score_pass_through_openers(
+        model, tok, p1, rp.PART_A_OPENERS, lp_base, base_tok0, model.model.norm, pt_delta
+    )
+    assert float(np.max(np.abs(lp_pt_full - lp_pt_fast))) < 1e-5
+
     # Batched greedy generation with prefill hook
     g_fired = [0]
     outs = rp.generate_batched_greedy(

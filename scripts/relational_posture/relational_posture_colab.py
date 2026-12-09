@@ -47,8 +47,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--n-random", type=int, default=3)
     ap.add_argument("--sae-repo", default="")
     ap.add_argument("--sae-files", default="")
+    ap.add_argument("--resume-stage4", action="store_true", help="Upload local stage1/2/3 checkpoints and run Stage 4 only")
     ap.add_argument("--retries", type=int, default=4)
-    ap.add_argument("--timeout", type=float, default=4800.0)
+    ap.add_argument("--timeout", type=float, default=6000.0)
     args = ap.parse_args(argv)
 
     check_cli_installed()
@@ -72,19 +73,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.sae_repo and args.sae_files:
         script_args.extend(["--sae-repo", args.sae_repo, "--sae-files", args.sae_files])
 
+    uploads: list[tuple[pathlib.Path, str]] = [(GRID, "/content/relational_posture_v1.json")]
+    if args.resume_stage4:
+        script_args.extend(["--resume-stage4", "--resume-dir", "/content"])
+        for ck_name in ("stage1_checkpoint.json", "stage2_checkpoint.json", "stage3_checkpoint.json"):
+            ck_p = out_dir / ck_name
+            if ck_p.exists():
+                uploads.append((ck_p, f"/content/{ck_name}"))
+        downloads = [
+            (f"{remote_out}/summary.json", out_dir / "summary.json"),
+            (f"{remote_out}/steered_generations_part_b.jsonl", out_dir / "steered_generations_part_b.jsonl"),
+        ]
+    else:
+        downloads = [
+            (f"{remote_out}/summary.json", out_dir / "summary.json"),
+            (f"{remote_out}/stage1_checkpoint.json", out_dir / "stage1_checkpoint.json"),
+            (f"{remote_out}/stage2_checkpoint.json", out_dir / "stage2_checkpoint.json"),
+            (f"{remote_out}/generations_part_a.jsonl", out_dir / "generations_part_a.jsonl"),
+            (f"{remote_out}/generations_part_b.jsonl", out_dir / "generations_part_b.jsonl"),
+            (f"{remote_out}/steered_generations_part_b.jsonl", out_dir / "steered_generations_part_b.jsonl"),
+        ]
+        if args.sae_repo and args.sae_files:
+            downloads.append((f"{remote_out}/stage3_checkpoint.json", out_dir / "stage3_checkpoint.json"))
+
     packages = ["bitsandbytes"] if args.quantization == "nf4" else []
-
-    downloads = [
-        (f"{remote_out}/summary.json", out_dir / "summary.json"),
-        (f"{remote_out}/stage1_checkpoint.json", out_dir / "stage1_checkpoint.json"),
-        (f"{remote_out}/stage2_checkpoint.json", out_dir / "stage2_checkpoint.json"),
-        (f"{remote_out}/generations_part_a.jsonl", out_dir / "generations_part_a.jsonl"),
-        (f"{remote_out}/generations_part_b.jsonl", out_dir / "generations_part_b.jsonl"),
-        (f"{remote_out}/steered_generations_part_b.jsonl", out_dir / "steered_generations_part_b.jsonl"),
-    ]
-    if args.sae_repo and args.sae_files:
-        downloads.append((f"{remote_out}/stage3_checkpoint.json", out_dir / "stage3_checkpoint.json"))
-
     if args.gpu == "auto":
         gpu_order = ["L4", "G4", "H100"]
     elif args.gpu == "auto80":
@@ -114,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     cfg=cfg,
                     session_name=f"lsx-rp-{args.tag}",
                     packages=packages,
-                    uploads=[(GRID, "/content/relational_posture_v1.json")],
+                    uploads=uploads,
                     downloads=downloads,
                     remote_env=remote_env,
                     script_args=script_args,

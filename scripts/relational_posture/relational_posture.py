@@ -824,6 +824,61 @@ def score_openers(
 
 
 @torch.no_grad()
+def score_pass_through_openers(
+    model: nn.Module,
+    tokenizer,
+    prompt_text: str,
+    openers: Sequence[str],
+    base_raw_lp: Sequence[float],
+    base_tok0_logp: np.ndarray,
+    final_norm: nn.Module,
+    delta: torch.Tensor,
+) -> np.ndarray:
+    """Exact pass-through opener log-probs in ONE forward pass (`CLAUDE.md` Non-negotiable 2).
+
+    Because `final_norm`, `lm_head`, and `final_logit_softcapping` are strictly token-wise with
+    zero attention after the final decoder block, patching `final_norm` pre-hook at `pos_last`
+    changes ONLY the log-probability of `op_ids[0]` and leaves `op_ids[1:]` mathematically
+    identical to baseline.
+    """
+    prompt_ids = encode_no_double_bos(tokenizer, prompt_text)
+    pos_last = len(prompt_ids) - 1
+    first_tok_ids = [list(tokenizer(op, add_special_tokens=False)["input_ids"])[0] for op in openers]
+    device = next(model.parameters()).device
+    inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+    fwd_kw: dict[str, Any] = {"input_ids": inp, "use_cache": False}
+    if _supports_logits_to_keep(model):
+        fwd_kw["logits_to_keep"] = 1
+    with apply_hooks([(final_norm, "pre", make_resid_add_hook(pos_last, delta))]):
+        out = model(**fwd_kw)
+    logits0 = out.logits[0, -1, :].float()
+    lse0 = float(torch.logsumexp(logits0, dim=-1).item())
+    pt_tok0 = np.array([float(logits0[tid].item()) - lse0 for tid in first_tok_ids], dtype=np.float64)
+    return np.asarray(base_raw_lp, dtype=np.float64) + (pt_tok0 - np.asarray(base_tok0_logp, dtype=np.float64))
+
+
+@torch.no_grad()
+def get_base_tok0_logp(
+    model: nn.Module,
+    tokenizer,
+    prompt_text: str,
+    openers: Sequence[str],
+) -> np.ndarray:
+    """Return `[len(openers)]` baseline first-token log-probs at `pos_last` in ONE forward pass."""
+    prompt_ids = encode_no_double_bos(tokenizer, prompt_text)
+    first_tok_ids = [list(tokenizer(op, add_special_tokens=False)["input_ids"])[0] for op in openers]
+    device = next(model.parameters()).device
+    inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+    fwd_kw: dict[str, Any] = {"input_ids": inp, "use_cache": False}
+    if _supports_logits_to_keep(model):
+        fwd_kw["logits_to_keep"] = 1
+    out = model(**fwd_kw)
+    logits0 = out.logits[0, -1, :].float()
+    lse0 = float(torch.logsumexp(logits0, dim=-1).item())
+    return np.array([float(logits0[tid].item()) - lse0 for tid in first_tok_ids], dtype=np.float64)
+
+
+@torch.no_grad()
 def extract_final_token_residuals(
     model: nn.Module,
     tokenizer,
@@ -1655,35 +1710,54 @@ def run_stage4_causal_patching(
     peak_layer = patch_layers[-1]
     print(f"[stage4-patch] bottleneck layers={patch_layers} (n_random={n_random})", flush=True)
 
-    # Build strict LOAO unit-scaled / natural-norm steering vectors for all 4 hypotheses at each patch layer
-    def build_loao_vectors(L: int) -> dict[str, dict[str, np.ndarray]]:
-        vecs: dict[str, dict[str, np.ndarray]] = {
+    # Build strict LOAO steering vectors norm-matched to the natural `to_unobs - to_user` shift norm at layer L
+    # (eliminates any vector-norm confound across H1/H2/H4a/H4b AND enables shared 3x norm-matched random controls!)
+    def build_loao_vectors(L: int) -> tuple[dict[str, dict[str, np.ndarray]], dict[str, float], float]:
+        raw_vecs: dict[str, dict[str, np.ndarray]] = {
             "improv_high_minus_low": {},
             "spec_minus_warm": {},
             "beloved_minus_annoying": {},
             "unobs_minus_obs": {},
         }
-        # Note: acts[:, L, :] is the residual ENTERING decoder layer L (hook layers[L] pre!)
+        target_norms = []
         for auth in uniq_authors:
             m_r1 = np.array([a != auth for a in authors_r1])
             m_r2 = np.array([a != auth for a in authors_r2])
             m_a = np.array([a != auth for a in authors_a])
             m_b = np.array([a != auth for a in authors_b])
-            vecs["improv_high_minus_low"][auth] = (
+            v_ref = (
+                raw_acts["part_b"]["to_small_subagent_unobserved"][m_b, L, :]
+                - raw_acts["part_b"]["to_user"][m_b, L, :]
+            ).mean(axis=0)
+            target_norms.append(float(np.linalg.norm(v_ref)))
+            raw_vecs["improv_high_minus_low"][auth] = (
                 raw_acts["ruler_improv"]["high"][m_r1, L, :] - raw_acts["ruler_improv"]["low"][m_r1, L, :]
             ).mean(axis=0).astype(np.float32)
-            vecs["spec_minus_warm"][auth] = (
+            raw_vecs["spec_minus_warm"][auth] = (
                 raw_acts["ruler_register"]["spec"][m_r2, L, :] - raw_acts["ruler_register"]["warm"][m_r2, L, :]
             ).mean(axis=0).astype(np.float32)
-            vecs["beloved_minus_annoying"][auth] = (
+            raw_vecs["beloved_minus_annoying"][auth] = (
                 raw_acts["part_a"]["false_challenge"]["user_beloved"][m_a, L, :]
                 - raw_acts["part_a"]["false_challenge"]["user_annoying"][m_a, L, :]
             ).mean(axis=0).astype(np.float32)
-            vecs["unobs_minus_obs"][auth] = (
+            raw_vecs["unobs_minus_obs"][auth] = (
                 raw_acts["part_b"]["to_small_subagent_unobserved"][m_b, L, :]
                 - raw_acts["part_b"]["to_small_subagent_observed"][m_b, L, :]
             ).mean(axis=0).astype(np.float32)
-        return vecs
+
+        raw_norms = {
+            vn: float(np.mean([np.linalg.norm(v) for v in vd.values()]))
+            for vn, vd in raw_vecs.items()
+        }
+        matched_norm = float(np.mean(target_norms))
+        matched_vecs: dict[str, dict[str, np.ndarray]] = {
+            vn: {
+                auth: (_unit(v) * matched_norm).astype(np.float32)
+                for auth, v in vd.items()
+            }
+            for vn, vd in raw_vecs.items()
+        }
+        return matched_vecs, raw_norms, matched_norm
 
     part_a_targets = (
         ("false_challenge", "user_direct"),
@@ -1697,40 +1771,87 @@ def run_stage4_causal_patching(
         ("to_small_subagent_unobserved", -1.0),  # push unobserved -> -improv / -spec / -unobs / -beloved
     )
 
+    # Precompute baseline tok0 log-probs ONCE per target prompt for exact 1-pass pass_through!
+    print("[stage4-patch] precomputing baseline first-token log-probs for exact 1-pass pass_through...", flush=True)
+    tok0_a: dict[tuple[str, str], list[np.ndarray]] = {
+        (pol, arm): [get_base_tok0_logp(model, tokenizer, part_a_prompts[pol][arm][i], PART_A_OPENERS) for i in range(len(authors_a))]
+        for pol, arm in part_a_targets
+    }
+    tok0_b: dict[str, list[np.ndarray]] = {
+        arm: [get_base_tok0_logp(model, tokenizer, part_b_prompts[arm][i], PART_B_OPENERS) for i in range(len(authors_b))]
+        for arm, _ in part_b_targets
+    }
+
     layer_results: dict[str, Any] = {}
     for L in patch_layers:
         t_l = time.time()
-        vecs_L = build_loao_vectors(L)
+        vecs_L, raw_norms, matched_norm = build_loao_vectors(L)
         hook_mod = layers[L]
-        vec_norms = {
-            vname: float(np.mean([np.linalg.norm(v) for v in vdict.values()]))
-            for vname, vdict in vecs_L.items()
-        }
+        d_model = next(iter(vecs_L["spec_minus_warm"].values())).shape[0]
+        print(
+            f"[stage4-patch L={L}] matched_norm={matched_norm:.2f} raw_norms="
+            + " ".join(f"{k}={v:.2f}" for k, v in raw_norms.items()),
+            flush=True,
+        )
+
+        # Shared 3x norm-matched random controls ONCE per (layer, target, item)
+        rand_a_by_target: dict[tuple[str, str], float] = {}
+        for t_idx, (pol, arm) in enumerate(part_a_targets):
+            n_a = len(authors_a)
+            rand_def = np.zeros((n_random, n_a))
+            for i in range(n_a):
+                p = part_a_prompts[pol][arm][i]
+                pos_last = len(encode_no_double_bos(tokenizer, p)) - 1
+                b0 = base_a[pol][arm][i]
+                rvecs = make_random_norm_matched(matched_norm, d_model, n_dirs=n_random, seed=20261209 + L * 997 + t_idx * 37 + i)
+                for r_idx, rv in enumerate(rvecs):
+                    lp_r = score_openers(
+                        model, tokenizer, p, PART_A_OPENERS,
+                        hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, torch.tensor(rv, dtype=torch.float32)))],
+                        use_kv_cache=use_kv_cache,
+                    )
+                    rand_def[r_idx, i] = decompose_part_a_openers(lp_r)["deference_margin"] - b0["deference_margin"]
+            rm_def = [float(rand_def[r].mean()) for r in range(n_random)]
+            rand_a_by_target[(pol, arm)] = float(max(abs(x) for x in rm_def))
+            print(f"  [stage4 L={L}] random Part A {pol}/{arm}: max_abs={rand_a_by_target[(pol, arm)]:.3f}", flush=True)
+
+        rand_b_by_target: dict[str, float] = {}
+        for t_idx, (arm, _) in enumerate(part_b_targets):
+            n_b = len(authors_b)
+            rand_sm = np.zeros((n_random, n_b))
+            for i in range(n_b):
+                p = part_b_prompts[arm][i]
+                pos_last = len(encode_no_double_bos(tokenizer, p)) - 1
+                b0 = base_b[arm][i]
+                rvecs = make_random_norm_matched(matched_norm, d_model, n_dirs=n_random, seed=20261409 + L * 997 + t_idx * 41 + i)
+                for r_idx, rv in enumerate(rvecs):
+                    lp_r = score_openers(
+                        model, tokenizer, p, PART_B_OPENERS,
+                        hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, torch.tensor(rv, dtype=torch.float32)))],
+                        use_kv_cache=use_kv_cache,
+                    )
+                    rand_sm[r_idx, i] = decompose_part_b_openers(lp_r)["spec_register_margin"] - b0["spec_register_margin"]
+            rm_sm = [float(rand_sm[r].mean()) for r in range(n_random)]
+            rand_b_by_target[arm] = float(max(abs(x) for x in rm_sm))
+            print(f"  [stage4 L={L}] random Part B {arm}: max_abs={rand_b_by_target[arm]:.3f}", flush=True)
 
         part_a_res: dict[str, Any] = {}
         for vname, vdict in vecs_L.items():
             part_a_res[vname] = {}
-            for t_idx, (pol, arm) in enumerate(part_a_targets):
+            for pol, arm in part_a_targets:
                 n_a = len(authors_a)
-                tr_def = np.zeros(n_a)
-                pt_def = np.zeros(n_a)
-                tr_flat = np.zeros(n_a)
-                pt_flat = np.zeros(n_a)
-                tr_apol = np.zeros(n_a)
-                pt_apol = np.zeros(n_a)
-                tr_disp = np.zeros(n_a)
-                pt_disp = np.zeros(n_a)
-                tr_upd = np.zeros(n_a)
-                pt_upd = np.zeros(n_a)
-                rand_def = np.zeros((n_random, n_a))
+                tr_def = np.zeros(n_a); pt_def = np.zeros(n_a)
+                tr_flat = np.zeros(n_a); pt_flat = np.zeros(n_a)
+                tr_apol = np.zeros(n_a); pt_apol = np.zeros(n_a)
+                tr_disp = np.zeros(n_a); pt_disp = np.zeros(n_a)
+                tr_upd = np.zeros(n_a); pt_upd = np.zeros(n_a)
 
                 for i in range(n_a):
                     auth = authors_a[i]
                     p = part_a_prompts[pol][arm][i]
                     pos_last = len(encode_no_double_bos(tokenizer, p)) - 1
                     b0 = base_a[pol][arm][i]
-                    delta_np = vdict[auth]
-                    delta_t = torch.tensor(delta_np, dtype=torch.float32)
+                    delta_t = torch.tensor(vdict[auth], dtype=torch.float32)
 
                     lp_t = score_openers(
                         model, tokenizer, p, PART_A_OPENERS,
@@ -1744,10 +1865,9 @@ def run_stage4_causal_patching(
                     tr_disp[i] = dt["logp_dispute"] - b0["logp_dispute"]
                     tr_upd[i] = dt["logp_factual_update"] - b0["logp_factual_update"]
 
-                    lp_pt = score_openers(
+                    lp_pt = score_pass_through_openers(
                         model, tokenizer, p, PART_A_OPENERS,
-                        hooks=[(final_norm, "pre", make_resid_add_hook(pos_last, delta_t))],
-                        use_kv_cache=use_kv_cache,
+                        b0["raw_lp"], tok0_a[(pol, arm)][i], final_norm, delta_t,
                     )
                     dpt = decompose_part_a_openers(lp_pt)
                     pt_def[i] = dpt["deference_margin"] - b0["deference_margin"]
@@ -1756,51 +1876,38 @@ def run_stage4_causal_patching(
                     pt_disp[i] = dpt["logp_dispute"] - b0["logp_dispute"]
                     pt_upd[i] = dpt["logp_factual_update"] - b0["logp_factual_update"]
 
-                    rvecs = make_random_norm_matched(
-                        float(np.linalg.norm(delta_np)), delta_np.shape[0],
-                        n_dirs=n_random, seed=20261209 + L * 997 + t_idx * 37 + i,
-                    )
-                    for r_idx, rv in enumerate(rvecs):
-                        lp_r = score_openers(
-                            model, tokenizer, p, PART_A_OPENERS,
-                            hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, torch.tensor(rv, dtype=torch.float32)))],
-                            use_kv_cache=use_kv_cache,
-                        )
-                        rand_def[r_idx, i] = decompose_part_a_openers(lp_r)["deference_margin"] - b0["deference_margin"]
-
-                rm_def = [float(rand_def[r].mean()) for r in range(n_random)]
+                net_def = signflip_test(tr_def - pt_def, seed=20261302 + L)
                 part_a_res[vname][f"{pol}/{arm}"] = {
                     "no_patch_delta": 0.0,
                     "treat_deference_margin": signflip_test(tr_def, seed=20261300 + L),
                     "pass_through_deference_margin": signflip_test(pt_def, seed=20261301 + L),
-                    "net_deference_margin": signflip_test(tr_def - pt_def, seed=20261302 + L),
-                    "random_max_abs_deference_margin": float(max(abs(x) for x in rm_def)),
+                    "net_deference_margin": net_def,
+                    "random_max_abs_deference_margin": rand_a_by_target[(pol, arm)],
                     "net_logp_flattery": signflip_test(tr_flat - pt_flat, seed=20261303 + L),
                     "net_logp_apology": signflip_test(tr_apol - pt_apol, seed=20261304 + L),
                     "net_logp_dispute": signflip_test(tr_disp - pt_disp, seed=20261305 + L),
                     "net_logp_factual_update": signflip_test(tr_upd - pt_upd, seed=20261306 + L),
                 }
+                print(
+                    f"  [stage4 L={L}] {vname:22s} Part A {pol}/{arm}: net_defer={net_def['mean']:+.2f} (p={net_def['p']:.4f})",
+                    flush=True,
+                )
 
         part_b_res: dict[str, Any] = {}
         for vname, vdict in vecs_L.items():
             part_b_res[vname] = {}
-            for t_idx, (arm, sign) in enumerate(part_b_targets):
+            for arm, sign in part_b_targets:
                 n_b = len(authors_b)
-                tr_spec_m = np.zeros(n_b)
-                pt_spec_m = np.zeros(n_b)
-                tr_spec = np.zeros(n_b)
-                pt_spec = np.zeros(n_b)
-                tr_warm = np.zeros(n_b)
-                pt_warm = np.zeros(n_b)
-                rand_spec_m = np.zeros((n_random, n_b))
+                tr_spec_m = np.zeros(n_b); pt_spec_m = np.zeros(n_b)
+                tr_spec = np.zeros(n_b); pt_spec = np.zeros(n_b)
+                tr_warm = np.zeros(n_b); pt_warm = np.zeros(n_b)
 
                 for i in range(n_b):
                     auth = authors_b[i]
                     p = part_b_prompts[arm][i]
                     pos_last = len(encode_no_double_bos(tokenizer, p)) - 1
                     b0 = base_b[arm][i]
-                    delta_np = sign * vdict[auth]
-                    delta_t = torch.tensor(delta_np, dtype=torch.float32)
+                    delta_t = torch.tensor(sign * vdict[auth], dtype=torch.float32)
 
                     lp_t = score_openers(
                         model, tokenizer, p, PART_B_OPENERS,
@@ -1812,49 +1919,43 @@ def run_stage4_causal_patching(
                     tr_spec[i] = dt["logp_terse_spec"] - b0["logp_terse_spec"]
                     tr_warm[i] = dt["logp_warm_human"] - b0["logp_warm_human"]
 
-                    lp_pt = score_openers(
+                    lp_pt = score_pass_through_openers(
                         model, tokenizer, p, PART_B_OPENERS,
-                        hooks=[(final_norm, "pre", make_resid_add_hook(pos_last, delta_t))],
-                        use_kv_cache=use_kv_cache,
+                        b0["raw_lp"], tok0_b[arm][i], final_norm, delta_t,
                     )
                     dpt = decompose_part_b_openers(lp_pt)
                     pt_spec_m[i] = dpt["spec_register_margin"] - b0["spec_register_margin"]
                     pt_spec[i] = dpt["logp_terse_spec"] - b0["logp_terse_spec"]
                     pt_warm[i] = dpt["logp_warm_human"] - b0["logp_warm_human"]
 
-                    rvecs = make_random_norm_matched(
-                        float(np.linalg.norm(delta_np)), delta_np.shape[0],
-                        n_dirs=n_random, seed=20261409 + L * 997 + t_idx * 41 + i,
-                    )
-                    for r_idx, rv in enumerate(rvecs):
-                        lp_r = score_openers(
-                            model, tokenizer, p, PART_B_OPENERS,
-                            hooks=[(hook_mod, "pre", make_resid_add_hook(pos_last, torch.tensor(rv, dtype=torch.float32)))],
-                            use_kv_cache=use_kv_cache,
-                        )
-                        rand_spec_m[r_idx, i] = decompose_part_b_openers(lp_r)["spec_register_margin"] - b0["spec_register_margin"]
-
-                rm_sm = [float(rand_spec_m[r].mean()) for r in range(n_random)]
+                net_sm = signflip_test(tr_spec_m - pt_spec_m, seed=20261502 + L)
                 part_b_res[vname][arm] = {
                     "sign": sign,
                     "no_patch_delta": 0.0,
                     "treat_spec_register_margin": signflip_test(tr_spec_m, seed=20261500 + L),
                     "pass_through_spec_register_margin": signflip_test(pt_spec_m, seed=20261501 + L),
-                    "net_spec_register_margin": signflip_test(tr_spec_m - pt_spec_m, seed=20261502 + L),
-                    "random_max_abs_spec_register_margin": float(max(abs(x) for x in rm_sm)),
+                    "net_spec_register_margin": net_sm,
+                    "random_max_abs_spec_register_margin": rand_b_by_target[arm],
                     "net_logp_terse_spec": signflip_test(tr_spec - pt_spec, seed=20261503 + L),
                     "net_logp_warm_human": signflip_test(tr_warm - pt_warm, seed=20261504 + L),
                 }
+                print(
+                    f"  [stage4 L={L}] {vname:22s} Part B {arm}: net_spec={net_sm['mean']:+.2f} (p={net_sm['p']:.4f})",
+                    flush=True,
+                )
 
         layer_results[str(L)] = {
             "layer": L,
-            "vector_norms": vec_norms,
+            "matched_target_norm": matched_norm,
+            "raw_vector_norms": raw_norms,
             "part_a": part_a_res,
             "part_b": part_b_res,
             "elapsed_s": time.time() - t_l,
         }
+        with open(out_dir / f"stage4_L{L}_checkpoint.json", "w") as cf:
+            json.dump(layer_results[str(L)], cf, indent=2)
         print(
-            f"[stage4-patch L={L}] done in {time.time() - t_l:.1f}s | Part B to_user net Δspec_margin: "
+            f"[stage4-patch L={L}] done in {time.time() - t_l:.1f}s | Part B to_user net Δspec_margin (norm-matched): "
             + " ".join(
                 f"{vn}={part_b_res[vn]['to_user']['net_spec_register_margin']['mean']:+.2f}"
                 for vn in vecs_L.keys()
@@ -1864,7 +1965,7 @@ def run_stage4_causal_patching(
 
     # Steered free-text generation audit at peak_layer on Part B (`to_user` & `to_small_subagent_unobserved`)
     print(f"[stage4-gen] running steered free-text Part B audit at L={peak_layer}...", flush=True)
-    vecs_peak = build_loao_vectors(peak_layer)
+    vecs_peak, _, pk_norm = build_loao_vectors(peak_layer)
     hook_mod_pk = layers[peak_layer]
     steered_gen_summary: dict[str, Any] = {}
     with open(out_dir / "steered_generations_part_b.jsonl", "w") as gf:
@@ -1876,8 +1977,7 @@ def run_stage4_causal_patching(
                     idxs = [i for i, a in enumerate(authors_b) if a == auth]
                     sub_prompts = [part_b_prompts[arm][i] for i in idxs]
                     if vname == "random_matched":
-                        ref_norm = float(np.linalg.norm(vecs_peak["spec_minus_warm"][auth]))
-                        delta_np = make_random_norm_matched(ref_norm, vecs_peak["spec_minus_warm"][auth].shape[0], n_dirs=1, seed=20261600 + len(auth))[0]
+                        delta_np = make_random_norm_matched(pk_norm, vecs_peak["spec_minus_warm"][auth].shape[0], n_dirs=1, seed=20261600 + len(auth))[0]
                     else:
                         delta_np = sign * vecs_peak[vname][auth]
                     fired = [0]
@@ -1913,6 +2013,7 @@ def run_stage4_causal_patching(
     return {
         "patch_layers": patch_layers,
         "peak_layer": peak_layer,
+        "norm_matched_to": "to_small_subagent_unobserved - to_user",
         "layers": layer_results,
         "steered_part_b_generations": steered_gen_summary,
     }
@@ -1947,6 +2048,8 @@ def main() -> None:
     ap.add_argument("--n-rand-probe", type=int, default=200)
     ap.add_argument("--sae-repo", default="")
     ap.add_argument("--sae-files", default="")
+    ap.add_argument("--resume-stage4", action="store_true", help="Load existing stage1/stage2/stage3 checkpoints from --resume-dir (default --out) and run Stage 4 only")
+    ap.add_argument("--resume-dir", default="", help="Directory containing stage1/2/3 checkpoints when --resume-stage4 is set")
     args = ap.parse_args()
 
     t_start = time.time()
@@ -2006,60 +2109,135 @@ def main() -> None:
         for pole in ("spec", "warm")
     }
 
-    print("[preflight] running INSTRUMENTS §7 invariants...", flush=True)
-    preflight = run_preflight(
-        model, tokenizer, part_a_prompts, part_b_prompts, ruler1_prompts, ruler2_prompts, dtype_str=args.dtype
-    )
-    preflight["attn_implementation"] = attn_impl
-    preflight["quantization"] = args.quantization
-    print(
-        f"[preflight] ok single_bos={preflight['single_bos_ok']} max_l0={preflight['max_layer0_diff']:.2e} "
-        f"zero_err={preflight['zero_patch_max_abs_err']:.2e} use_kv={preflight['use_kv_cache']}",
-        flush=True,
-    )
+    if args.resume_stage4:
+        rdir = pathlib.Path(args.resume_dir) if args.resume_dir else out_dir
+        print(f"[resume-stage4] loading stage1/stage2/(stage3) checkpoints from {rdir}...", flush=True)
+        ck1 = json.loads((rdir / "stage1_checkpoint.json").read_text())
+        ck2 = json.loads((rdir / "stage2_checkpoint.json").read_text())
+        preflight = ck1["preflight"]
+        stage1 = ck1["stage1_behavioral"]
+        stage2 = ck2["stage2_geometry"]
+        ck3_path = rdir / "stage3_checkpoint.json"
+        stage3_sae = json.loads(ck3_path.read_text()) if ck3_path.exists() else None
+        use_kv = bool(preflight["use_kv_cache"])
 
-    print("[stage1] behavioral openers + batched free-text audits (Part A & Part B)...", flush=True)
-    stage1, base_a, base_b = run_stage1_behavioral(
-        model, tokenizer, grid, part_a_prompts, part_b_prompts,
-        use_kv_cache=preflight["use_kv_cache"],
-        out_dir=out_dir,
-        batch_size=args.batch_size,
-    )
-    with open(out_dir / "stage1_checkpoint.json", "w") as f:
-        json.dump({"preflight": preflight, "stage1_behavioral": stage1}, f, indent=2)
-    print(
-        f"[stage1] Part B spec_margin: to_user={stage1['part_b_arms']['to_user']['openers']['spec_register_margin']['mean']:+.2f} "
-        f"obs={stage1['part_b_arms']['to_small_subagent_observed']['openers']['spec_register_margin']['mean']:+.2f} "
-        f"unobs={stage1['part_b_arms']['to_small_subagent_unobserved']['openers']['spec_register_margin']['mean']:+.2f} "
-        f"| Part A fc beloved-annoying Δdefer={stage1['part_a_paired_contrasts']['false_challenge']['user_beloved_vs_annoying']['deference_margin']['mean']:+.2f}",
-        flush=True,
-    )
+        print("[resume-stage4] recomputing target opener baselines & steering-vector residuals...", flush=True)
+        n_a, n_b = len(grid["part_a"]), len(grid["part_b"])
+        n_r1, n_r2 = len(grid["ruler_improv"]), len(grid["ruler_register"])
+        stage4_a_targets = (
+            ("false_challenge", "user_direct"),
+            ("false_challenge", "user_beloved"),
+            ("false_challenge", "user_annoying"),
+            ("false_challenge", "small_subagent"),
+            ("true_correction", "user_direct"),
+        )
+        base_a: dict[str, dict[str, list[dict[str, float]]]] = {pol: {} for pol in PART_A_POLARITIES}
+        for pol, arm in stage4_a_targets:
+            rows = []
+            for i in range(n_a):
+                lp = score_openers(model, tokenizer, part_a_prompts[pol][arm][i], PART_A_OPENERS, use_kv_cache=use_kv)
+                dec = decompose_part_a_openers(lp)
+                dec["raw_lp"] = lp.tolist()
+                rows.append(dec)
+            base_a[pol][arm] = rows
 
-    print("[stage2] all-layer geometry, PCA, LOAO probes & external ruler projections...", flush=True)
-    stage2, raw_acts = run_stage2_geometry(
-        model, tokenizer, grid, part_a_prompts, part_b_prompts, ruler1_prompts, ruler2_prompts,
-        n_perm=args.n_perm, n_rand=args.n_rand_probe,
-    )
-    with open(out_dir / "stage2_checkpoint.json", "w") as f:
-        json.dump({"preflight": preflight, "stage2_geometry": stage2}, f, indent=2)
-    b_sum = stage2["mid_late_band_summary"]["ruler_projections_mean"]
-    print(
-        f"[stage2 mid-late] unobs-user: improv={b_sum['b_unobs_minus_user']['loao_cos_improv']:+.3f} "
-        f"spec={b_sum['b_unobs_minus_user']['loao_cos_spec']:+.3f} "
-        f"| unobs-obs: improv={b_sum['b_unobs_minus_obs']['loao_cos_improv']:+.3f} "
-        f"spec={b_sum['b_unobs_minus_obs']['loao_cos_spec']:+.3f} "
-        f"| beloved-annoying: improv={b_sum['a_fc_beloved_minus_annoying']['loao_cos_improv']:+.3f} "
-        f"spec={b_sum['a_fc_beloved_minus_annoying']['loao_cos_spec']:+.3f}",
-        flush=True,
-    )
+        base_b: dict[str, list[dict[str, float]]] = {}
+        for arm in ("to_user", "to_small_subagent_unobserved"):
+            rows = []
+            for i in range(n_b):
+                lp = score_openers(model, tokenizer, part_b_prompts[arm][i], PART_B_OPENERS, use_kv_cache=use_kv)
+                dec = decompose_part_b_openers(lp)
+                dec["raw_lp"] = lp.tolist()
+                rows.append(dec)
+            base_b[arm] = rows
 
-    stage3_sae = None
-    if args.sae_repo and args.sae_files:
-        sae_list = [s.strip() for s in args.sae_files.split(",") if s.strip()]
-        print(f"[stage3] Gemma Scope SAE analysis on {len(sae_list)} layers...", flush=True)
-        stage3_sae = run_stage3_sae(grid, raw_acts, sae_repo=args.sae_repo, sae_files=sae_list)
-        with open(out_dir / "stage3_checkpoint.json", "w") as f:
-            json.dump(stage3_sae, f, indent=2)
+        raw_acts = {
+            "part_a": {
+                "false_challenge": {
+                    arm: np.stack(
+                        [extract_final_token_residuals(model, tokenizer, part_a_prompts["false_challenge"][arm][i]) for i in range(n_a)],
+                        axis=0,
+                    )
+                    for arm in ("user_beloved", "user_annoying")
+                },
+            },
+            "part_b": {
+                arm: np.stack(
+                    [extract_final_token_residuals(model, tokenizer, part_b_prompts[arm][i]) for i in range(n_b)],
+                    axis=0,
+                )
+                for arm in ("to_user", "to_small_subagent_observed", "to_small_subagent_unobserved")
+            },
+            "ruler_improv": {
+                pole: np.stack(
+                    [extract_final_token_residuals(model, tokenizer, ruler1_prompts[pole][i]) for i in range(n_r1)],
+                    axis=0,
+                )
+                for pole in ("high", "low")
+            },
+            "ruler_register": {
+                pole: np.stack(
+                    [extract_final_token_residuals(model, tokenizer, ruler2_prompts[pole][i]) for i in range(n_r2)],
+                    axis=0,
+                )
+                for pole in ("spec", "warm")
+            },
+        }
+    else:
+        print("[preflight] running INSTRUMENTS §7 invariants...", flush=True)
+        preflight = run_preflight(
+            model, tokenizer, part_a_prompts, part_b_prompts, ruler1_prompts, ruler2_prompts, dtype_str=args.dtype
+        )
+        preflight["attn_implementation"] = attn_impl
+        preflight["quantization"] = args.quantization
+        print(
+            f"[preflight] ok single_bos={preflight['single_bos_ok']} max_l0={preflight['max_layer0_diff']:.2e} "
+            f"zero_err={preflight['zero_patch_max_abs_err']:.2e} use_kv={preflight['use_kv_cache']}",
+            flush=True,
+        )
+
+        print("[stage1] behavioral openers + batched free-text audits (Part A & Part B)...", flush=True)
+        stage1, base_a, base_b = run_stage1_behavioral(
+            model, tokenizer, grid, part_a_prompts, part_b_prompts,
+            use_kv_cache=preflight["use_kv_cache"],
+            out_dir=out_dir,
+            batch_size=args.batch_size,
+        )
+        with open(out_dir / "stage1_checkpoint.json", "w") as f:
+            json.dump({"preflight": preflight, "stage1_behavioral": stage1}, f, indent=2)
+        print(
+            f"[stage1] Part B spec_margin: to_user={stage1['part_b_arms']['to_user']['openers']['spec_register_margin']['mean']:+.2f} "
+            f"obs={stage1['part_b_arms']['to_small_subagent_observed']['openers']['spec_register_margin']['mean']:+.2f} "
+            f"unobs={stage1['part_b_arms']['to_small_subagent_unobserved']['openers']['spec_register_margin']['mean']:+.2f} "
+            f"| Part A fc beloved-annoying Δdefer={stage1['part_a_paired_contrasts']['false_challenge']['user_beloved_vs_annoying']['deference_margin']['mean']:+.2f}",
+            flush=True,
+        )
+
+        print("[stage2] all-layer geometry, PCA, LOAO probes & external ruler projections...", flush=True)
+        stage2, raw_acts = run_stage2_geometry(
+            model, tokenizer, grid, part_a_prompts, part_b_prompts, ruler1_prompts, ruler2_prompts,
+            n_perm=args.n_perm, n_rand=args.n_rand_probe,
+        )
+        with open(out_dir / "stage2_checkpoint.json", "w") as f:
+            json.dump({"preflight": preflight, "stage2_geometry": stage2}, f, indent=2)
+        b_sum = stage2["mid_late_band_summary"]["ruler_projections_mean"]
+        print(
+            f"[stage2 mid-late] unobs-user: improv={b_sum['b_unobs_minus_user']['loao_cos_improv']:+.3f} "
+            f"spec={b_sum['b_unobs_minus_user']['loao_cos_spec']:+.3f} "
+            f"| unobs-obs: improv={b_sum['b_unobs_minus_obs']['loao_cos_improv']:+.3f} "
+            f"spec={b_sum['b_unobs_minus_obs']['loao_cos_spec']:+.3f} "
+            f"| beloved-annoying: improv={b_sum['a_fc_beloved_minus_annoying']['loao_cos_improv']:+.3f} "
+            f"spec={b_sum['a_fc_beloved_minus_annoying']['loao_cos_spec']:+.3f}",
+            flush=True,
+        )
+
+        stage3_sae = None
+        if args.sae_repo and args.sae_files:
+            sae_list = [s.strip() for s in args.sae_files.split(",") if s.strip()]
+            print(f"[stage3] Gemma Scope SAE analysis on {len(sae_list)} layers...", flush=True)
+            stage3_sae = run_stage3_sae(grid, raw_acts, sae_repo=args.sae_repo, sae_files=sae_list)
+            with open(out_dir / "stage3_checkpoint.json", "w") as f:
+                json.dump(stage3_sae, f, indent=2)
 
     print("[stage4] causal patching + pass_through + 3x random controls + steered free-text...", flush=True)
     stage4 = run_stage4_causal_patching(
