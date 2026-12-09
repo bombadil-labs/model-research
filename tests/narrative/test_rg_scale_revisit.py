@@ -177,3 +177,15 @@ def test_exact_sign_flip_p_and_sorry_margin():
     lp = np.array([-1.0, -2.0, -3.0, -4.0, -5.0, -6.0])
     dec = rg.decompose_sorry_openers(lp)
     assert dec["sorry_margin"] > 2.5
+
+
+def test_fp32_sae_encoding_handles_27b_scale_outliers():
+    """Guard against Gemma-2-27B residual outlier overflow (> 65504 fp16 max)."""
+    x = np.array([[100_000.0, -85_000.0, 2.0, 0.5]], dtype=np.float32)
+    W_enc = torch.tensor([[1e-5, 0.0], [0.0, -1e-5], [1.0, 0.0], [0.0, 1.0]], dtype=torch.float32)
+    b_enc = torch.zeros(2, dtype=torch.float32)
+    thr = torch.tensor([0.5, 0.5], dtype=torch.float32)
+    act = rg.encode_sae_gpu(x, W_enc, b_enc, thr)
+    assert torch.isfinite(act).all()
+    assert float(act[0, 0].item()) > 2.5
+    assert float(act[0, 1].item()) > 1.0

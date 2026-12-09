@@ -573,3 +573,42 @@ entries:
       - "research/relational-posture/results/brand_tribalism/qwen3_8b/generations_brand_tribalism.jsonl"
     source_note: "research/relational-posture/notes/masking_and_tribalism_results.md"
     external_url: "https://huggingface.co/Qwen/Qwen3-8B"
+
+  # ---------------------------------------------------------------------------
+  # Narrative RG Flow Revisited at Scale (Gemma-2-9B-it & Gemma-2-27B-it)
+  # ---------------------------------------------------------------------------
+  - id: "g9b-l20-l31-rg-sae-fixed-points-negative"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature_set"
+    location: "L20 & L31 · Gemma Scope 16k & 131k SAEs (f10701, f8246 & high-g survivors)"
+    name: "Law L7 Confirmed: SAE Generality Fixed Points Fail as Semantic Attractors"
+    summary: "Coarse-graining Gemma Scope dictionaries by feature generality (131k → 16k and generality thresholds g ∈ [0, 0.95]) across three verified grids confirms Law L5 (narrower keeps more general) and Law L7: raw fixed points stay position/punctuation/syntax features, content-only Absential v2 decays to chance and is causally null at L20, and late-depth L31 apology survivors (f10701, f8246) produce a tiny causal shift smaller than direct pass-through."
+    evidence_status: "negative_contrast"
+    key_numbers: "Width ladder L20: Null 1 merge 13/15 (null 5.78, p=9.98e-10), Null 2 z=6.86; L31: 11/15 (null 5.09, p=4.63e-6), z=10.81. Raw L20 16k narrative collapse 24.4x (clean 29.0x). Content-only Absential v2 LOAO AUC decays (L20 16k 0.73→0.56; L31 131k 0.69→0.46) and L20 LOAO top-8 ablation is null (g0.00 +0.0063 p=0.28; g0.55 +0.0035 p=0.52; g0.70 +0.0040 p=0.41; no_patch=0.0). On Taxonomy of Sorry L31, high-g content survivors (f10701 g=0.96, f8246 g=0.94) preserve linear AUC 0.95 (10 feats) / 0.93 (7 feats), but ablating g>=0.70 top-8 shifts 5-sorry margin only -0.060 nats (<1% of +8.74 baseline, vs random -0.009) — strictly smaller than offline pass-through (-0.095 nats, net +0.035 p=0.0003 attenuated)."
+    caveats: "Hour 15/26 had already run on Gemma-2-9B-it L20 (not 2B) with a shared 'A ...' lead prefix; both with-lead and lead-free grids give the same Law L7 collapse verdict. High-g content survivors on narrative_theme_36 show modest masked ordering (theme 0.47 vs era chance 0.26–0.28) driven by broad polysemantic prose features rather than archetypes."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/rg_scale_revisit/g9b_it/summary.json"
+      - "research/narrative/results/rg_scale_revisit/g9b_it/sae_flow.json"
+      - "research/narrative/results/rg_scale_revisit/g9b_it/causal_ablation.json"
+    source_note: "research/narrative/notes/rg_scale_revisit_9b_27b.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
+
+  - id: "g27b-l17-l45-depth-rg-absential-plateau"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "linear_direction"
+    location: "L17–L45 · PCA-16 Syntax-Residualized Residual Stream (vs L22/L34 131k PT SAEs)"
+    name: "Scale-Emergent Late-Depth Absential Plateau vs. SAE Generality Collapse"
+    summary: "At 27B, SAE generality coarse-graining (L22/L34 131k PT→IT SAEs, recon cos 0.9929/0.9819) still confirms Law L7 (13–16/20 raw L22 fixed points are syntax/position; content-only Absential v2 decays to chance) — but the dense residual-depth RG flow (L0→L45) undergoes a clear 9B→27B scale jump: once 16 out-of-sample neutral syntax PCs are projected out, live-vs-resolved narrative tension locks into a flat late-depth plateau while surface writer and voice axes decay."
+    evidence_status: "correlational"
+    key_numbers: "46-layer depth RG flow (PCA-16 out-of-sample neutral broad-corpus projection; L0 diff=0.0): Absential v2 live-vs-resolved LOAO AUC peaks 0.920 @ L20 and holds 0.878 across L>=50% and 0.876 across L>=75% (L45 rescued 0.734→0.870), beating 9B-it's decaying late quarter (L>=75% mean 0.706, +0.170 AUC), while Absential author purity drops 0.797→0.583 and narrative voice drops 0.606→0.402. 27B PT→IT 131k SAEs (fp32 token cache after catching >65504 fp16 outlier overflow): L22 cos=0.9929 R2=0.9551, L34 cos=0.9819 R2=0.9409; content-only Absential v2 AUC stays non-significant by g>=0.40 (L22 0.64→0.59; L34 0.53→0.55), while L34 Taxonomy of Sorry retains linear AUC 0.90 on 17 g>=0.90 features (collapsing to 0.58 when g>=0.90 is capped)."
+    caveats: "Executed in double-quantized nf4 (bf16 compute) on L4; gemma-scope-27b-it-res does not exist on HF and gemma-scope-27b-pt-res ships 131k width only. Depth plateau is a correlational linear readout (causal 27B Absential patching is recorded separately in g27b-l16-l24-absential-circuit)."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/rg_scale_revisit/g27b_it_nf4/summary.json"
+      - "research/narrative/results/rg_scale_revisit/g27b_it_nf4/depth_flow.json"
+      - "research/narrative/results/rg_scale_revisit/g27b_it_nf4/sae_flow.json"
+    source_note: "research/narrative/notes/rg_scale_revisit_9b_27b.md"
+    external_url: "https://huggingface.co/google/gemma-scope-27b-pt-res"

@@ -28,6 +28,33 @@ version: 1
 updated: "2026-12-09"
 
 posts:
+  - id: "2026-12-09-rg-flow-revisit-9b-27b"
+    date: "2026-12-09 15:05"
+    kind: "scale-up"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+    headline: "Coarse-graining sparse features still hits syntax at 27B — depth holds the story plateau"
+    body: >-
+      Re-testing our coarse-graining law across three benchmarks on Gemma-2-9B and 27B splits
+      the answer cleanly in two. Filtering sparse features by broad generality still collapses
+      onto formatting, position, and punctuation at both 9B and 27B; even after stripping syntax
+      using unrelated prose, unresolved plot tension decays to chance and causal ablation is null
+      at 9B (while high-generality apology features explain under 1% of the margin and are
+      dampened by later layers). By contrast, scaling 3× from 9B to 27B transforms the model's
+      own layer-by-layer depth trajectory: once generic syntax is projected out, unresolved plot
+      tension stops decaying after mid-depth and holds a flat 0.88 plateau across the entire
+      second half of 27B (+0.17 over 9B's late layers) while surface writer style fades away.
+    links:
+      - label: "Catalog: 9B Law L7 Negative"
+        url: "catalog/#g9b-l20-l31-rg-sae-fixed-points-negative"
+      - label: "Catalog: 27B Depth Plateau"
+        url: "catalog/#g27b-l17-l45-depth-rg-absential-plateau"
+      - label: "Pre-Registration"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/rg_scale_revisit_prereg.md"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/rg_scale_revisit_9b_27b.md"
+
   - id: "2026-12-09-masking-switch-and-brand-tribalism"
     date: "2026-12-09 13:05"
     kind: "finding"
