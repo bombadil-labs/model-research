@@ -79,6 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--high-mem", action="store_true")
     ap.add_argument("--auth", default="adc", choices=["adc", "oauth2"])
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16"])
+    ap.add_argument("--skip-depth", action="store_true")
     ap.add_argument("--retries", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=3600.0)
     args = ap.parse_args(argv)
@@ -113,12 +114,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         script_args.extend(["--width-pair", wp])
     if p["run_causal"]:
         script_args.append("--run-causal")
+    if args.skip_depth:
+        script_args.append("--skip-depth")
 
     downloads: list[tuple[str, pathlib.Path]] = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
-        (f"{remote_out}/depth_flow.json", out_dir / "depth_flow.json"),
         (f"{remote_out}/sae_flow.json", out_dir / "sae_flow.json"),
     ]
+    if not args.skip_depth:
+        downloads.append((f"{remote_out}/depth_flow.json", out_dir / "depth_flow.json"))
     if p["run_causal"]:
         downloads.append((f"{remote_out}/causal_ablation.json", out_dir / "causal_ablation.json"))
 

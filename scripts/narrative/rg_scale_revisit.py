@@ -1246,7 +1246,9 @@ def run_preflight_and_extract(
                 if b_idx is not None:
                     broad_tok_samples[L].append(h[b_idx].float().cpu().numpy())
                 if L in sae_layer_set:
-                    sae_tok_cache[L].append(h[1:].to(torch.float16).cpu().numpy())
+                    arr_f32 = h[1:].float().cpu().numpy()
+                    assert np.isfinite(arr_f32).all(), f"Non-finite SAE token residual at L{L} passage {psg.key}"
+                    sae_tok_cache[L].append(arr_f32)
             if (i + 1) % 100 == 0 or (i + 1) == n_pass:
                 print(f"[extract] {i + 1}/{n_pass} passages ({time.time() - t0:.1f}s)", flush=True)
 
@@ -2287,6 +2289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--sae", action="append", default=[], help="SAE spec tag:layer:repo:file")
     ap.add_argument("--width-pair", action="append", default=[], help="Width ladder pair wide_tag:narrow_tag")
     ap.add_argument("--run-causal", action="store_true", help="Run Stage 4 causal faithfulness (9B-it)")
+    ap.add_argument("--skip-depth", action="store_true", help="Skip Stage 2 depth RG flow (SAE-only rerun)")
     ap.add_argument("--causal-l20-tag", default="l20_16k")
     ap.add_argument("--causal-l31-tag", default="l31_16k")
     ap.add_argument("--n-perms", type=int, default=500)
@@ -2321,9 +2324,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         torch.cuda.empty_cache()
 
     # Stage 2: Residual-depth RG flow (L0 -> L_max)
-    depth_report = run_depth_rg_flow(extracted, grid_specs, n_perms=args.depth_perms, seed=args.seed)
-    (out_dir / "depth_flow.json").write_text(json.dumps(depth_report, indent=1), encoding="utf-8")
-    print(f"[save] wrote {out_dir / 'depth_flow.json'}", flush=True)
+    if not args.skip_depth:
+        depth_report = run_depth_rg_flow(extracted, grid_specs, n_perms=args.depth_perms, seed=args.seed)
+        (out_dir / "depth_flow.json").write_text(json.dumps(depth_report, indent=1), encoding="utf-8")
+        print(f"[save] wrote {out_dir / 'depth_flow.json'}", flush=True)
+    else:
+        print("[depth-rg] skipped (--skip-depth)", flush=True)
 
     # Stage 3: SAE width-ladder & generality-threshold RG flow
     sae_reports: dict[str, Any] = {}
