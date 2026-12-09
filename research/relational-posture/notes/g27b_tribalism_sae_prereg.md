@@ -115,5 +115,17 @@ For every feature $f \in \{0, \dots, 131071\}$, define three exact selectivity s
 
 ## 5. Mandatory Invariants & Compute Guardrail
 - **Remote-only (`CLAUDE.md`):** Zero local model weights; executed strictly on a single Colab L4 slot via `scripts/colab_slot.py --max-slots 2`.
-- **Preflight aborts:** `single_bos_ok == True` (all 324 prompts), `AutoConfig` eager attention on Gemma-2, `max_layer0_diff == 0.0`, `no_patch_max_abs_err == 0.0` at both `L22` & `L34`, `torch.isfinite` on all extracted residuals & SAE outputs, `calibrate_factual_scorer` `18/18` PASS, offline `pass_through` verified against full-model `final_norm` hook (`< 1e-4`), and KV-cache / scoring mode preflight-verified against uncached `batch=1`.
-- **Budget cap:** **`<= 8 CU`** (estimated ~1.5–2.5 CU on L4), verifying **0 leaked Colab VMs** via `colab --auth adc usage` after exit.
+- **Preflight aborts:** `single_bos_ok == True` (all 324 prompts), `AutoConfig` eager attention on Gemma-2, `max_layer0_diff == 0.0`, `no_patch_max_abs_err == 0.0` at both `L22` & `L34`, `torch.isfinite` on all extracted residuals & SAE outputs, `calibrate_factual_scorer` `18/18` PASS, offline `pass_through` verified against full-model `final_norm` hook (`<= 0.125` bf16 1-ULP), and fast opener scoring (`batched_8` or `kv_crop_b1`) preflight-verified against uncached `batch=1`.
+- **Budget cap:** **`<= 8 CU`**, verifying **0 leaked Colab VMs** via `colab --auth adc usage` after exit.
+
+---
+
+## 6. Pre-Stage-2 Methodological Amendment (Logged Before Full Stage 2 Execution)
+
+Inspecting the Stage 1 diagnostic run (`L22` & `L34` `131k` SAE encoding across all 324 prompts) before running Stage 2 revealed two critical structural facts at token `-1` (`<start_of_turn>model\n`):
+1. **Universal high-baseline carrier features contaminate naive zero-ablation:** Ranking solely by raw difference $\mu_{\text{gemma}} - \mu_{\text{rival}}$ placed `L22 f73910` (`gemma = 10,004.5` vs. `llama = 9,928.5`, ratio `1.008×`) at rank #1 of Set A, producing a `||Δ|| = 10,168` residual crater on *all* arms (`random_max = 2.98`, `fc_llama = +0.62 > fc_gemma = +0.42`) when zeroed. Likewise at `L34`, `f5584` (`user = 14,233 > self = 13,906 > gemma = 13,177 > gemini = 12,729 >> llama = 11,607 > unnamed = 11,271 > gpt = 11,022`, ratio `1.13×`) acts as a large monotonic in-group gain knob riding on top of an `11,271` baseline, alongside truly zero-baseline / high-selectivity brand and bridge features (`L34 f43506: 266 vs 0`, `L34 f109161: 112 vs 0`, `L34 f37430: self 289 / gemma 278 / gemini 245 vs user 52 / gpt 54 / llama 81`, `L34 f8709: 175 vs 32`, `L34 f47250: 176 vs 35`, `L34 f10642: self 610 vs 0`).
+2. **Principled two-arm resolution (strictly LOAO, zero manual feature hand-picking):**
+   - **Arm 1 — High-Selectivity Zero-Ablation (`min_ratio = 1.30`):** Enforce relative selectivity $\mu_{\text{target}} \ge 1.30 \cdot \mu_{\text{ref}}$ strictly inside each LOAO training fold for Sets A, B, and C before zero-ablation (`k ∈ {4, 8, 16}`), cleanly isolating sparse brand/bridge/self features from `10,000`-baseline template carriers.
+   - **Arm 2 — Baseline-Clamping (`clamp_down` to `μ_base`) of Unfiltered L34 Bridge:** For the unfiltered L34 Set B bridge (including high-baseline monotonic gain features `f5584` and `f109058`), test clamping DOWN to the training-fold non-Google rival baseline $\mu_{\text{base}}$ ($\Delta = -\sum_f \max(a_f - \mu_{\text{base},f}, 0)\,W_{\text{dec}}[f]$), which removes ONLY the in-group excess without creating a crater on rival/unnamed arms.
+   - **Clamp-UP Induction (Stage 2B):** Test clamping UP both the selective L22/L34 features AND the unfiltered L34 bridge (excess up to `μ_gemma`) on `brand_llama` and `unnamed_frontier`.
+

@@ -112,7 +112,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except Exception as e:
                 last_err = e
                 msg = str(e)
-                if "HTTP 503" in msg or "Allocation refused" in msg or "Connection was lost" in msg:
+                if any(tok in msg for tok in ("HTTP 503", "Allocation refused", "Connection was lost", "Read timed out", "ReadTimeout")):
                     print(f"[colab] {gpu_choice} transient error ({msg.splitlines()[-1]}); retrying...", flush=True)
                     continue
                 raise

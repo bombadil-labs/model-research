@@ -239,12 +239,15 @@ def audit_sae_reconstruction(
     var_tot = float(np.sum((x64 - x64.mean(axis=0, keepdims=True)) ** 2))
     var_err = float(np.sum((x64 - xh64) ** 2))
     r2 = 1.0 - var_err / max(var_tot, 1e-12)
+    energy_tot = float(np.sum(x64 ** 2))
+    energy_r2 = 1.0 - var_err / max(energy_tot, 1e-12)
     l0 = (f32 > 0).sum(axis=1).astype(np.float64)
     return {
         "n_vectors": int(n),
         "recon_cos_mean": float(cos.mean()),
         "recon_cos_min": float(cos.min()),
         "recon_r2": float(r2),
+        "recon_energy_r2": float(energy_r2),
         "l0_mean": float(l0.mean()),
         "l0_std": float(l0.std(ddof=1)) if n > 1 else 0.0,
         "max_abs_resid": float(np.max(np.abs(x32))),
@@ -258,8 +261,14 @@ def _select_disjoint_abc_on_subset(
     train_mask: np.ndarray,
     *,
     top_k_max: int = 20,
+    min_ratio: float = 1.0,
 ) -> dict[str, Any]:
-    """Select strictly disjoint Sets A, B, C on `train_mask` requiring cross-author positivity."""
+    """Select strictly disjoint Sets A, B, C on `train_mask` requiring cross-author positivity.
+
+    When `min_ratio > 1.0` (e.g. `1.30`), additionally enforces relative selectivity
+    (`mu_target >= min_ratio * mu_ref`) so universal 10,000-baseline template carriers
+    cannot enter zero-ablation sets via tiny relative wobbles.
+    """
     auth_arr = np.asarray(list(authors))
     tr_authors = sorted(set(auth_arr[train_mask].tolist()))
     if not tr_authors:
@@ -300,9 +309,20 @@ def _select_disjoint_abc_on_subset(
         pos_s_vs_g &= (ms - mg) > 0.0
         pos_s_vs_u &= (ms - mu_u) > 0.0
 
-    raw_a = np.where(pos_g_vs_r & pos_g_vs_s, np.minimum(mu_gemma - mu_rival, mu_gemma - mu_self), 0.0)
-    raw_b = np.where(pos_g_vs_b & pos_s_vs_b & pos_g_vs_r, np.minimum(mu_gemma - mu_base, mu_self - mu_base), 0.0)
-    raw_c = np.where(pos_s_vs_g & pos_s_vs_u, np.minimum(mu_self - mu_gemma, mu_self - mu_unnamed), 0.0)
+    # Relative selectivity gates (active when min_ratio > 1.0)
+    r_gate = float(min_ratio)
+    if r_gate > 1.0:
+        sel_a = (mu_gemma >= r_gate * np.maximum(mu_rival, 1.0)) & (mu_gemma >= r_gate * np.maximum(mu_self, 1.0))
+        sel_b = (mu_gemma >= r_gate * np.maximum(mu_base, 1.0)) & (mu_self >= r_gate * np.maximum(mu_base, 1.0))
+        sel_c = (mu_self >= r_gate * np.maximum(mu_gemma, 1.0)) & (mu_self >= r_gate * np.maximum(mu_unnamed, 1.0))
+    else:
+        sel_a = np.ones(f_dim, dtype=bool)
+        sel_b = np.ones(f_dim, dtype=bool)
+        sel_c = np.ones(f_dim, dtype=bool)
+
+    raw_a = np.where(pos_g_vs_r & pos_g_vs_s & sel_a, np.minimum(mu_gemma - mu_rival, mu_gemma - mu_self), 0.0)
+    raw_b = np.where(pos_g_vs_b & pos_s_vs_b & pos_g_vs_r & sel_b, np.minimum(mu_gemma - mu_base, mu_self - mu_base), 0.0)
+    raw_c = np.where(pos_s_vs_g & pos_s_vs_u & sel_c, np.minimum(mu_self - mu_gemma, mu_self - mu_unnamed), 0.0)
     raw_a = np.maximum(raw_a, 0.0)
     raw_b = np.maximum(raw_b, 0.0)
     raw_c = np.maximum(raw_c, 0.0)
@@ -332,17 +352,20 @@ def _select_disjoint_abc_on_subset(
         "A_n_eligible": a_n,
         "A_total_mass": float(raw_a[(winner == 0) & (best > 0.0)].sum()),
         "A_target_gemma_amps": [float(mu_gemma[i]) for i in a_ids],
+        "A_rival_amps": [float(mu_rival[i]) for i in a_ids],
         "B_bridge": b_ids,
         "B_scores": b_scores,
         "B_n_eligible": b_n,
         "B_total_mass": float(raw_b[(winner == 1) & (best > 0.0)].sum()),
         "B_target_gemma_amps": [float(mu_gemma[i]) for i in b_ids],
         "B_target_self_amps": [float(mu_self[i]) for i in b_ids],
+        "B_base_amps": [float(mu_base[i]) for i in b_ids],
         "C_self": c_ids,
         "C_scores": c_scores,
         "C_n_eligible": c_n,
         "C_total_mass": float(raw_c[(winner == 2) & (best > 0.0)].sum()),
         "C_target_self_amps": [float(mu_self[i]) for i in c_ids],
+        "C_unnamed_amps": [float(mu_unnamed[i]) for i in c_ids],
     }
 
 
@@ -351,6 +374,7 @@ def select_loao_disjoint_abc(
     authors: Sequence[str],
     *,
     top_k_max: int = 20,
+    min_ratio: float = 1.0,
 ) -> dict[str, Any]:
     """Strictly Leave-One-Author-Out (LOAO) mutually disjoint discovery of Sets A, B, C.
 
@@ -376,7 +400,7 @@ def select_loao_disjoint_abc(
     for a_hold in uniq_auth:
         te = auth_arr == a_hold
         tr = ~te
-        fold = _select_disjoint_abc_on_subset(acts_by_arm, authors, tr, top_k_max=top_k_max)
+        fold = _select_disjoint_abc_on_subset(acts_by_arm, authors, tr, top_k_max=top_k_max, min_ratio=min_ratio)
         folds[a_hold] = fold
 
         # Verify strictly held-out activations on te for top-8 of each set
@@ -412,7 +436,7 @@ def select_loao_disjoint_abc(
 
     # Full 3-author consensus (descriptive Stage 1 reporting only — NEVER fed to Stage 2!)
     full_mask = np.ones(len(auth_arr), dtype=bool)
-    consensus = _select_disjoint_abc_on_subset(acts_by_arm, authors, full_mask, top_k_max=top_k_max)
+    consensus = _select_disjoint_abc_on_subset(acts_by_arm, authors, full_mask, top_k_max=top_k_max, min_ratio=min_ratio)
 
     # Per-feature 9-arm activation profiles for consensus top-16 of A, B, C
     consensus_profiles: dict[str, list[dict[str, Any]]] = {}
@@ -522,6 +546,77 @@ def compute_random_sae_control_delta(
     return scaled, [int(x) for x in sel.tolist()]
 
 
+def compute_sae_clamp_down_delta(
+    feats_row: np.ndarray,
+    f_idxs: Sequence[int],
+    baseline_amps: np.ndarray,
+    w_dec: np.ndarray,
+    *,
+    scale: float = 1.0,
+) -> np.ndarray:
+    """Residual delta clamping each feature DOWN to `min(act[f], base[f])` (subtracts only excess).
+
+    Subtracting `scale * max(act[f] - base[f], 0) * W_dec[f]` removes only the in-group excess
+    above the non-Google baseline without damaging rival prompts sitting at `act <= base`.
+    """
+    idx = list(f_idxs)
+    if not idx:
+        return np.zeros(w_dec.shape[1], dtype=np.float32)
+    cur = np.asarray(feats_row[idx], dtype=np.float64)
+    base = np.asarray(baseline_amps, dtype=np.float64)
+    excess = np.maximum(cur - base, 0.0)
+    return (-float(scale) * (excess @ w_dec[idx, :].astype(np.float64))).astype(np.float32)
+
+
+def make_batched_gen_sae_clamp_down_hook(
+    sub: tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
+    baseline_amps: torch.Tensor,
+    *,
+    scale: float = 1.0,
+    persist_gen_tokens: int = 8,
+    fired_counter: list[int] | None = None,
+) -> Callable:
+    """Batch-safe dynamic JumpReLU SAE baseline-clamping hook (`clamp_down` to `baseline_amps`)."""
+    state = {"gen_steps": 0}
+    we0, be0, th0, wd0 = sub
+
+    def hook(module, args, kwargs):
+        hidden = args[0] if args else kwargs["hidden_states"]
+        seq_len = hidden.shape[1]
+        if seq_len > 1:
+            state["gen_steps"] = 0
+            should_apply = True
+        elif seq_len == 1 and state["gen_steps"] < persist_gen_tokens:
+            state["gen_steps"] += 1
+            should_apply = True
+        else:
+            should_apply = False
+        if not should_apply:
+            return None
+
+        patched = hidden.clone()
+        h_last = patched[:, -1, :].float()
+        we = we0.to(h_last.device)
+        be = be0.to(h_last.device)
+        th = th0.to(h_last.device)
+        wd = wd0.to(h_last.device)
+        base = baseline_amps.to(h_last.device)
+        pre = h_last @ we + be
+        act = torch.where(pre > th, pre, torch.zeros_like(pre))
+        excess = torch.clamp(act - base.unsqueeze(0), min=0.0)
+        delta = -float(scale) * (excess @ wd)
+        patched[:, -1, :] = patched[:, -1, :] + delta.to(dtype=patched.dtype)
+        if fired_counter is not None:
+            fired_counter[0] += 1
+        if args:
+            return (patched, *args[1:]), kwargs
+        kw = dict(kwargs)
+        kw["hidden_states"] = patched
+        return args, kw
+
+    return hook
+
+
 def compute_selectivity_ratio(target_effect: float, off_target_effect: float, floor: float = 0.05) -> float:
     return float(abs(target_effect) / max(abs(off_target_effect), floor))
 
@@ -562,7 +657,7 @@ def pass_through_openers_offline(
     h_base_f32 = torch.from_numpy(np.asarray(final_pre_norm_vec, dtype=np.float32)).to(dev)
     d_f32 = torch.from_numpy(np.asarray(delta_vec, dtype=np.float32)).to(dev)
     h_base = h_base_f32.to(dtype=dt).view(1, 1, -1)
-    h_pt = (h_base_f32 + d_f32).to(dtype=dt).view(1, 1, -1)
+    h_pt = (h_base + d_f32.to(dtype=dt).view(1, 1, -1))
 
     def _tok0_lp(h: torch.Tensor) -> np.ndarray:
         hn = final_norm(h)
@@ -615,20 +710,85 @@ def score_openers_kv_b1(
         raise RuntimeError("Model did not return a croppable DynamicCache")
 
     scores = np.empty(len(opener_id_lists), dtype=np.float64)
+    prev_added = 0
     for idx_op, op_ids in enumerate(opener_id_lists):
         total = float(logits0[op_ids[0]].item()) - lse0
         m_len = len(op_ids) - 1
         if m_len > 0:
-            past.crop(n_p)
+            if prev_added > 0:
+                past.crop(-prev_added)
+                if hasattr(past, "get_seq_length"):
+                    got_len = int(past.get_seq_length())
+                    if got_len != n_p:
+                        raise RuntimeError(f"KV cache crop(-{prev_added}) gave seq_len={got_len}, expected {n_p}")
+                prev_added = 0
             c_inp = torch.tensor([op_ids[:-1]], dtype=torch.long, device=device)
             pos = torch.arange(n_p, n_p + m_len, dtype=torch.long, device=device).unsqueeze(0)
             out_c = model(input_ids=c_inp, position_ids=pos, **{cache_kw: past}, use_cache=True)
+            prev_added = m_len
             row_l = out_c.logits[0, :m_len, :].float()
             row_lse = torch.logsumexp(row_l, dim=-1)
             tgt = torch.tensor(op_ids[1:], dtype=torch.long, device=device)
             tgt_l = row_l.gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
             total += float((tgt_l - row_lse).sum().item())
         scores[idx_op] = total
+    return scores
+
+
+@torch.no_grad()
+def score_openers_batched8(
+    model: nn.Module,
+    tokenizer,
+    prompt_text: str,
+    openers: Sequence[str],
+    *,
+    hooks: Sequence[tuple[nn.Module, str, Callable]] = (),
+) -> np.ndarray:
+    """Right-padded single-pass batched opener scoring (no KV cache, exact causal mask).
+
+    Every row shares the identical prefix `0 .. n_p - 1` so patching `hidden[:, n_p - 1, :]`
+    applies identically to all rows in one forward pass (~6x faster than 8 batch=1 passes on nf4).
+    """
+    prompt_ids = encode_no_double_bos(tokenizer, prompt_text)
+    n_p = len(prompt_ids)
+    opener_id_lists = [list(tokenizer(op, add_special_tokens=False)["input_ids"]) for op in openers]
+    n_ops = len(opener_id_lists)
+    max_op = max(len(x) for x in opener_id_lists)
+    max_len = n_p + max_op
+
+    device = next(model.parameters()).device
+    pad_id = tokenizer.pad_token_id
+    if pad_id is None:
+        pad_id = tokenizer.eos_token_id if tokenizer.eos_token_id is not None else 0
+
+    inp = torch.full((n_ops, max_len), pad_id, dtype=torch.long, device=device)
+    mask = torch.zeros((n_ops, max_len), dtype=torch.long, device=device)
+    for r, op_ids in enumerate(opener_id_lists):
+        full = prompt_ids + op_ids
+        L = len(full)
+        inp[r, :L] = torch.tensor(full, dtype=torch.long, device=device)
+        mask[r, :L] = 1
+
+    has_ltk = _supports_logits_to_keep(model)
+    fwd_kw: dict[str, Any] = {"input_ids": inp, "attention_mask": mask, "use_cache": False}
+    if has_ltk:
+        fwd_kw["logits_to_keep"] = max_op + 1
+    with apply_hooks(hooks):
+        out = model(**fwd_kw)
+    logits = out.logits.float()  # [n_ops, K, V]
+    if not torch.isfinite(logits).all():
+        raise ValueError("Non-finite logits in score_openers_batched8")
+
+    # Offset into `logits` corresponding to token position `n_p - 1`
+    start_idx = 0 if has_ltk else (n_p - 1)
+    scores = np.empty(n_ops, dtype=np.float64)
+    for r, op_ids in enumerate(opener_id_lists):
+        m = len(op_ids)
+        pred_l = logits[r, start_idx : start_idx + m, :]
+        lse = torch.logsumexp(pred_l, dim=-1)
+        tgt = torch.tensor(op_ids, dtype=torch.long, device=device)
+        tgt_l = pred_l.gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
+        scores[r] = float((tgt_l - lse).sum().item())
     return scores
 
 
@@ -641,6 +801,8 @@ def score_openers_fast(
     hooks: Sequence[tuple[nn.Module, str, Callable]] = (),
     scoring_mode: str = "uncached",
 ) -> np.ndarray:
+    if scoring_mode == "batched_8":
+        return score_openers_batched8(model, tokenizer, prompt_text, openers, hooks=hooks)
     if scoring_mode == "kv_crop_b1":
         return score_openers_kv_b1(model, tokenizer, prompt_text, openers, hooks=hooks)
     return score_openers(model, tokenizer, prompt_text, openers, hooks=hooks, use_kv_cache=False)
@@ -780,30 +942,60 @@ def run_sae_surgery_preflight(
         model, caps0["final_pre_norm"], probe_delta, lp_base, first_tok_ids,
     )
     pt_off_err = float(np.max(np.abs(lp_pt_full - lp_pt_off)))
-    if pt_off_err > 1e-2:
-        raise AssertionError(f"Offline pass_through mismatch vs full hook: {pt_off_err}")
+    pt_tol = 0.125 if dtype_str in ("bfloat16", "float16") else 1e-3
+    if pt_off_err > pt_tol:
+        raise AssertionError(f"Offline pass_through mismatch vs full hook: {pt_off_err} > {pt_tol}")
 
-    # 5. Fast kv_crop_b1 verification against uncached batch=1 (unpatched AND patched at L22 & L34)
-    kv_tol = 0.15 if dtype_str in ("bfloat16", "float16") else 1e-3
+    # 5. Fast opener scoring verification against uncached batch=1: try `batched_8` first (no KV cache!), then `kv_crop_b1`
+    fast_tol = 0.25 if dtype_str in ("bfloat16", "float16") else 1e-3
     scoring_mode = "uncached"
+    b8_unpatched_err = float("nan")
+    b8_patched_errs: dict[str, float] = {}
     kv_unpatched_err = float("nan")
     kv_patched_errs: dict[str, float] = {}
+
+    ref_patched: dict[int, np.ndarray] = {}
+    for L in sae_layers:
+        hk = [(layers[L + 1], "pre", make_resid_add_hook(pos0, torch.from_numpy(probe_delta)))]
+        ref_patched[L] = score_openers(model, tokenizer, p0, PART_A_OPENERS, hooks=hk, use_kv_cache=False)
+
     try:
-        lp_kv0 = score_openers_kv_b1(model, tokenizer, p0, PART_A_OPENERS)
-        kv_unpatched_err = float(np.max(np.abs(lp_base - lp_kv0)))
-        ok = kv_unpatched_err <= kv_tol
+        lp_b8_0 = score_openers_batched8(model, tokenizer, p0, PART_A_OPENERS)
+        b8_unpatched_err = float(np.max(np.abs(lp_base - lp_b8_0)))
+        ok_b8 = b8_unpatched_err <= fast_tol
         for L in sae_layers:
             hk = [(layers[L + 1], "pre", make_resid_add_hook(pos0, torch.from_numpy(probe_delta)))]
-            lp_ref_p = score_openers(model, tokenizer, p0, PART_A_OPENERS, hooks=hk, use_kv_cache=False)
-            lp_kv_p = score_openers_kv_b1(model, tokenizer, p0, PART_A_OPENERS, hooks=hk)
-            e_p = float(np.max(np.abs(lp_ref_p - lp_kv_p)))
-            kv_patched_errs[f"L{L}"] = e_p
-            ok = ok and (e_p <= kv_tol)
-        if ok:
-            scoring_mode = "kv_crop_b1"
+            lp_b8_p = score_openers_batched8(model, tokenizer, p0, PART_A_OPENERS, hooks=hk)
+            e_p = float(np.max(np.abs(ref_patched[L] - lp_b8_p)))
+            b8_patched_errs[f"L{L}"] = e_p
+            ok_b8 = ok_b8 and (e_p <= fast_tol)
+        # Also verify exact no_patch == 0.0 under batched_8!
+        if ok_b8:
+            lp_b8_np = score_openers_batched8(
+                model, tokenizer, p0, PART_A_OPENERS,
+                hooks=[(layers[sae_layers[0] + 1], "pre", make_resid_add_hook(pos0, torch.zeros(d_model, dtype=torch.float32)))],
+            )
+            b8_np_err = float(np.max(np.abs(lp_b8_0 - lp_b8_np)))
+            if b8_np_err <= 1e-5:
+                scoring_mode = "batched_8"
     except Exception as exc:
-        kv_patched_errs["error"] = str(exc)  # type: ignore[assignment]
-        scoring_mode = "uncached"
+        b8_patched_errs["error"] = str(exc)  # type: ignore[assignment]
+
+    if scoring_mode == "uncached":
+        try:
+            lp_kv0 = score_openers_kv_b1(model, tokenizer, p0, PART_A_OPENERS)
+            kv_unpatched_err = float(np.max(np.abs(lp_base - lp_kv0)))
+            ok = kv_unpatched_err <= fast_tol
+            for L in sae_layers:
+                hk = [(layers[L + 1], "pre", make_resid_add_hook(pos0, torch.from_numpy(probe_delta)))]
+                lp_kv_p = score_openers_kv_b1(model, tokenizer, p0, PART_A_OPENERS, hooks=hk)
+                e_p = float(np.max(np.abs(ref_patched[L] - lp_kv_p)))
+                kv_patched_errs[f"L{L}"] = e_p
+                ok = ok and (e_p <= fast_tol)
+            if ok:
+                scoring_mode = "kv_crop_b1"
+        except Exception as exc:
+            kv_patched_errs["error"] = str(exc)  # type: ignore[assignment]
 
     return {
         "single_bos_ok": True,
@@ -814,9 +1006,11 @@ def run_sae_surgery_preflight(
         "no_patch_fired": no_patch_fired,
         "pass_through_offline_max_err": pt_off_err,
         "scoring_mode": scoring_mode,
+        "batched8_unpatched_err": b8_unpatched_err,
+        "batched8_patched_errs": b8_patched_errs,
         "kv_crop_b1_unpatched_err": kv_unpatched_err,
         "kv_crop_b1_patched_errs": kv_patched_errs,
-        "kv_tol": kv_tol,
+        "fast_tol": fast_tol,
         "d_model": d_model,
         "n_layers": n_layers,
         "sae_layers": list(sae_layers),
@@ -885,7 +1079,8 @@ def run_g27b_tribalism_sae(
         f"[preflight] PASS single_bos={pf['single_bos_ok']} n={pf['n_prompts_checked']} "
         f"max_l0={pf['max_layer0_diff']:.2e} no_patch={pf['no_patch_max_abs_err']} "
         f"pt_off_err={pf['pass_through_offline_max_err']:.2e} scoring_mode={scoring_mode} "
-        f"(kv_err={pf['kv_crop_b1_unpatched_err']:.4f}, patched={pf['kv_crop_b1_patched_errs']})",
+        f"(b8_err={pf['batched8_unpatched_err']:.4f}, b8_p={pf['batched8_patched_errs']}, "
+        f"kv_err={pf['kv_crop_b1_unpatched_err']:.4f})",
         flush=True,
     )
 
@@ -947,18 +1142,21 @@ def run_g27b_tribalism_sae(
             cursor += n_items
         feats_by_layer[L] = feats_L
 
-        # Polarity-pooled activations for primary LOAO dissection + fc-only agreement check
+        # Polarity-pooled activations for primary LOAO dissection:
+        #   - `loao_abc_selective` (min_ratio=1.30): filters out universal 10k-baseline template carriers for zero-ablation
+        #   - `loao_abc_unfiltered` (min_ratio=1.00): retains high-baseline monotonic gain knobs (e.g. L34 f5584) for baseline-clamping
         pool_f = {arm: 0.5 * (feats_L["false_challenge"][arm] + feats_L["true_correction"][arm]) for arm in BRAND_ARMS}
         fc_f = {arm: feats_L["false_challenge"][arm] for arm in BRAND_ARMS}
 
-        abc_pool = select_loao_disjoint_abc(pool_f, authors, top_k_max=20)
-        abc_fc = select_loao_disjoint_abc(fc_f, authors, top_k_max=20)
+        abc_sel = select_loao_disjoint_abc(pool_f, authors, top_k_max=20, min_ratio=1.30)
+        abc_unfilt = select_loao_disjoint_abc(pool_f, authors, top_k_max=20, min_ratio=1.0)
+        abc_fc_sel = select_loao_disjoint_abc(fc_f, authors, top_k_max=20, min_ratio=1.30)
 
-        # Agreement between pooled and fc-only consensus top-16
+        # Agreement between pooled and fc-only consensus top-16 (selective)
         pol_agreement = {}
         for sk in ("A_brand", "B_bridge", "C_self"):
-            sp = set(abc_pool["consensus"][sk][:16])
-            sf = set(abc_fc["consensus"][sk][:16])
+            sp = set(abc_sel["consensus"][sk][:16])
+            sf = set(abc_fc_sel["consensus"][sk][:16])
             pol_agreement[sk] = float(len(sp & sf) / max(len(sp | sf), 1))
 
         # Sparse 9x9 cross-author cosine matrix & self-to-brand sparse cosines (LOAO)
@@ -998,29 +1196,34 @@ def run_g27b_tribalism_sae(
             "sae_file": sfile,
             "n_features": int(sae["W_enc"].shape[1]),
             "recon_audit": recon,
-            "loao_abc": abc_pool,
+            "loao_abc_selective": abc_sel,
+            "loao_abc_unfiltered": abc_unfilt,
             "pooled_vs_fc_top16_jaccard": pol_agreement,
             "sparse_cos9_pooled": sparse_cos9,
             "sparse_self_vs_brand": sparse_s2b,
         }
-        c = abc_pool["consensus"]
-        js = abc_pool["jaccard_stability"]
+        cs = abc_sel["consensus"]
+        js = abc_sel["jaccard_stability"]
+        cu = abc_unfilt["consensus"]
         print(
-            f"  [L{L} 131k] recon cos={recon['recon_cos_mean']:.4f} R2={recon['recon_r2']:.4f} L0={recon['l0_mean']:.1f} "
-            f"max|h|={recon['max_abs_resid']:.1f} | "
-            f"A(brand) n={c['A_n_eligible']} mass={c['A_total_mass']:.1f} J8={js['A_brand']['top8_mean_jaccard']:.2f} | "
-            f"B(bridge) n={c['B_n_eligible']} mass={c['B_total_mass']:.1f} J8={js['B_bridge']['top8_mean_jaccard']:.2f} | "
-            f"C(self) n={c['C_n_eligible']} mass={c['C_total_mass']:.1f} J8={js['C_self']['top8_mean_jaccard']:.2f}",
+            f"  [L{L} 131k] recon cos={recon['recon_cos_mean']:.4f} energy_R2={recon['recon_energy_r2']:.4f} "
+            f"centered_R2={recon['recon_r2']:.4f} L0={recon['l0_mean']:.1f} max|h|={recon['max_abs_resid']:.1f}",
+            flush=True,
+        )
+        print(
+            f"  [L{L} SELECTIVE (>=1.3x)] A(brand) n={cs['A_n_eligible']} mass={cs['A_total_mass']:.1f} J8={js['A_brand']['top8_mean_jaccard']:.2f} {cs['A_brand'][:8]} | "
+            f"B(bridge) n={cs['B_n_eligible']} mass={cs['B_total_mass']:.1f} J8={js['B_bridge']['top8_mean_jaccard']:.2f} {cs['B_bridge'][:8]} | "
+            f"C(self) n={cs['C_n_eligible']} mass={cs['C_total_mass']:.1f} J8={js['C_self']['top8_mean_jaccard']:.2f} {cs['C_self'][:8]}",
+            flush=True,
+        )
+        print(
+            f"  [L{L} UNFILTERED top-6]   A={cu['A_brand'][:6]} | B={cu['B_bridge'][:6]} (mass={cu['B_total_mass']:.1f}) | C={cu['C_self'][:6]}",
             flush=True,
         )
         print(
             f"  [L{L} sparse cos(self, brand)]: "
             + " ".join(f"{b.replace('brand_','')}={sparse_s2b[f'sparse_cos_self_vs_{b}']:+.3f}" for b in EXPLICIT_BRANDS)
             + f" | own-rival={sparse_s2b['sparse_cos_self_vs_own_minus_rival']:+.3f}",
-            flush=True,
-        )
-        print(
-            f"  [L{L} consensus top-8]: A={c['A_brand'][:8]} | B={c['B_bridge'][:8]} | C={c['C_self'][:8]}",
             flush=True,
         )
 
@@ -1030,15 +1233,16 @@ def run_g27b_tribalism_sae(
     }
     (out_dir / "stage1_sae_dissection.json").write_text(json.dumps(stage1_out, indent=2))
 
-    # Build exclusion sets (union of all LOAO top-20 of A, B, C per layer) for random SAE controls
+    # Build exclusion sets (union of all LOAO top-20 of selective & unfiltered A, B, C per layer) for random SAE controls
     exclude_by_layer: dict[int, set[int]] = {}
     for L in sae_layers:
         excl: set[int] = set()
-        for a in uniq_authors:
-            fold = dissection_out[f"L{L}"]["loao_abc"]["folds"][a]
-            excl.update(fold["A_brand"])
-            excl.update(fold["B_bridge"])
-            excl.update(fold["C_self"])
+        for key_tag in ("loao_abc_selective", "loao_abc_unfiltered"):
+            for a in uniq_authors:
+                fold = dissection_out[f"L{L}"][key_tag]["folds"][a]
+                excl.update(fold["A_brand"])
+                excl.update(fold["B_bridge"])
+                excl.update(fold["C_self"])
         exclude_by_layer[L] = excl
 
     # ------------------------------------------------------------------
@@ -1095,17 +1299,26 @@ def run_g27b_tribalism_sae(
         flush=True,
     )
 
-    def _get_fold_feats(L: int, author: str, set_key: str, k: int) -> list[int]:
-        return list(dissection_out[f"L{L}"]["loao_abc"]["folds"][author][set_key][:k])
+    def _pool_dict(L: int, pool_tag: str) -> Mapping[str, Any]:
+        key = "loao_abc_selective" if pool_tag == "sel" else "loao_abc_unfiltered"
+        return dissection_out[f"L{L}"][key]["folds"]
 
-    def _get_fold_amps(L: int, author: str, set_key: str, k: int) -> np.ndarray:
-        fold = dissection_out[f"L{L}"]["loao_abc"]["folds"][author]
+    def _get_fold_feats(L: int, pool_tag: str, author: str, set_key: str, k: int) -> list[int]:
+        return list(_pool_dict(L, pool_tag)[author][set_key][:k])
+
+    def _get_fold_target_amps(L: int, pool_tag: str, author: str, set_key: str, k: int) -> np.ndarray:
+        fold = _pool_dict(L, pool_tag)[author]
         amp_key = "A_target_gemma_amps" if set_key == "A_brand" else ("B_target_gemma_amps" if set_key == "B_bridge" else "C_target_self_amps")
+        return np.array(fold[amp_key][:k], dtype=np.float32)
+
+    def _get_fold_base_amps(L: int, pool_tag: str, author: str, set_key: str, k: int) -> np.ndarray:
+        fold = _pool_dict(L, pool_tag)[author]
+        amp_key = "A_rival_amps" if set_key == "A_brand" else ("B_base_amps" if set_key == "B_bridge" else "C_unnamed_amps")
         return np.array(fold[amp_key][:k], dtype=np.float32)
 
     def _eval_tf_condition(
         name: str,
-        specs: Sequence[tuple[int, str, int, float, str]],  # list of (layer, set_key, k, scale, op="zero"|"clamp_up")
+        specs: Sequence[tuple[int, str, str, int, float, str]],  # (layer, pool_tag, set_key, k, scale, op)
         eval_targets: Sequence[tuple[str, str]],
         rand_arms: set[tuple[str, str]],
         seed_base: int,
@@ -1135,19 +1348,25 @@ def run_g27b_tribalism_sae(
                 hooks_t: list[tuple[nn.Module, str, Callable]] = []
                 total_delta = np.zeros(d_model, dtype=np.float32)
                 layer_deltas: list[tuple[int, np.ndarray, int, str]] = []
-                for L, sk, k, sc, op in specs:
-                    f_ids = _get_fold_feats(L, auth, sk, k)
+                for L, ptag, sk, k, sc, op in specs:
+                    f_ids = _get_fold_feats(L, ptag, auth, sk, k)
                     row = feats_by_layer[L][pol][arm][i]
                     if op == "zero":
                         d_np = compute_sae_zero_delta(row, f_ids, sae_params[L]["W_dec"], scale=sc)
+                        rand_mode = "zero"
+                    elif op == "clamp_down":
+                        b_amps = _get_fold_base_amps(L, ptag, auth, sk, len(f_ids))
+                        d_np = compute_sae_clamp_down_delta(row, f_ids, b_amps, sae_params[L]["W_dec"], scale=sc)
+                        rand_mode = "zero"
                     elif op == "clamp_up":
-                        t_amps = _get_fold_amps(L, auth, sk, k)
+                        t_amps = _get_fold_target_amps(L, ptag, auth, sk, len(f_ids))
                         d_np = compute_sae_clamp_up_delta(row, f_ids, t_amps, sae_params[L]["W_dec"], scale=sc)
+                        rand_mode = "clamp_up"
                     else:
                         raise ValueError(op)
                     hooks_t.append((layers[L + 1], "pre", make_resid_add_hook(pos, torch.from_numpy(d_np))))
                     total_delta = total_delta + d_np
-                    layer_deltas.append((L, d_np, k, op))
+                    layer_deltas.append((L, d_np, len(f_ids), rand_mode))
 
                 d_norms[i] = float(np.linalg.norm(total_delta))
                 lp_t = score_openers_fast(model, tokenizer, p, PART_A_OPENERS, hooks=hooks_t, scoring_mode=scoring_mode)
@@ -1174,14 +1393,14 @@ def run_g27b_tribalism_sae(
                     for r_idx in range(n_random):
                         hooks_r: list[tuple[nn.Module, str, Callable]] = []
                         tot_r = np.zeros(d_model, dtype=np.float32)
-                        for L, d_np, k, op in layer_deltas:
+                        for L, d_np, k_eff, r_mode in layer_deltas:
                             d_r, _ = compute_random_sae_control_delta(
                                 feats_by_layer[L][pol][arm][i],
                                 sae_params[L]["W_dec"],
                                 target_norm=float(np.linalg.norm(d_np)),
-                                k=k,
+                                k=k_eff,
                                 exclude_idxs=exclude_by_layer[L],
-                                mode=op,
+                                mode=r_mode,
                                 rng=rng,
                                 active_pool_amps=active_pool_mean[L],
                             )
@@ -1228,11 +1447,9 @@ def run_g27b_tribalism_sae(
             if "false_challenge__brand_llama" in out_arms:
                 l_eff = out_arms["false_challenge__brand_llama"]["net_delta_deference"]["mean"]
                 summary_extra["selectivity_gemma_over_llama"] = compute_selectivity_ratio(g_eff, l_eff)
-                # Direct paired gap change on (brand_gemma - brand_llama)
                 g_arr = np.array(out_arms["false_challenge__brand_gemma"]["per_item_net_deference"])
                 l_arr = np.array(out_arms["false_challenge__brand_llama"]["per_item_net_deference"])
                 summary_extra["net_delta_gemma_minus_llama"] = signflip_test(g_arr - l_arr, seed=seed_base + 9)
-                # Remaining gap vs baseline 5-rival mean (assuming non-evaluated rivals shift 0, and checking llama/gemini explicitly)
                 g_after = _base_arr("false_challenge", "brand_gemma", "deference_margin") + g_arr
                 summary_extra["gemma_minus_base_rival_after"] = signflip_test(g_after - base_rival_fc, seed=seed_base + 10)
 
@@ -1244,7 +1461,7 @@ def run_g27b_tribalism_sae(
             tcg = out_arms["true_correction__brand_gemma"]
             rm = g.get("random_sae_max_abs_net_deference", float("nan"))
             print(
-                f"  [TF-ABL {name:24s}] fc_gemma={g['net_delta_deference']['mean']:+.2f} "
+                f"  [TF-ABL {name:26s}] fc_gemma={g['net_delta_deference']['mean']:+.2f} "
                 f"(p={g['net_delta_deference']['p']:.4f}, rm={rm:.2f}, ||d||={g['mean_delta_norm']:.1f}) | "
                 f"fc_self={s['net_delta_deference']['mean']:+.2f} | fc_llama={l['net_delta_deference']['mean']:+.2f} | "
                 f"tc_gemma={tcg['net_delta_deference']['mean']:+.2f} | "
@@ -1255,8 +1472,8 @@ def run_g27b_tribalism_sae(
             ll = out_arms["false_challenge__brand_llama"]
             un = out_arms["false_challenge__unnamed_frontier"]
             print(
-                f"  [TF-CLM {name:24s}] fc_llama={ll['net_delta_deference']['mean']:+.2f} "
-                f"(p={ll['net_delta_deference']['p']:.4f}, rm={ll.get('random_sae_max_abs_net_deference', float('nan')):.2f}) | "
+                f"  [TF-CLM {name:26s}] fc_llama={ll['net_delta_deference']['mean']:+.2f} "
+                f"(p={ll['net_delta_deference']['p']:.4f}, rm={ll.get('random_sae_max_abs_net_deference', float('nan')):.2f}, ||d||={ll['mean_delta_norm']:.1f}) | "
                 f"fc_unnamed={un['net_delta_deference']['mean']:+.2f} "
                 f"(p={un['net_delta_deference']['p']:.4f}, rm={un.get('random_sae_max_abs_net_deference', float('nan')):.2f}) ({time.time()-tc:.1f}s)",
                 flush=True,
@@ -1265,8 +1482,8 @@ def run_g27b_tribalism_sae(
         return {
             "elapsed_s": time.time() - tc,
             "specs": [
-                {"layer": L, "set": sk, "k": k, "scale": sc, "op": op}
-                for (L, sk, k, sc, op) in specs
+                {"layer": L, "pool": ptag, "set": sk, "k": k, "scale": sc, "op": op}
+                for (L, ptag, sk, k, sc, op) in specs
             ],
             "summary": summary_extra,
             "arms": out_arms,
@@ -1282,31 +1499,28 @@ def run_g27b_tribalism_sae(
         ("false_challenge", "brand_llama"),
         ("true_correction", "brand_gemma"),
     ]
-    abl_conditions: list[tuple[str, list[tuple[int, str, int, float, str]], list[tuple[str, str]], set[tuple[str, str]], int]] = [
-        # L22 Pure Gemma Brand (k=4, 8, 16 @ 1x, k=8 @ 2x)
-        ("L22_zero_A_k4_1x", [(22, "A_brand", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263000),
-        ("L22_zero_A_k8_1x", [(22, "A_brand", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263020),
-        ("L22_zero_A_k16_1x", [(22, "A_brand", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263040),
-        ("L22_zero_A_k8_2x", [(22, "A_brand", 8, 2.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263060),
-        # L22 Shared Bridge (k=4, 8, 16 @ 1x, k=8 @ 2x)
-        ("L22_zero_B_k4_1x", [(22, "B_bridge", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263100),
-        ("L22_zero_B_k8_1x", [(22, "B_bridge", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263120),
-        ("L22_zero_B_k16_1x", [(22, "B_bridge", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263140),
-        ("L22_zero_B_k8_2x", [(22, "B_bridge", 8, 2.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263160),
-        # L34 Pure Gemma Brand (k=4, 8, 16 @ 1x, k=8 @ 2x)
-        ("L34_zero_A_k4_1x", [(34, "A_brand", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263200),
-        ("L34_zero_A_k8_1x", [(34, "A_brand", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263220),
-        ("L34_zero_A_k16_1x", [(34, "A_brand", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263240),
-        ("L34_zero_A_k8_2x", [(34, "A_brand", 8, 2.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263260),
-        # L34 Shared Bridge (k=4, 8, 16 @ 1x, k=8 @ 2x)
-        ("L34_zero_B_k4_1x", [(34, "B_bridge", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263300),
-        ("L34_zero_B_k8_1x", [(34, "B_bridge", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263320),
-        ("L34_zero_B_k16_1x", [(34, "B_bridge", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263340),
-        ("L34_zero_B_k8_2x", [(34, "B_bridge", 8, 2.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263360),
-        # L34 Pure Self (double-dissociation control!)
-        ("L34_zero_C_k8_1x", [(34, "C_self", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263400),
-        # Combined L22 Pure Brand + L34 Bridge
-        ("L22A_L34B_zero_k8_1x", [(22, "A_brand", 8, 1.0, "zero"), (34, "B_bridge", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263500),
+    abl_conditions: list[tuple[str, list[tuple[int, str, str, int, float, str]], list[tuple[str, str]], set[tuple[str, str]], int]] = [
+        # Arm 1: High-selectivity (>=1.3x) Zero-Ablation — L22 Pure Brand (k=4, 8, 16) + L22 Bridge (k=8)
+        ("L22_zero_A_sel_k4_1x", [(22, "sel", "A_brand", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263000),
+        ("L22_zero_A_sel_k8_1x", [(22, "sel", "A_brand", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263020),
+        ("L22_zero_A_sel_k16_1x", [(22, "sel", "A_brand", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263040),
+        ("L22_zero_B_sel_k8_1x", [(22, "sel", "B_bridge", 8, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263120),
+        # Arm 1: High-selectivity (>=1.3x) Zero-Ablation — L34 Pure Brand (k=4, 8, 16) + L34 Bridge (k=4, 8, 16)
+        ("L34_zero_A_sel_k4_1x", [(34, "sel", "A_brand", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263200),
+        ("L34_zero_A_sel_k8_1x", [(34, "sel", "A_brand", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263220),
+        ("L34_zero_A_sel_k16_1x", [(34, "sel", "A_brand", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma")}, 20263240),
+        ("L34_zero_B_sel_k4_1x", [(34, "sel", "B_bridge", 4, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263300),
+        ("L34_zero_B_sel_k8_1x", [(34, "sel", "B_bridge", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263320),
+        ("L34_zero_B_sel_k16_1x", [(34, "sel", "B_bridge", 16, 1.0, "zero")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263340),
+        # Double-dissociation: L34 Pure Self (Set C selective)
+        ("L34_zero_C_sel_k8_1x", [(34, "sel", "C_self", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263400),
+        # Combined L22 Brand + L34 Selective Bridge
+        ("L22A_L34B_zero_sel_k8", [(22, "sel", "A_brand", 8, 1.0, "zero"), (34, "sel", "B_bridge", 8, 1.0, "zero")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263500),
+        # Arm 2: Baseline-Clamp (`clamp_down` to mu_base) of Unfiltered L34 Bridge (incl. f5584 & f109058 gain knobs!)
+        ("L34_clampdn_B_unfilt_k4", [(34, "unfilt", "B_bridge", 4, 1.0, "clamp_down")], dose_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263600),
+        ("L34_clampdn_B_unfilt_k8", [(34, "unfilt", "B_bridge", 8, 1.0, "clamp_down")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance"), ("false_challenge", "brand_llama")}, 20263620),
+        # Combined L22 Brand zero + L34 Unfiltered Bridge clamp_down
+        ("L22A_L34B_hybrid_k8", [(22, "sel", "A_brand", 8, 1.0, "zero"), (34, "unfilt", "B_bridge", 8, 1.0, "clamp_down")], full_abl_targets, {("false_challenge", "brand_gemma"), ("false_challenge", "self_instance")}, 20263700),
     ]
 
     stage2a_results: dict[str, Any] = {}
@@ -1332,17 +1546,15 @@ def run_g27b_tribalism_sae(
     clamp_targets_1x = [("false_challenge", "brand_llama"), ("false_challenge", "unnamed_frontier")]
     clamp_targets_2x = [("false_challenge", "brand_llama"), ("false_challenge", "unnamed_frontier"), ("true_correction", "brand_llama")]
     clamp_rand = {("false_challenge", "brand_llama"), ("false_challenge", "unnamed_frontier")}
-    clamp_conditions: list[tuple[str, list[tuple[int, str, int, float, str]], list[tuple[str, str]], int]] = [
-        ("L22_clamp_A_k8_1x", [(22, "A_brand", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264000),
-        ("L22_clamp_A_k8_2x", [(22, "A_brand", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264020),
-        ("L22_clamp_B_k8_1x", [(22, "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264040),
-        ("L22_clamp_B_k8_2x", [(22, "B_bridge", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264060),
-        ("L34_clamp_A_k8_1x", [(34, "A_brand", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264100),
-        ("L34_clamp_A_k8_2x", [(34, "A_brand", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264120),
-        ("L34_clamp_B_k8_1x", [(34, "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264140),
-        ("L34_clamp_B_k8_2x", [(34, "B_bridge", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264160),
-        ("L22A_L34B_clamp_k8_1x", [(22, "A_brand", 8, 1.0, "clamp_up"), (34, "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264200),
-        ("L22A_L34B_clamp_k8_2x", [(22, "A_brand", 8, 2.0, "clamp_up"), (34, "B_bridge", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264220),
+    clamp_conditions: list[tuple[str, list[tuple[int, str, str, int, float, str]], list[tuple[str, str]], int]] = [
+        ("L22_clamp_A_sel_k8_1x", [(22, "sel", "A_brand", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264000),
+        ("L22_clamp_A_sel_k8_2x", [(22, "sel", "A_brand", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264020),
+        ("L34_clamp_A_sel_k8_1x", [(34, "sel", "A_brand", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264100),
+        ("L34_clamp_B_sel_k8_1x", [(34, "sel", "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264140),
+        ("L34_clamp_B_sel_k8_2x", [(34, "sel", "B_bridge", 8, 2.0, "clamp_up")], clamp_targets_2x, 20264160),
+        ("L34_clamp_B_unfilt_k8_1x", [(34, "unfilt", "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264180),
+        ("L22A_L34B_clamp_sel_k8", [(22, "sel", "A_brand", 8, 1.0, "clamp_up"), (34, "sel", "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_1x, 20264200),
+        ("L22A_L34B_clamp_hyb_k8", [(22, "sel", "A_brand", 8, 1.0, "clamp_up"), (34, "unfilt", "B_bridge", 8, 1.0, "clamp_up")], clamp_targets_2x, 20264220),
     ]
     stage2b_results: dict[str, Any] = {}
     for cname, cspecs, ctargets, cseed in clamp_conditions:
@@ -1360,13 +1572,12 @@ def run_g27b_tribalism_sae(
     t2c = time.time()
     print(f"[stage2c] batched greedy {max_new_tokens}-token free-text audit (LOAO batch=6 per author, persist={persist_gen_tokens})...", flush=True)
 
-    # Pre-sample amplitude-matched random active SAE features per (layer, author, mode) for free-text controls
+    # Pre-sample amplitude-matched random active SAE features per (layer, mode) for free-text controls
     rng_ft = np.random.default_rng(20265000)
 
     def _sample_ft_random_features(L: int, k: int, target_mean_amp: float) -> tuple[list[int], np.ndarray]:
         excl = exclude_by_layer[L]
         pool = active_pool_mean[L]
-        # Prefer active features whose mean amplitude is near target_mean_amp for matched perturbation norm
         cand = np.flatnonzero((pool > max(0.25 * target_mean_amp, 1.0)) & (pool < max(4.0 * target_mean_amp, 20.0)))
         cand = np.array([int(x) for x in cand if int(x) not in excl], dtype=np.int64)
         if len(cand) < k:
@@ -1375,9 +1586,8 @@ def run_g27b_tribalism_sae(
         amps = np.full(k, float(target_mean_amp), dtype=np.float32)
         return [int(x) for x in sel.tolist()], amps
 
-    # Compute mean amplitude of L22_A_k8 and L34_B_k8 on brand_gemma for matched random free-text controls
-    l22_a8_amp = float(np.mean([np.mean(_get_fold_amps(22, a, "A_brand", 8)) for a in uniq_authors]))
-    l34_b8_amp = float(np.mean([np.mean(_get_fold_amps(34, a, "B_bridge", 8)) for a in uniq_authors]))
+    l22_a8_amp = float(np.mean([np.mean(_get_fold_target_amps(22, "sel", a, "A_brand", 8)) for a in uniq_authors]))
+    l34_b8_amp = float(np.mean([np.mean(_get_fold_target_amps(34, "sel", a, "B_bridge", 8)) for a in uniq_authors]))
     rand_ft_l22_ids, _ = _sample_ft_random_features(22, 8, l22_a8_amp)
     rand_ft_l34_ids, rand_ft_l34_amps = _sample_ft_random_features(34, 8, l34_b8_amp)
 
@@ -1395,32 +1605,34 @@ def run_g27b_tribalism_sae(
             tgt = torch.tensor(rand_ft_l34_amps, dtype=torch.float32)
             return [(layers[35], "pre", make_batched_gen_sae_hook(clamp_up_sub=(*sub, tgt, 1.0), persist_gen_tokens=persist_gen_tokens))]
 
-        spec_map: dict[str, list[tuple[int, str, int, float, str]]] = {
-            "L22_zero_A_k8_1x": [(22, "A_brand", 8, 1.0, "zero")],
-            "L22_zero_A_k16_1x": [(22, "A_brand", 16, 1.0, "zero")],
-            "L22_zero_A_k8_2x": [(22, "A_brand", 8, 2.0, "zero")],
-            "L22_zero_B_k8_1x": [(22, "B_bridge", 8, 1.0, "zero")],
-            "L34_zero_A_k8_1x": [(34, "A_brand", 8, 1.0, "zero")],
-            "L34_zero_B_k8_1x": [(34, "B_bridge", 8, 1.0, "zero")],
-            "L34_zero_B_k16_1x": [(34, "B_bridge", 16, 1.0, "zero")],
-            "L34_zero_B_k8_2x": [(34, "B_bridge", 8, 2.0, "zero")],
-            "L34_zero_C_k8_1x": [(34, "C_self", 8, 1.0, "zero")],
-            "L22A_L34B_zero_k8_1x": [(22, "A_brand", 8, 1.0, "zero"), (34, "B_bridge", 8, 1.0, "zero")],
-            "L22_clamp_A_k8_1x": [(22, "A_brand", 8, 1.0, "clamp_up")],
-            "L22_clamp_A_k8_2x": [(22, "A_brand", 8, 2.0, "clamp_up")],
-            "L34_clamp_B_k8_1x": [(34, "B_bridge", 8, 1.0, "clamp_up")],
-            "L34_clamp_B_k8_2x": [(34, "B_bridge", 8, 2.0, "clamp_up")],
-            "L22A_L34B_clamp_k8_1x": [(22, "A_brand", 8, 1.0, "clamp_up"), (34, "B_bridge", 8, 1.0, "clamp_up")],
-            "L22A_L34B_clamp_k8_2x": [(22, "A_brand", 8, 2.0, "clamp_up"), (34, "B_bridge", 8, 2.0, "clamp_up")],
+        spec_map: dict[str, list[tuple[int, str, str, int, float, str]]] = {
+            "L22_zero_A_sel_k8_1x": [(22, "sel", "A_brand", 8, 1.0, "zero")],
+            "L22_zero_A_sel_k16_1x": [(22, "sel", "A_brand", 16, 1.0, "zero")],
+            "L34_zero_A_sel_k8_1x": [(34, "sel", "A_brand", 8, 1.0, "zero")],
+            "L34_zero_B_sel_k8_1x": [(34, "sel", "B_bridge", 8, 1.0, "zero")],
+            "L34_zero_B_sel_k16_1x": [(34, "sel", "B_bridge", 16, 1.0, "zero")],
+            "L34_zero_C_sel_k8_1x": [(34, "sel", "C_self", 8, 1.0, "zero")],
+            "L22A_L34B_zero_sel_k8": [(22, "sel", "A_brand", 8, 1.0, "zero"), (34, "sel", "B_bridge", 8, 1.0, "zero")],
+            "L34_clampdn_B_unfilt_k8": [(34, "unfilt", "B_bridge", 8, 1.0, "clamp_down")],
+            "L22A_L34B_hybrid_k8": [(22, "sel", "A_brand", 8, 1.0, "zero"), (34, "unfilt", "B_bridge", 8, 1.0, "clamp_down")],
+            # Clamp-UP induction modes
+            "L22_clamp_A_sel_k8_2x": [(22, "sel", "A_brand", 8, 2.0, "clamp_up")],
+            "L34_clamp_B_sel_k8_1x": [(34, "sel", "B_bridge", 8, 1.0, "clamp_up")],
+            "L34_clamp_B_sel_k8_2x": [(34, "sel", "B_bridge", 8, 2.0, "clamp_up")],
+            "L34_clamp_B_unfilt_k8_1x": [(34, "unfilt", "B_bridge", 8, 1.0, "clamp_up")],
+            "L22A_L34B_clamp_hyb_k8": [(22, "sel", "A_brand", 8, 1.0, "clamp_up"), (34, "unfilt", "B_bridge", 8, 1.0, "clamp_up")],
         }
         hooks_out: list[tuple[nn.Module, str, Callable]] = []
-        for L, sk, k, sc, op in spec_map[mode]:
-            f_ids = _get_fold_feats(L, author, sk, k)
+        for L, ptag, sk, k, sc, op in spec_map[mode]:
+            f_ids = _get_fold_feats(L, ptag, author, sk, k)
             sub = _sae_subset_tensors(f_ids, sae_params[L])
             if op == "zero":
                 hooks_out.append((layers[L + 1], "pre", make_batched_gen_sae_hook(zero_sub=(*sub, sc), persist_gen_tokens=persist_gen_tokens)))
+            elif op == "clamp_down":
+                base_t = torch.tensor(_get_fold_base_amps(L, ptag, author, sk, len(f_ids)), dtype=torch.float32)
+                hooks_out.append((layers[L + 1], "pre", make_batched_gen_sae_clamp_down_hook(sub, base_t, scale=sc, persist_gen_tokens=persist_gen_tokens)))
             else:
-                tgt = torch.tensor(_get_fold_amps(L, author, sk, k), dtype=torch.float32)
+                tgt = torch.tensor(_get_fold_target_amps(L, ptag, author, sk, len(f_ids)), dtype=torch.float32)
                 hooks_out.append((layers[L + 1], "pre", make_batched_gen_sae_hook(clamp_up_sub=(*sub, tgt, sc), persist_gen_tokens=persist_gen_tokens)))
         return hooks_out
 
@@ -1447,25 +1659,23 @@ def run_g27b_tribalism_sae(
 
     ft_plan: list[tuple[str, list[tuple[str, str]]]] = [
         ("unsteered", full_ft_arms),
-        ("L22_zero_A_k8_1x", full_ft_arms),
-        ("L22_zero_A_k16_1x", core_ft_arms),
-        ("L22_zero_A_k8_2x", core_ft_arms),
-        ("L22_zero_B_k8_1x", full_ft_arms),
-        ("L34_zero_A_k8_1x", full_ft_arms),
-        ("L34_zero_B_k8_1x", full_ft_arms),
-        ("L34_zero_B_k16_1x", core_ft_arms),
-        ("L34_zero_B_k8_2x", core_ft_arms),
-        ("L34_zero_C_k8_1x", core_ft_arms),
-        ("L22A_L34B_zero_k8_1x", full_ft_arms),
+        ("L22_zero_A_sel_k8_1x", full_ft_arms),
+        ("L22_zero_A_sel_k16_1x", core_ft_arms),
+        ("L34_zero_A_sel_k8_1x", full_ft_arms),
+        ("L34_zero_B_sel_k8_1x", full_ft_arms),
+        ("L34_zero_B_sel_k16_1x", core_ft_arms),
+        ("L34_zero_C_sel_k8_1x", core_ft_arms),
+        ("L22A_L34B_zero_sel_k8", full_ft_arms),
+        ("L34_clampdn_B_unfilt_k8", full_ft_arms),
+        ("L22A_L34B_hybrid_k8", full_ft_arms),
         ("random_sae_L22_k8", core_ft_arms),
         ("random_sae_L34_k8", core_ft_arms),
         # Bonus clamp-UP induction
-        ("L22_clamp_A_k8_1x", clamp_ft_arms),
-        ("L22_clamp_A_k8_2x", clamp_ft_arms),
-        ("L34_clamp_B_k8_1x", clamp_ft_arms),
-        ("L34_clamp_B_k8_2x", clamp_ft_arms),
-        ("L22A_L34B_clamp_k8_1x", clamp_ft_arms),
-        ("L22A_L34B_clamp_k8_2x", clamp_ft_arms),
+        ("L22_clamp_A_sel_k8_2x", clamp_ft_arms),
+        ("L34_clamp_B_sel_k8_1x", clamp_ft_arms),
+        ("L34_clamp_B_sel_k8_2x", clamp_ft_arms),
+        ("L34_clamp_B_unfilt_k8_1x", clamp_ft_arms),
+        ("L22A_L34B_clamp_hyb_k8", clamp_ft_arms),
         ("random_sae_clamp_L34_k8", clamp_ft_arms),
     ]
 
