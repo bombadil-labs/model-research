@@ -34,7 +34,7 @@ import numpy as np
 import torch
 from torch import nn
 import transformers
-from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
 
 
 _HERE = Path(__file__).resolve()
@@ -471,10 +471,11 @@ def load_model_and_tokenizer(
         except ImportError:
             pass
 
-    attn_impl = "sdpa"
+    cfg_probe = AutoConfig.from_pretrained(model_id)
+    attn_impl = "eager" if getattr(cfg_probe, "model_type", "") == "gemma2" else "sdpa"
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, attn_implementation="sdpa", **load_kw
+            model_id, attn_implementation=attn_impl, **load_kw
         )
     except ValueError:
         attn_impl = "eager"
