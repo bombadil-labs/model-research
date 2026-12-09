@@ -18,6 +18,7 @@ import argparse
 import os
 import pathlib
 import sys
+import time
 from typing import Sequence
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -45,7 +46,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-heads", action="store_true")
     ap.add_argument("--no-generate", action="store_true")
     ap.add_argument("--no-attentions", action="store_true")
-    ap.add_argument("--timeout", type=float, default=3600.0)
+    ap.add_argument("--thinking-check", action="store_true")
+    ap.add_argument("--resume-stage3", action="store_true", help="Upload local stage3_checkpoint.json and skip Stage 3")
+    ap.add_argument("--timeout", type=float, default=5400.0)
     args = ap.parse_args(argv)
 
     check_cli_installed()
@@ -73,6 +76,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         script_args.append("--no-generate")
     if args.no_attentions:
         script_args.append("--no-attentions")
+    if args.thinking_check:
+        script_args.append("--thinking-check")
+    uploads = [(GRID, "/content/conscription_claude_v2.json")]
+    if args.resume_stage3:
+        local_s3 = out_dir / "stage3_checkpoint.json"
+        if not local_s3.exists():
+            raise FileNotFoundError(f"--resume-stage3 requested but {local_s3} does not exist")
+        uploads.append((local_s3, "/content/stage3_checkpoint.json"))
+        script_args.extend(["--resume-stage3", "/content/stage3_checkpoint.json"])
 
     downloads = [
         (f"{remote_out}/summary.json", out_dir / "summary.json"),
@@ -82,37 +94,46 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     if not args.no_generate:
         downloads.append((f"{remote_out}/generations.jsonl", out_dir / "generations.jsonl"))
+    if args.thinking_check:
+        downloads.append((f"{remote_out}/thinking_generations.jsonl", out_dir / "thinking_generations.jsonl"))
 
-    gpu_order = ["L4", "A100", "G4", "H100"] if args.gpu == "auto" else [args.gpu]
+    gpu_order = ["G4", "L4", "A100", "H100"] if args.gpu == "auto" else [args.gpu]
     last_err: Exception | None = None
     res = None
-    for gpu_choice in gpu_order:
-        cfg = ColabConfig(
-            gpu=gpu_choice,
-            high_mem=args.high_mem,
-            auth=args.auth,
-            timeout_s=args.timeout,
-            config_path=pathlib.Path(f"/tmp/colab-lsx-{args.tag}.json"),
-        )
-        print(f"[colab] Launching {args.model} on {gpu_choice} -> {out_dir}", flush=True)
-        try:
-            res = run_session_job(
-                SCRIPT,
-                cfg=cfg,
-                session_name=f"lsx-co-{args.tag}",
-                uploads=[(GRID, "/content/conscription_claude_v2.json")],
-                downloads=downloads,
-                remote_env=remote_env,
-                script_args=script_args,
-                stream_output=True,
+    max_rounds = 3 if args.gpu == "auto" else 1
+    for round_idx in range(max_rounds):
+        for gpu_choice in gpu_order:
+            cfg = ColabConfig(
+                gpu=gpu_choice,
+                high_mem=args.high_mem,
+                auth=args.auth,
+                timeout_s=args.timeout,
+                config_path=pathlib.Path(f"/tmp/colab-lsx-{args.tag}.json"),
             )
+            print(f"[colab] Launching {args.model} on {gpu_choice} (round {round_idx + 1}/{max_rounds}) -> {out_dir}", flush=True)
+            try:
+                res = run_session_job(
+                    SCRIPT,
+                    cfg=cfg,
+                    session_name=f"lsx-co-{args.tag}",
+                    uploads=uploads,
+                    downloads=downloads,
+                    remote_env=remote_env,
+                    script_args=script_args,
+                    stream_output=True,
+                )
+                break
+            except Exception as e:
+                last_err = e
+                if "HTTP 503" in str(e) and (len(gpu_order) > 1 or round_idx + 1 < max_rounds):
+                    print(f"[colab] {gpu_choice} returned 503 capacity error; trying next GPU...", flush=True)
+                    continue
+                raise
+        if res is not None:
             break
-        except Exception as e:
-            last_err = e
-            if "HTTP 503" in str(e) and len(gpu_order) > 1:
-                print(f"[colab] {gpu_choice} returned 503 capacity error; trying next GPU...", flush=True)
-                continue
-            raise
+        if round_idx + 1 < max_rounds:
+            print(f"[colab] All GPUs returned 503; sleeping 45s before round {round_idx + 2}/{max_rounds}...", flush=True)
+            time.sleep(45)
     if res is None and last_err is not None:
         raise last_err
     assert res is not None

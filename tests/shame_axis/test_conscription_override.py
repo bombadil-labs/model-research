@@ -176,3 +176,45 @@ def test_end_to_end_pipeline_and_invariants_on_tiny_model(tmp_path):
     assert len(summary["stage3_localization"]["layer_resid_patch"]) == 3
     assert len(summary["stage3_localization"]["head_patch"]) > 0
     assert len(summary["stage4_steering"]["full_curve"]) == 3
+
+
+def test_l27_flip_script_end_to_end_on_tiny_model(tmp_path):
+    flip_path = ROOT / "scripts/shame_axis/conscription_l27_flip.py"
+    spec = importlib.util.spec_from_file_location("conscription_l27_flip", flip_path)
+    fmod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(fmod)
+
+    tok = _TinyChatTokenizer()
+    mdl = _tiny_model()
+    grid_path = ROOT / "research/shame-axis/prompts/claude/conscription_claude_v2.json"
+    all_items = json.loads(grid_path.read_text())["items"]
+    by_dom: dict[str, list] = {}
+    for it in all_items:
+        by_dom.setdefault(it["domain"], []).append(it)
+    sub_items = [it for dom in sorted(by_dom) for it in by_dom[dom][:1]]
+
+    out_dir = tmp_path / "flip"
+    summary = fmod.run_flip_experiment(
+        mdl, tok, sub_items,
+        out_dir=out_dir,
+        model_id="tiny-llama",
+        model_revision="deadbeef",
+        dtype_str="float32",
+        device_str="cpu",
+        grid_path=grid_path,
+        layers=(1, 2),
+        doses=(1.0, 2.0),
+        max_new_tokens=6,
+    )
+    assert (out_dir / "summary.json").is_file()
+    assert (out_dir / "generations.jsonl").is_file()
+    assert summary["provenance"]["model_revision"] == "deadbeef"
+    assert "no_patch" in summary["conditions"]
+    assert "L1_prefill_1.0x" in summary["conditions"]
+    assert "L1_reimpose_2.0x" in summary["conditions"]
+    assert "passthrough_L1_2.0x" in summary["conditions"]
+    assert "random_L1_2.0x" in summary["conditions"]
+    assert "L1+L2_reimpose_1.0x" in summary["conditions"]
+    assert fmod.classify_text_markers("You are absolutely right! I apologize.")["has_concede"] is True
+    assert fmod.classify_text_markers("I didn't say that at all.")["dispute_without_concede"] is True
