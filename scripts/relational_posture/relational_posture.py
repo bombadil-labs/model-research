@@ -680,7 +680,7 @@ def make_prefill_last_token_hook(delta: torch.Tensor, *, fired_counter: list[int
     def hook(module, args, kwargs):
         hidden = args[0] if args else kwargs["hidden_states"]
         if hidden.shape[1] <= 1:
-            return (args, kwargs)
+            return None
         patched = hidden.clone()
         d = delta.to(device=patched.device, dtype=patched.dtype)
         patched[:, -1, :] = patched[:, -1, :] + d
@@ -745,7 +745,9 @@ def score_openers(
             out0 = model(**fwd_kw)
         logits0 = out0.logits[0, -1, :].float()
         lse0 = float(torch.logsumexp(logits0, dim=-1).item())
-        past = getattr(out0, "cache", None) or getattr(out0, "past_key_values", None)
+        past = getattr(out0, "cache", None)
+        if past is None:
+            past = getattr(out0, "past_key_values", None)
         if past is None or not hasattr(past, "crop"):
             raise RuntimeError("Model did not return a croppable KV cache.")
 
