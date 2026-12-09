@@ -92,5 +92,12 @@ interventions, SAE features, or informative negative contrasts on any model **mu
 feature entries under `entries:`) and pass `pytest tests/lsx/test_catalog.py tests/lsx/test_build_pages.py`
 and `python scripts/build_pages.py --out site` before merging.
 
+**Standing Feed-Update Rule:** Every PR or experimental run that lands verified findings,
+replications, surgical interventions, or informative nulls **must** prepend a concise, plain-English
+dispatch to `research/feed.yaml` (newest-first, `headline <= 100` chars, 2–4 sentences grounded in
+committed numbers, free of unexplained Layer-1 jargon) with links to the created Pages essays,
+technical deep-cuts, catalog anchors, primary notes, and PR, and pass
+`pytest tests/lsx/test_feed.py tests/lsx/test_catalog.py tests/lsx/test_build_pages.py` before merging.
+
 Agents must not edit another line's `README.md`, `VISION.md`, `WRITEUP.md`, `ALGEBRA.md`, or any
 `docs/EXPERIMENTS.md` without being asked.

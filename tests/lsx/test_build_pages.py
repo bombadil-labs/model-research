@@ -47,6 +47,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "absentials"]
     layer1_pages = [
         out / "index.html",
+        out / "feed" / "index.html",
         out / "papers" / "index.html",
         *[out / "papers" / s / "index.html" for s in slugs],
     ]
@@ -204,3 +205,25 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Lab Feed top-nav, homepage latest-5 strip, and full /feed/ timeline page
+    assert 'href="feed/index.html"' in index_html, "Missing feed link on homepage"
+    home_feed_items = re.findall(r'<article class="feed-item feed-item-compact"', index_html)
+    assert len(home_feed_items) == 5, f"Expected exactly 5 recent feed items on homepage, got {len(home_feed_items)}"
+    assert "View full lab feed (" in index_html, "Missing full-feed CTA on homepage"
+
+    feed_html = (out / "feed" / "index.html").read_text()
+    full_feed_items = re.findall(r'<article class="feed-item"', feed_html)
+    assert len(full_feed_items) >= 10, f"Expected >= 10 posts on /feed/, got {len(full_feed_items)}"
+    for needle in (
+        "Lab Feed &amp; Run Timeline",
+        "research/feed.yaml",
+        "2026-12-09-absential-2b-to-27b",
+        "2026-12-09-relational-posture-v1",
+        "2026-12-08-conscription-taxonomy-bridge",
+        "2026-09-12-narrative-algebra-baselines-and-retractions",
+        'data-kind="all"',
+        'data-kind="nulls"',
+        'class="nav-active">Feed</a>',
+    ):
+        assert needle in feed_html, f"Expected {needle!r} in feed/index.html"
