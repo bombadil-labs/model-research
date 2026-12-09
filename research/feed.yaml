@@ -28,6 +28,67 @@ version: 1
 updated: "2026-12-09"
 
 posts:
+  - id: "2026-12-09-narrative-math-scale-9b-27b"
+    date: "2026-12-09 15:20"
+    kind: "scale-up"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Qwen3-8B"
+    headline: "Narrative algebra at 9B & 27B: composable story roles and late-reveal planning emerge"
+    body: >-
+      Scaling three earlier small-model narrative tests to Gemma-2-9B, Gemma-2-27B, and Qwen3-8B
+      separates genuine emergence from stubborn nulls. On 9B, ablating 16 shared sparse features
+      cuts cross-story tension transfer by 35% at layer 24 while leaving layer 20's story-specific
+      tracking intact; two-step story-role rotations compose cleanly across held-out domains
+      (94–98% of direct accuracy at 9B and 80–86% at 27B) and scale generator lift 5× (+1.00
+      log-prob at 9B), though ~70% of that lift remains non-source-specific. Order-invariant
+      goal-relative roles emerge at both 9B (82%) and 27B (72%), and 27B clears every late-reveal
+      route-choice gate (29/32 across chronological, late, and near-adjacent orders, shrinking
+      9B's late-reveal bias 17×). Two nulls survive an 18× jump in scale: reversing clause order
+      still flips the final-period interaction sign at 27B, and forced-name goal reversals still
+      fail calibration because default action priors grow faster (+70%) than goal shifts (+39%).
+    links:
+      - label: "Catalog: 9B Absential Sparse Dissection"
+        url: "catalog/#g9b-l20-l24-l31-absential-sae-dissection"
+      - label: "Catalog: 9B Composable Relation Operator"
+        url: "catalog/#g9b-l16-l28-rotate-law-l9-operator"
+      - label: "Catalog: 27B Composition & Late-Reveal Pass"
+        url: "catalog/#g27b-l17-l31-rotate-law-l9-and-late-reveal"
+      - label: "Catalog: 27B Clause-Order & Prior Nulls"
+        url: "catalog/#g27b-l16-l30-reveal-clause-order-inversion"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/narrative_math_scale_revisit_9b_27b.md"
+      - label: "PR #31"
+        url: "https://github.com/bombadil-labs/model-research/pull/31"
+
+  - id: "2026-12-09-rg-flow-revisit-9b-27b"
+    date: "2026-12-09 15:05"
+    kind: "scale-up"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+    headline: "Coarse-graining sparse features still hits syntax at 27B — depth holds the story plateau"
+    body: >-
+      Re-testing our coarse-graining law across three benchmarks on Gemma-2-9B and 27B splits
+      the answer cleanly in two. Filtering sparse features by broad generality still collapses
+      onto formatting, position, and punctuation at both 9B and 27B; even after stripping syntax
+      using unrelated prose, unresolved plot tension decays to chance and causal ablation is null
+      at 9B (while high-generality apology features explain under 1% of the margin and are
+      dampened by later layers). By contrast, scaling 3× from 9B to 27B transforms the model's
+      own layer-by-layer depth trajectory: once generic syntax is projected out, unresolved plot
+      tension stops decaying after mid-depth and holds a flat 0.88 plateau across the entire
+      second half of 27B (+0.17 over 9B's late layers) while surface writer style fades away.
+    links:
+      - label: "Catalog: 9B Law L7 Negative"
+        url: "catalog/#g9b-l20-l31-rg-sae-fixed-points-negative"
+      - label: "Catalog: 27B Depth Plateau"
+        url: "catalog/#g27b-l17-l45-depth-rg-absential-plateau"
+      - label: "Pre-Registration"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/rg_scale_revisit_prereg.md"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/rg_scale_revisit_9b_27b.md"
+
   - id: "2026-12-09-masking-switch-and-brand-tribalism"
     date: "2026-12-09 13:05"
     kind: "finding"
