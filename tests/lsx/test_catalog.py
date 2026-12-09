@@ -63,6 +63,7 @@ def test_catalog_exists_and_validates():
     models = doc.get("models")
     assert isinstance(models, list) and len(models) >= 4
     model_ids = {m["id"] for m in models}
+    assert len(model_ids) == len(models), "Duplicate model ids in top-level `models`"
 
     entries = doc.get("entries")
     assert isinstance(entries, list) and len(entries) >= 12, (
