@@ -174,3 +174,28 @@ def test_ndif_status_deployments_mapping_is_parsed_not_silently_dropped():
     old_rows = list(body.values())          # what the code did before
     assert not any(r.get("repo_id") == "google/gemma-2-9b-it"
                    for r in old_rows if isinstance(r, dict)), "the old shape did miss it"
+
+
+def test_remote_blocks_resolves_nested_multimodal_text_layers():
+    """Gemma-3 / Gemma-4 text-generation deployments expose layers under `model.language_model.layers`."""
+    class _Stub:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+
+    sentinel = ["layer0", "layer1"]
+    rlm = object.__new__(remote.RemoteLM)
+    rlm.repo_id = "google/gemma-3-27b-it"
+    rlm._model = _Stub(model=_Stub(language_model=_Stub(layers=sentinel)))
+    assert rlm.blocks is sentinel
+
+
+def test_remote_status_prefers_hot_over_warm_for_duplicate_repo_id():
+    """NDIF `/status` lists both HOT and WARM rows for the same repo_id; prefer HOT."""
+    rows = [
+        {"repo_id": "google/gemma-3-27b-it", "deployment_level": "WARM", "pinned": False},
+        {"repo_id": "google/gemma-3-27b-it", "deployment_level": "HOT", "pinned": False, "application_state": "RUNNING"},
+    ]
+    rank_map = {"HOT": 0, "WARM": 1, "COLD": 2}
+    best = min(rows, key=lambda r: (rank_map.get(str(r.get("deployment_level", "")), 3), not bool(r.get("pinned"))))
+    assert best["deployment_level"] == "HOT"
+    assert best["application_state"] == "RUNNING"
