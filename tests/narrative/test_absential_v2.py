@@ -288,6 +288,8 @@ def test_end_to_end_synthetic_gemma2_battery(tmp_path: Path, instruct_mode: bool
 
     assert (out_dir / "results.json").exists()
     assert (out_dir / "continuations.json").exists()
+    assert (out_dir / "stage1_checkpoint.json").exists()
+    assert (out_dir / "stage2_checkpoint.json").exists()
     assert report["preflight"]["passed"] is True
     assert report["preflight"]["layer0_last_token_max_abs_diff"] == 0.0
     assert report["preflight"]["no_patch_max_abs_diff"] == 0.0
@@ -322,3 +324,38 @@ def test_end_to_end_synthetic_gemma2_battery(tmp_path: Path, instruct_mode: bool
     conts = json.loads((out_dir / "continuations.json").read_text())
     assert len(conts["items"]) == 8
     assert conts["instruct_mode"] is instruct_mode
+
+
+def test_colab_launcher_args_and_token_forwarding(monkeypatch, capsys):
+    import absential_v2_colab as colab_cli
+    from lsx.core.colab import ColabRunResult
+
+    captured = {}
+
+    def fake_run_session_job(script_path, **kwargs):
+        captured["script_path"] = script_path
+        captured.update(kwargs)
+        return ColabRunResult(returncode=0, stdout="ok", stderr="", command=("colab",), session_name="test")
+
+    monkeypatch.setattr(colab_cli, "check_cli_installed", lambda: "/usr/bin/colab")
+    monkeypatch.setattr(colab_cli, "run_session_job", fake_run_session_job)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setenv("HUGGINGFACE_API_KEY", "hf_secret_do_not_print")
+
+    rc = colab_cli.main([
+        "--model", "google/gemma-2-9b-it",
+        "--tag", "g9b_it",
+        "--gpu", "L4",
+        "--layer-stride", "4",
+    ])
+    assert rc == 0
+    assert captured["cfg"].gpu == "L4"
+    assert captured["stream_output"] is True
+    assert captured["remote_env"]["HF_TOKEN"] == "hf_secret_do_not_print"
+    assert "--layer-stride" in captured["script_args"]
+    idx = captured["script_args"].index("--layer-stride")
+    assert captured["script_args"][idx + 1] == "4"
+    out = capsys.readouterr()
+    assert "hf_secret_do_not_print" not in out.out
+    assert "hf_secret_do_not_print" not in out.err
+

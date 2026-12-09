@@ -1,5 +1,9 @@
 # Living Circuit & Feature Catalog — Bombadil Labs (model-research)
 #
+# STANDING RULE: Every PR with verified findings, causal interventions, SAE features,
+# or informative negative contrasts MUST update this catalog (models + entries) and
+# pass `pytest tests/lsx/test_catalog.py tests/lsx/test_build_pages.py` + `build_pages.py` before merge.
+#
 # A model-organized, schema-validated registry of internal circuits, linear
 # directions, attention mechanisms, and sparse autoencoder (SAE) features
 # investigated in this repository using standard mechanistic interpretability
@@ -30,14 +34,21 @@ models:
     sae_release: "google/gemma-scope-9b-it-res (16k JumpReLU SAEs)"
     hf_url: "https://huggingface.co/google/gemma-2-9b-it"
     sae_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
-    blurb: "Primary model for our false-accusation override, five-way apology taxonomy, relational posture, and Gemma Scope SAE dissection studies."
+    blurb: "Primary model for our false-accusation override, five-way apology taxonomy, relational posture, Absential v2 narrative-tension, and Gemma Scope SAE dissection studies."
+
+  - id: "google/gemma-2-9b"
+    display_name: "Gemma-2-9B (Base)"
+    family: "Gemma 2 (42 layers · pretrained base)"
+    revision: "33c193028431c2fde6c6e51f29e6f17b60cbfac6"
+    hf_url: "https://huggingface.co/google/gemma-2-9b"
+    blurb: "Raw pretrained base model proving that behavioral absential tracking (Gate 0 PASS) and the two-component L18/L24 causal circuit emerge from pretraining scale without instruction tuning."
 
   - id: "google/gemma-2-27b-it"
     display_name: "Gemma-2-27B-it"
-    family: "Gemma 2 (46 layers · 3× scale-up)"
+    family: "Gemma 2 (46 layers · 3× scale-up · nf4/bf16)"
     revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
     hf_url: "https://huggingface.co/google/gemma-2-27b-it"
-    blurb: "Scale-up model showing that unobserved subagent dispatch sharpens into Functional Machine Register (cos +0.409 vs Improv +0.022) and flips 18/18 free-text greetings under single-token spec-register steering."
+    blurb: "3× scale-up model: unobserved subagent dispatch sharpens into Functional Machine Register (cos +0.409 vs Improv +0.022, flipping 18/18 greetings), and Absential v2 climbs to 21/24 stories with all three independent writers individually significant (p < 0.05)."
 
   - id: "Qwen/Qwen3-8B"
     display_name: "Qwen3-8B"
@@ -58,7 +69,7 @@ models:
     family: "Gemma 2 (26 layers · base & instruct)"
     revision: "c5ebcd40d208330abc697524c919956e692655cf / 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
     hf_url: "https://huggingface.co/google/gemma-2-2b-it"
-    blurb: "Small-model baseline for our ongoing Absential v2 narrative-tension scaling study (9B and 27B runs underway)."
+    blurb: "Small-model baseline for our Absential v2 (2B → 9B → 27B) narrative-tension scaling study."
 
 entries:
   # ---------------------------------------------------------------------------
@@ -186,6 +197,87 @@ entries:
     source_note: "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md"
     external_url: "https://huggingface.co/google/gemma-scope-9b-it-res"
 
+  - id: "g9b-l16-l20-entity-absential-circuit"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "linear_direction"
+    location: "L16–L20 · Residual Stream (neutral_bridge span & L20 token -1)"
+    name: "Entity-Specific Unresolved Plot-Thread Circuit"
+    summary: "At 40–48% depth across an unrelated mundane bridge, Gemma-2-9B-it carries a story-specific representation of the hanging plot constraint. Transplanting it from live into resolved recovers up to 32.7% of behavioral absential pull and beats wrong-story transplants, pass-through, and norm-matched random controls — with a sharp single-token bottleneck already firing at L20."
+    evidence_status: "causal"
+    key_numbers: "Gate 0 PASS (Δ_abs +0.1675, 20/24, exact p=0.000316; all 3 authors > 0; Δ_topic +0.7701). Bridge-span implant: L16 +0.0397 (+23.7%, tr-pt p=0.006, tr-rnd p=0.005, tr-wi +0.0332 p=0.011; wrong_item +0.0064 n.s.); L20 peak +0.0547 (+32.7%, tr-pt p=0.001, tr-rnd p=0.001, tr-wi +0.0311 p=0.039). Single-token (-1) implant fires sharply at L20: +0.0120 (+7.2%, tr-pt p<0.001, tr-rnd p=0.001, tr-wi p<0.001). no_patch = 0.0 identically."
+    caveats: "Single-layer bridge patching recovers up to ~33% of full behavioral pull because layers L17–L40 also attend directly back to the unpatched setup+status span; Gemma Scope SAE decomposition of L20 vs L24 is queued as the next step."
+    paper_slug: "absentials"
+    source_data: "research/narrative/results/absential_v2/g9b_it/results.json"
+    source_note: "research/narrative/notes/absential_v2_scaling_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g9b-l24-l36-domain-general-tension"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "linear_direction"
+    location: "L24–L36 · Residual Stream (neutral_bridge span)"
+    name: "Domain-General Live-Absential / Narrative-Tension State"
+    summary: "Deeper in the stack (55–85% depth), entity specificity fades and a domain-general unfinished-business state takes over: transplanting live − resolved from a story by a different author and different absence type causally lifts the target story's own payoff above random controls, and negating it erases the target story's payoff."
+    evidence_status: "causal"
+    key_numbers: "Stage 2 token -1 probes: 100.0% LOTO & 100.0% LOAO across L24–L40 (p_perm=0.005, peak LOAO cos +0.381 at L42), anti-aligned with topic carryover (cos -0.10 to -0.41). Stage 3 bridge-span L24 implant: wrong_item +0.0248 (wi-rnd +0.0204, p=0.002) matches same_item +0.0282 (tr-wi p=0.356); L24 erase: wrong_item -0.0132 (wi-rnd p=0.010) matches same_item -0.0127 (tr-rnd p=0.036). wrong_item > random persists at L28 (p=0.005), L32 (p=0.017), and L36 (p=0.010)."
+    caveats: "Domain-general transfer acts over the neutral_bridge span rather than a single token (-1) alone, and unspoken_secret stories remain near zero behaviorally (-0.007, 3/6) even at 9B."
+    paper_slug: "absentials"
+    source_data: "research/narrative/results/absential_v2/g9b_it/results.json"
+    source_note: "research/narrative/notes/absential_v2_scaling_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g9b-l17-l40-live-setup-attention"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "attention_mechanism"
+    location: "L17–L40 · Final-Token Self-Attention to Setup+Status Span"
+    name: "Sustained Unresolved-Setup Attention Elevation"
+    summary: "Across 22 of 24 mid-to-late layers, the final token of the byte-identical mundane bridge attends reliably more back to the opening setup+status span when the earlier constraint is still live than when resolved — forming the retrieval half of a hybrid compressed-state + attention mechanism."
+    evidence_status: "correlational"
+    key_numbers: "22/24 blocks in L17–L40 show live > resolved setup attention (p<0.05, two-sided exact sign-flip, matching on both total and per-token attention), peaking at L20 (+0.0200, p=0.025), L26 (+0.0179, p=0.0005), L36 (+0.0191, p=0.0002), and L39 (+0.0194, p=0.006)."
+    caveats: "Correlational eager-attention readout; head-level ablation isolating which heads read setup vs bridge state remains open."
+    paper_slug: "absentials"
+    source_data: "research/narrative/results/absential_v2/g9b_it/results.json"
+    source_note: "research/narrative/notes/absential_v2_scaling_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  # ---------------------------------------------------------------------------
+  # google/gemma-2-9b (Base)
+  # ---------------------------------------------------------------------------
+  - id: "g9b-base-l18-l24-absential-split"
+    model: "google/gemma-2-9b"
+    revision: "33c193028431c2fde6c6e51f29e6f17b60cbfac6"
+    kind: "linear_direction"
+    location: "L18–L24 · Residual Stream (neutral_bridge span)"
+    name: "Pretrained Two-Component Absential Circuit (Base Replication)"
+    summary: "Raw pretrained Gemma-2-9B (zero instruction tuning) clears every Gate 0 behavioral criterion and independently replicates the exact L18 entity-specific → L24 domain-general narrative-tension causal split seen in 9B-it."
+    evidence_status: "causal"
+    key_numbers: "Gate 0 PASS (Δ_abs +0.0940, 19/24, exact p=0.00167, 3.3x over 2B base; all 3 authors > 0; hidden_hazard 6/6 & unfulfilled_debt 6/6, p=0.0156). Stage 2: 100.0% LOTO & 100.0% LOAO across L24–L36 (peak cos +0.295). Stage 3 bridge-span L18 implant: same_item +0.0294 (+31.3%, tr-pt p=0.001, tr-rnd p=0.002, tr-wi p=0.009) + erase -0.0183 (tr-rnd p=0.030). L24 domain-general: implant wrong_item +0.0137 (wi-rnd p=0.001) vs same_item +0.0199; erase wrong_item -0.0156 (wi-rnd p=0.002), persisting at L30 (p=0.007)."
+    caveats: "Tested at stride 6 (9 layers) on L4 in bf16; missing_object (+0.003) and unspoken_secret (+0.006) remain weak in the raw base model."
+    paper_slug: "absentials"
+    source_data: "research/narrative/results/absential_v2/g9b_base/results.json"
+    source_note: "research/narrative/notes/absential_v2_scaling_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b"
+
+  # ---------------------------------------------------------------------------
+  # google/gemma-2-27b-it
+  # ---------------------------------------------------------------------------
+  - id: "g27b-l16-l24-absential-circuit"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "linear_direction"
+    location: "L16–L24 · Residual Stream (bridge span & token -1) + L37–L45 Setup Attention"
+    name: "Scaled Absential Circuit & Late Setup-Attention Retrieval"
+    summary: "At 27B, behavioral absential pull climbs to +0.2330 (21/24, all 3 authors individually p<0.05) while topic carryover drops to +0.6696 (34.8% ratio, 10x higher than 2B base). Internally, L24 reaches 100% LOTO/LOAO with +0.413 cosine, L16 shows cross-story wrong_item transfer, and L24 causally implants and erases across the bridge span — plus single-token (-1) erasure."
+    evidence_status: "causal"
+    key_numbers: "Gate 0 PASS (Δ_abs +0.2330, 21/24, exact p=0.000135; Fable +0.359 p=0.004, Gemini +0.194 p=0.047, Astra +0.146 p=0.031; Δ_topic +0.6696). Stage 2 L24: 100% LOTO/LOAO, peak LOAO cos +0.413 (p_perm=0.005); late setup attention L37–L45 (15/46 layers p<0.05, L43 p=0.0002). Stage 3 bridge-span: L8 entity-specific (+0.0126, tr-wi p=0.006); L16 domain-general (wrong_item +0.0141, wi-rnd p=0.012; same_item +0.0239, tr-rnd p=0.035); L24 peak implant +0.0285 (+12.2%, tr-pt p<0.001, tr-rnd p=0.002, tr-wi p=0.006) & erase -0.0209 (tr-pt p=0.008, tr-rnd p=0.039); L24 token -1 erase -0.0100 (tr-pt p=0.020, tr-rnd p=0.046)."
+    caveats: "Executed via double-quantized nf4 weights with native bf16 embeddings/residuals/compute on Colab L4 (Colab A100 provisioned 40 GB and OOM'd on 54.4 GB bf16 weights; G4/H100 returned HTTP 503), at coarse stride 8 (skipping L20). Single-layer recovery fraction (12.2%) is lower than 9B (32.7%), consistent with strong late-layer L37–L45 direct setup attention; unspoken_secret crosses positive (+0.015, 4/6) but remains non-significant."
+    paper_slug: "absentials"
+    source_data: "research/narrative/results/absential_v2/g27b_it/results.json"
+    source_note: "research/narrative/notes/absential_v2_scaling_result.md"
+    external_url: "https://huggingface.co/google/gemma-2-27b-it"
+
   # ---------------------------------------------------------------------------
   # Qwen/Qwen3-8B
   # ---------------------------------------------------------------------------
@@ -253,7 +345,7 @@ entries:
     summary: "At the end of an unrelated mundane bridge paragraph, Layer 16 self-attention looks back reliably more toward the opening story setup when an earlier hazard, object, debt, or secret is still unresolved than when it was cleanly resolved."
     evidence_status: "correlational"
     key_numbers: "Gemma-2-2B base L16: live 0.1426 vs resolved 0.1246 (+0.0180 total attention, two-sided p=0.0005; per-token p=0.0002). Gemma-2-2B-it L16: live 0.0800 vs resolved 0.0691 (+0.0110, p=0.0028; per-token p=0.0055). All 24 items share byte-identical neutral bridges."
-    caveats: "Correlational eager-attention readout on the small 2B baseline (where overall behavioral Gate 0 fails); head-level causal ablation awaits the 9B and 27B scaling runs."
+    caveats: "Correlational eager-attention readout on the small 2B baseline (where overall behavioral Gate 0 fails); replicated across 22/24 mid-to-late layers at 9B-it (g9b-l17-l40-live-setup-attention) and L37–L45 at 27B-it."
     paper_slug: "absentials"
     source_data:
       - "research/narrative/results/absential_v2/g2b_base/results.json"
@@ -270,7 +362,7 @@ entries:
     summary: "Even before a small 2B model consistently acts on subtle social secrets in its continuations, its mid-to-late residual stream already encodes whether an earlier narrative thread is open or closed, completely distinct from simple topic memory."
     evidence_status: "correlational"
     key_numbers: "L14–L24 paired accuracy: 91.7–95.8% LOTO & LOAO on 2B base (mean 92.8%; peaking 96–100% across L6–L26) and 87.5–95.8% LOTO / 83.3–100.0% LOAO on 2B-it (p_perm=0.005 vs 200-flip null; L0 = 50% / 0.0 diff). Topic-carryover vector scores at/below chance (25–50%, cos -0.06 to -0.25). Bridge-span causal patching at L14–L16 recovers 19–44% of Δ_abs."
-    caveats: "Single-token (-1) causal transplant is inert at 2B despite ~96–100% linear decodability, and behavioral Gate 0 fails overall at 2B (physical clues 11/12 active; social debts/secrets 6/12 flat). Scaling tests on 9B and 27B are underway."
+    caveats: "Single-token (-1) causal transplant is inert at 2B despite ~96–100% linear decodability, and behavioral Gate 0 fails overall at 2B (physical clues 11/12 active; social debts/secrets 6/12 flat). At 9B (base & -it) and 27B-it, Gate 0 passes decisively and the state splits into causal entity-specific + domain-general circuits."
     paper_slug: "absentials"
     source_data:
       - "research/narrative/results/absential_v2/g2b_it/results.json"

@@ -182,3 +182,25 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "Active Scaling Study",
     ):
         assert needle in papers_html, f"Expected {needle!r} on papers/index.html"
+
+    # Verify Absential v2 2B -> 9B -> 27B scaling findings & catalog entries
+    abs_story = (out / "papers" / "absentials" / "index.html").read_text()
+    for needle in ("Gemma-2-9B (raw base)", "Gemma-2-27B", "21 of 24", "34.8%"):
+        assert needle in abs_story, f"Expected {needle!r} in absentials story"
+    abs_tech = (out / "papers" / "absentials" / "technical" / "index.html").read_text()
+    for needle in (
+        "absential_v2_scaling_result.md",
+        "g9b_it/results.json",
+        "g9b_base/results.json",
+        "g27b_it/results.json",
+        "+0.233",
+        "+0.413",
+    ):
+        assert needle in abs_tech, f"Expected {needle!r} in absentials technical deep-cut"
+    for needle in (
+        "g9b-l16-l20-entity-absential-circuit",
+        "g9b-l24-l36-domain-general-tension",
+        "g9b-base-l18-l24-absential-split",
+        "g27b-l16-l24-absential-circuit",
+    ):
+        assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"

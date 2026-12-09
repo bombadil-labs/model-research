@@ -78,10 +78,19 @@ what you resolved will report a line closed while its open problems run to a pag
 
 ## Conventions
 
-Integrate finished work to `origin` by pull request. Record negatives and confounds with the same
-care as positives; **retraction is a first-class operation** — withdraw in place, where the claim
-was made, with what replaced it. Name the models that produced a result — checkpoint and revision —
-in its committed artifacts; a result without its model is not reproducible.
+Integrate finished work to `origin` by pull request. Check and merge PRs via `gh api` REST
+endpoints (e.g. `gh api repos/<owner>/<repo>/pulls/<n>`, `gh api -X PUT .../pulls/<n>/merge`)
+rather than `gh pr view --json statusCheckRollup`, which can hang on GraphQL in non-TTY shells.
+Record negatives and confounds with the same care as positives; **retraction is a first-class
+operation** — withdraw in place, where the claim was made, with what replaced it. Name the models
+that produced a result — checkpoint and revision — in its committed artifacts; a result without its
+model is not reproducible.
+
+**Standing Catalog-Update Rule:** Every PR that produces verified positive findings, causal
+interventions, SAE features, or informative negative contrasts on any model **must** update
+`research/catalog.yaml` (adding the model under `models:` if new, and appending verified circuit /
+feature entries under `entries:`) and pass `pytest tests/lsx/test_catalog.py tests/lsx/test_build_pages.py`
+and `python scripts/build_pages.py --out site` before merging.
 
 Agents must not edit another line's `README.md`, `VISION.md`, `WRITEUP.md`, `ALGEBRA.md`, or any
 `docs/EXPERIMENTS.md` without being asked.
