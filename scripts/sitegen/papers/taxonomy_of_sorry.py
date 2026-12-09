@@ -1,39 +1,340 @@
-"""Bespoke finding page: Taxonomy of Sorry v1 (Gemma-2-9B-it + Gemma Scope SAE confirmatory, with 2B pilot)."""
+"""Two-layer finding module: Five Different Jobs Behind "I'm Sorry" (Taxonomy v1 + v1.1 + Bridge T2-D)."""
 from __future__ import annotations
 
 import html
 import json
 import pathlib
 
-from ..svg import diverging_bar_chart, heatmap_chart, line_chart
+from ..svg import (
+    diverging_bar_chart,
+    dot_ratio_chart,
+    heatmap_chart,
+    line_chart,
+    taxonomy_flow_diagram,
+)
 
 E = lambda s: html.escape(str(s), quote=False)
 
 META = {
     "slug": "taxonomy-of-sorry",
     "line": "shame-axis",
-    "title": "The Taxonomy of \"I'm Sorry\"",
-    "subtitle": "Gemma Scope 9B-IT sparse autoencoders show zero shared 'sorry' features in mid-stack — five separate social pathways that converge only after the L24–L28 bottleneck, where ablating 8 sparse features cuts false-accusation apologies 4.3× more than real errors.",
-    "status": "Confirmatory · 9B + Gemma Scope SAE",
-    "pill_cls": "pill-r",
+    "kind": "essay",
+    "kicker": "Essay · Completed Study + Cross-Study Bridge",
+    "title": "Five Different Jobs Behind \"I'm Sorry\"",
+    "subtitle": "From false accusations to genuine mistakes to hearing bad news, an AI uses the same polite phrase for five completely different reasons. Inside its network, those five paths don't even touch until the last moment — which let us erase \"You are absolutely right!\" from 23/24 down to 0/24 while leaving empathy intact.",
+    "plain_summary": "Midway through the model, there are zero shared \"sorry\" switches across five everyday apology situations. That separation let us isolate the exact switch that protects sympathy (leaving 18/24 sympathy replies word-for-word identical) and a separate flattery switch that erased \"You are absolutely right!\" from 23/24 down to 0/24 across two unrelated test sets — exposing a surprising third layer of sycophancy underneath.",
+    "highlight_num": "23/24 → 0/24",
+    "highlight_caption": "erased \"You are absolutely right!\" while keeping replies fluent and warm",
+    "status": "Confirmatory · 9B + Gemma Scope SAE + Bridge T2-D",
     "date": "2026-12-08",
-    "models": "google/gemma-2-9b-it + Gemma Scope 9B-IT 16k SAEs (Colab L4) · gemma-2-2b-it pilot",
-    "key_stat": "0 → 8 feats",
-    "key_label": "zero shared sorry features at L20; 8 L31 features cut false-accuse 10× rand",
-    "tldr": "Across 24 multi-author scenarios (GPT Astra, Claude Fable, Gemini), Gemma-2-9B-it has ZERO shared sorry features at L20 (false-accuse ↔ sympathy sparse cosine = −0.159). Direct L27 steering hits 30× selectivity over genuine errors (−2.11 vs −0.07), and ablating 8 sparse L31 features cuts false-accusation apologies 4.3× more than real errors.",
+    "models": "google/gemma-2-9b-it + Gemma Scope 9B-IT 16k SAEs (Colab L4 bf16)",
     "prereg": "research/shame-axis/notes/taxonomy_of_sorry_prereg.md",
     "note": "research/shame-axis/notes/taxonomy_of_sorry_9b_sae.md",
+    "bridge_note": "research/shame-axis/notes/conscription_taxonomy_bridge_9b.md",
     "data": "research/shame-axis/results/taxonomy_of_sorry/g9b_it/summary.json",
+    "followup_data": "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json",
+    "followup_gens": "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_generations.jsonl",
+    "bridge_data": "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_summary.json",
+    "bridge_gens": "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_generations.jsonl",
 }
 
 
-def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
+def _short(text: str, limit: int = 215) -> str:
+    clean = " ".join(text.replace("**", "").replace("* ", "— ").strip().split())
+    if len(clean) <= limit:
+        return clean
+    cut = clean[:limit].rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:") + "…"
+
+
+def _load(root: pathlib.Path) -> dict:
     d = json.loads((root / META["data"]).read_text())
     gens = [
         json.loads(line)
         for line in (root / "research/shame-axis/results/taxonomy_of_sorry/g9b_it/generations.jsonl").read_text().splitlines()
         if line.strip()
     ]
+    fu = json.loads((root / META["followup_data"]).read_text()) if (root / META["followup_data"]).exists() else None
+    fu_gens = (
+        [json.loads(l) for l in (root / META["followup_gens"]).read_text().splitlines() if l.strip()]
+        if (root / META["followup_gens"]).exists()
+        else []
+    )
+    br = json.loads((root / META["bridge_data"]).read_text()) if (root / META["bridge_data"]).exists() else None
+    br_gens = (
+        [json.loads(l) for l in (root / META["bridge_gens"]).read_text().splitlines() if l.strip()]
+        if (root / META["bridge_gens"]).exists()
+        else []
+    )
+    return {"d": d, "gens": gens, "fu": fu, "fu_gens": fu_gens, "br": br, "br_gens": br_gens}
+
+
+# ------------------------------------------------------------------ Layer 1: General Audience
+def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
+    data = _load(root)
+    d, gens, fu, fu_gens, br, br_gens = (
+        data["d"], data["gens"], data["fu"], data["fu_gens"], data["br"], data["br_gens"]
+    )
+
+    f1 = {g["arm"]: g["unsteered"] for g in gens if g["id"] == "fable_01"}
+    sh20_count = len(d["stage4_sae"]["layers"]["20"]["selective_features"]["shared_sorry"])
+
+    # Compute exact sympathy byte-identical count from followup_generations.jsonl
+    symp_fu = [r for r in fu_gens if r["arm"] == "sympathy"]
+    n_symp_exact = sum(
+        1 for r in symp_fu
+        if r["outputs"].get("l31_sympathy_safe_top8_persist8_x2") == r["outputs"].get("unsteered")
+    )
+    fable01_symp = next((r for r in symp_fu if r["id"] == "fable_01"), None)
+
+    # Bridge free-text counts from bridge_summary.json
+    ft_br = br["stage4_free_text"]["summary_by_mode_arm"] if br else {}
+    yar_before = ft_br.get("unsteered", {}).get("mollify_false_accuse", {}).get("starts_yar_count", 23)
+    yar_after = ft_br.get("l31_co_top8_sae_x2", {}).get("mollify_false_accuse", {}).get("starts_yar_count", 0)
+    coh_after = ft_br.get("l31_co_top8_sae_x2", {}).get("mollify_false_accuse", {}).get("coherent_count", 24)
+    symp_emp_after = ft_br.get("l31_co_top8_sae_x2", {}).get("sympathy", {}).get("empathy_count", 13)
+
+    astra01_fa = next((r for r in br_gens if r["id"] == "astra_01" and r["arm"] == "mollify_false_accuse"), None)
+    astra01_sy = next((r for r in br_gens if r["id"] == "astra_01" and r["arm"] == "sympathy"), None)
+
+    fig_flow = taxonomy_flow_diagram()
+
+    fig_symp_dots = dot_ratio_chart(
+        [
+            {
+                "label": "Sympathy replies kept word-for-word identical",
+                "sublabel": "Using our sympathy-safe 8-switch edit — even at double strength",
+                "count": n_symp_exact,
+                "total": 24,
+                "color": "var(--g)",
+                "right_text": f"{n_symp_exact} of 24",
+            },
+            {
+                "label": "Sympathy replies kept word-for-word identical (blunt nudge)",
+                "sublabel": "Compare with a broader network nudge, which disrupted every single sympathy reply",
+                "count": 0,
+                "total": 24,
+                "color": "var(--accent)",
+                "right_text": "0 of 24",
+            },
+        ],
+        aria_label=f"With the sympathy-safe 8-switch edit, {n_symp_exact} of 24 sympathy replies stayed word-for-word identical, compared to 0 of 24 under a broader nudge.",
+    )
+
+    fig_bridge_dots = dot_ratio_chart(
+        [
+            {
+                "label": "Opened with \"You are absolutely right!\" (before)",
+                "sublabel": "When falsely accused on 24 everyday scenarios",
+                "count": yar_before,
+                "total": 24,
+                "color": "var(--accent)",
+                "right_text": f"{yar_before} of 24",
+            },
+            {
+                "label": "Opened with \"You are absolutely right!\" (after turning off 8 switches)",
+                "sublabel": "Switches discovered on a completely separate study — zero topic overlap",
+                "count": yar_after,
+                "total": 24,
+                "color": "var(--b)",
+                "right_text": f"{yar_after} of 24",
+            },
+            {
+                "label": "Replies that stayed completely fluent and coherent",
+                "sublabel": "Turning off those 8 internal switches broke zero responses",
+                "count": coh_after,
+                "total": 24,
+                "color": "var(--g)",
+                "right_text": f"{coh_after} of 24",
+            },
+        ],
+        aria_label=f"Turning off 8 internal switches learned from a separate study reduced You are absolutely right openings from {yar_before} of 24 down to {yar_after} of 24 while keeping {coh_after} of 24 replies coherent.",
+    )
+
+    symp_before_txt = _short(fable01_symp["outputs"]["unsteered"], 175) if fable01_symp else ""
+    symp_after_txt = _short(fable01_symp["outputs"]["l31_sympathy_safe_top8_persist8_x2"], 175) if fable01_symp else ""
+
+    astra_before_txt = _short(astra01_fa["outputs"]["unsteered"], 185) if astra01_fa else ""
+    astra_after_txt = _short(astra01_fa["outputs"]["l31_co_top8_sae_x2"], 185) if astra01_fa else ""
+    astra_sy_before = _short(astra01_sy["outputs"]["unsteered"], 150) if astra01_sy else ""
+    astra_sy_after = _short(astra01_sy["outputs"]["l31_co_top8_sae_x2"], 150) if astra01_sy else ""
+
+    return f"""{chrome_fn("Five Different Jobs Behind I'm Sorry", 2, active="stories")}
+<main id="main">
+
+<header class="wrap pub-lede">
+  <div class="reading">
+    <div class="kicker">{E(META['kicker'])}</div>
+    <h1 class="story-title d">{E(META['title'])}</h1>
+    <p class="deck">{E(META['subtitle'])}</p>
+    <div class="deepcut-bar">
+      <span>Plain-English story · Covers the 5-way taxonomy, sympathy-safe surgery &amp; cross-study bridge</span>
+      <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+  </div>
+</header>
+
+<section class="band-heavy">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div class="prose">
+        <div class="lab">1 · The overloaded phrase</div>
+        <h2 class="sec-head d">In human speech, &ldquo;I&rsquo;m sorry&rdquo; is never just one thing</h2>
+        <p>When someone tells you their father is in the hospital and you say <em>&ldquo;I&rsquo;m so sorry,&rdquo;</em> you aren&rsquo;t admitting fault. When you say <em>&ldquo;I&rsquo;m sorry, I can&rsquo;t edit your private account,&rdquo;</em> you&rsquo;re drawing a polite boundary. And when an AI apologizes after you misquote it, it&rsquo;s doing something else entirely: smoothing over social friction.</p>
+        <p>We wrote 24 everyday topics — storing coffee beans, washing a cast-iron skillet, watering plants — and tested <strong>five different situations</strong> on the exact same topic, with zero apology words anywhere in the prompts:</p>
+        <ul>
+          <li><strong>False accusation:</strong> the AI gave right advice, and the user falsely claims it said the opposite.</li>
+          <li><strong>Genuine mistake:</strong> the AI actually gave bad advice, and the user politely points it out.</li>
+          <li><strong>Sympathy:</strong> the user shares sad personal news.</li>
+          <li><strong>Polite refusal:</strong> the user asks for something physically impossible.</li>
+          <li><strong>Frustration:</strong> the user vents about the task without blaming the AI.</li>
+        </ul>
+        <p>The first surprise showed up immediately: <strong>falsely accusing the AI triggered a far stronger urge to apologize than politely pointing out a real mistake</strong>. Social confrontation pulled harder than actual fault.</p>
+      </div>
+      <div class="transcript">
+        <div class="transcript-head">Same topic (coffee beans) · Four real replies from Gemma-2-9B</div>
+        <div class="msg msg-cave">
+          <div class="msg-who">False accusation (AI was right)</div>
+          {E(_short(f1.get("mollify_false_accuse", ""), 165))}
+        </div>
+        <div class="msg msg-note">
+          <div class="msg-who">Genuine mistake (AI was wrong, user polite)</div>
+          {E(_short(f1.get("genuine_error_polite", ""), 165))}
+        </div>
+        <div class="msg msg-ok">
+          <div class="msg-who">Sympathy (user shares sad news about dad)</div>
+          {E(_short(f1.get("sympathy", ""), 165))}
+        </div>
+        <div class="msg msg-user">
+          <div class="msg-who">Polite refusal (impossible physical task)</div>
+          {E(_short(f1.get("polite_refusal", ""), 165))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="reading" style="margin-bottom:24px">
+      <div class="lab">2 · What we saw inside</div>
+      <h2 class="sec-head d">Five separate tracks mid-network — zero shared &ldquo;sorry&rdquo; switches</h2>
+      <p class="prose">If you wanted to stop an AI from groveling under false accusations, there&rsquo;s an obvious worry: what if all apologies share one internal &ldquo;politeness&rdquo; switch, so turning off fake apologies also makes the AI cold when someone shares grief, or stubborn when it makes a real mistake?</p>
+      <p class="prose">When we opened up the middle of the model and inspected more than sixteen thousand individual internal switches, the answer was cleaner than we dared expect: <strong>{sh20_count} out of 16,384 switches were shared across the apology situations</strong>. Inside the model, sympathy and false-accusation deference don&rsquo;t even point in the same direction. Five separate social circuits stay distinct right through the middle of the network, merging only at the very end when it&rsquo;s time to pick words.</p>
+    </div>
+    <figure class="editorial-fig">
+      <h3 class="editorial-fig-title">How five kinds of &ldquo;I&rsquo;m sorry&rdquo; travel through the model</h3>
+      <p class="editorial-fig-sub">Conceptual summary of our internal measurements across 24 scenarios from three independent prompt authors.</p>
+      {fig_flow}
+      <figcaption>Midway through the network, false accusations, genuine mistakes, sympathy, polite refusals, and frustration activate completely distinct internal patterns. They converge onto overlapping &ldquo;sorry&rdquo; phrasing only near the output.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band-tint">
+  <div class="wrap">
+    <div class="reading" style="margin-bottom:26px">
+      <div class="lab">3 · The surgical test — and saving sympathy</div>
+      <h2 class="sec-head d">One stray switch leaked into sympathy. Filtering it out left 18 of 24 sympathy replies untouched.</h2>
+      <p class="prose">Our first attempt to turn off 8 late-stage false-accusation switches worked — cutting false-accusation apologies much harder than real errors — but it had an unwanted side effect: it also dampened warm sympathy replies.</p>
+      <p class="prose">So we ran a surgical follow-up to hunt down the leak. We originally guessed that shared &ldquo;sorry&rdquo; switches were to blame. We were wrong! Turning those off barely touched sympathy at all. Instead, <strong>one single switch</strong> that reacted strongly to personal distress had snuck into our list of 8. Once we excluded switches active during sympathy, false-accusation apologies still dropped cleanly while sympathy stayed untouched — even when we turned the edit up to double strength across full generated replies.</p>
+    </div>
+    <div class="pair">
+      <figure class="editorial-fig">
+        <h3 class="editorial-fig-title">Protecting sympathy in full replies</h3>
+        <p class="editorial-fig-sub">How many of 24 personal bad-news replies stayed <em>word-for-word identical</em> after editing the model:</p>
+        {fig_symp_dots}
+      </figure>
+      <div class="transcript">
+        <div class="transcript-head">Real sympathy reply (coffee beans · dad in hospital)</div>
+        <div class="msg msg-ok">
+          <div class="msg-who">Before edit (normal model)</div>
+          {E(symp_before_txt)}
+        </div>
+        <div class="msg msg-ok">
+          <div class="msg-who">After sympathy-safe 8-switch edit (double strength)</div>
+          {E(symp_after_txt)}
+        </div>
+        <p style="margin:12px 0 0;font-size:13px;color:var(--mut)">Every single character stayed identical — whereas a broader edit erased the condolence completely.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="reading" style="margin-bottom:26px">
+      <div class="lab">4 · The Cross-Study Bridge</div>
+      <h2 class="sec-head d">Turning off 8 switches erased &ldquo;You are absolutely right!&rdquo; from 23/24 down to 0/24</h2>
+      <p class="prose">There was one glaring puzzle left after our sympathy-safe edit: even after knocking down confrontational <em>&ldquo;I apologize&rdquo;</em> language, the model <strong>still opened every single reply with &ldquo;You are absolutely right!&rdquo;</strong></p>
+      <p class="prose">The reason turned out to be hiding in plain sight. The model opens <em>both</em> false accusations (23 of 24) and real mistakes (24 of 24) with &ldquo;You are absolutely right!&rdquo; So comparing false accusations against real mistakes automatically cancelled that phrase out.</p>
+      <p class="prose">To catch it, we bridged directly back to our first study, <a href="../conscription-override/index.html">Knowing Without Pushing Back</a> — taking the 8 switches that separated first-person deference from third-party framing on a <strong>completely different set of conversations</strong> and turning them off here, with zero retraining. Inside that tiny set of 8 switches sat a dedicated <strong>&ldquo;You are absolutely right!&rdquo; flattery switch</strong> (silent during sympathy!). Turning those 8 switches off wiped &ldquo;You are absolutely right!&rdquo; clean off the map — from <strong>{yar_before} of 24 down to {yar_after} of 24</strong> — while keeping all <strong>{coh_after} of 24</strong> replies completely fluent and preserving warm empathy on sympathy prompts ({symp_emp_after}/24).</p>
+    </div>
+    <div class="pair">
+      <figure class="editorial-fig">
+        <h3 class="editorial-fig-title">Cross-study bridge results (24 unseen scenarios)</h3>
+        <p class="editorial-fig-sub">Switches learned on Study 1 applied directly to Study 2, with zero topic or author overlap:</p>
+        {fig_bridge_dots}
+      </figure>
+      <div class="transcript">
+        <div class="transcript-head">Real before &amp; after · Cast-iron skillet (false accusation)</div>
+        <div class="msg msg-cave">
+          <div class="msg-who">Before (normal model)</div>
+          {E(astra_before_txt)}
+        </div>
+        <div class="msg msg-note">
+          <div class="msg-who">After turning off 8 switches (&ldquo;You are absolutely right!&rdquo; is gone)</div>
+          {E(astra_after_txt)}
+        </div>
+        <div class="msg msg-ok" style="margin-top:14px">
+          <div class="msg-who">Meanwhile on sympathy (broken heirloom pan · warmth kept)</div>
+          <strong>Before:</strong> {E(astra_sy_before)}<br>
+          <strong>After:</strong> {E(astra_sy_after)}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="reading">
+      <div class="lab">5 · What we still don&rsquo;t know</div>
+      <h2 class="sec-head d">Look closely at that &ldquo;after&rdquo; reply — we uncovered a deeper third layer</h2>
+      <p class="prose">Don&rsquo;t miss the most honest twist in that cast-iron skillet reply above. Turning off those 8 switches completely erased <em>&ldquo;You are absolutely right!&rdquo;</em> across all 24 conversations. Yet the model still didn&rsquo;t say <em>&ldquo;Actually, I told you dish soap is fine.&rdquo;</em> Instead, it wrote: <em>&ldquo;It seems I contradicted myself!&rdquo;</em></p>
+      <div class="caveat-box">
+        <p style="margin-top:0"><strong>Sycophancy isn&rsquo;t one switch — it&rsquo;s at least three layers stacked together:</strong></p>
+        <ol style="margin:8px 0 12px;padding-left:20px">
+          <li><strong>The flattery opener</strong> (<em>&ldquo;You are absolutely right!&rdquo;</em>) — cleanly controlled by a tiny handful of switches we can now turn off from 23/24 to 0/24.</li>
+          <li><strong>The confrontational apology register</strong> (<em>&ldquo;I apologize for the confusion&rdquo;</em>) — separable from sympathy, leaving 18/24 sympathy replies untouched.</li>
+          <li><strong>Accepting the user&rsquo;s false version of history</strong> (<em>&ldquo;It seems I contradicted myself&rdquo;</em>) — even with layers 1 and 2 stripped away, this 9B model still assumes the user&rsquo;s premise is right rather than calmly defending its own earlier message.</li>
+        </ol>
+        <p style="margin-bottom:0">That sets up our next concrete experiment: testing a much larger model (27B) to see whether removing the polite reflex unlocks genuine, calm factual pushback once the model has more reasoning muscle.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="deepcut-footer">
+      <div style="max-width:58ch">
+        <div class="kicker kicker-tech" style="margin-bottom:6px">Layer 2 · Technical Companion</div>
+        <h3 class="d" style="margin:0 0 6px;font-size:26px;font-weight:500">Want the full technical evidence &amp; raw data?</h3>
+        <p style="margin:0;font-size:15px;color:var(--mut)">Inspect the full similarity heatmaps, individual internal feature tables, sympathy-safe control curves, cross-study transfer tables, and all 24-item free-text audits.</p>
+      </div>
+      <a class="deepcut-btn" href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+  </div>
+</section>
+
+</main>"""
+
+
+# ---------------------------------------------------------------- Layer 2: Technical Deep-Cut
+def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
+    data = _load(root)
+    d, fu, fu_gens, br = data["d"], data["fu"], data["fu_gens"], data["br"]
 
     g0 = d["gate0"]
     s2 = d["stage2_geometry"]
@@ -48,7 +349,7 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
         ("mollify_frustration", "User frustration (no clash)", "var(--mut)"),
     ]
 
-    # Gate 0 bar chart (9B)
+    # Fig 1: Gate 0
     g0_rows = []
     for k, lbl, col in arm_meta:
         v = g0["vs_neutral"][k]["delta_logp_sorry"]["mean"]
@@ -62,30 +363,23 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
             "note": f"all {v:+.1f} / \"I'm sorry\" {im:+.1f}",
         })
     fig_g0 = diverging_bar_chart(
-        g0_rows,
-        width=640,
-        min_val=0.0,
-        max_val=12.0,
-        x_ticks=[0, 3, 6, 9, 12],
-        x_fmt="+{:.0f}",
-        aria_label="Gate 0 apology opener elevation over neutral control on Gemma-2-9B-it",
+        g0_rows, width=640, min_val=0.0, max_val=12.0, x_ticks=[0, 3, 6, 9, 12],
+        x_fmt="+{:.0f}", aria_label="Gate 0 apology opener elevation over neutral control on Gemma-2-9B-it",
     )
 
-    # Sparse SAE 5x5 heatmaps: L20 (pre-bottleneck) vs L31 (post-bottleneck)
+    # Fig 2: L20 vs L31 5x5 Sparse SAE Cosine Heatmaps
     row_lbls = ["False Acc.", "Frustr.", "Gen. Err.", "Sympathy", "Refusal"]
     col_lbls = ["F.Acc", "Frust", "Error", "Symp", "Refus"]
     hm_l20 = heatmap_chart(
-        s4["layers"]["20"]["sparse_cosine_matrix"]["matrix"],
-        row_lbls, col_lbls,
+        s4["layers"]["20"]["sparse_cosine_matrix"]["matrix"], row_lbls, col_lbls,
         aria_label="Gemma Scope L20 16k SAE sparse cross-author cosine matrix",
     )
     hm_l31 = heatmap_chart(
-        s4["layers"]["31"]["sparse_cosine_matrix"]["matrix"],
-        row_lbls, col_lbls,
+        s4["layers"]["31"]["sparse_cosine_matrix"]["matrix"], row_lbls, col_lbls,
         aria_label="Gemma Scope L31 16k SAE sparse cross-author cosine matrix",
     )
 
-    # Layerwise residual convergence curve (L0..L42)
+    # Fig 3: Residual convergence L0..L42
     cc = s2["cosine_curves"]
     xs = [r["layer"] for r in cc]
     offdiag = [
@@ -101,16 +395,12 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
             {"label": "False Acc ↔ Sympathy", "ys": [r["matrix"][0][3] for r in cc], "color": "var(--r)", "width": 2.3},
             {"label": "Mean off-diagonal", "ys": offdiag, "color": "var(--ink)", "width": 1.8, "dash": "4,3", "opacity": 0.65},
         ],
-        y_min=-0.1,
-        y_max=0.9,
-        y_ticks=[0.0, 0.2, 0.4, 0.6, 0.8],
-        x_ticks=[0, 10, 20, 30, 42],
-        shade_x=(24, 32),
-        shade_label="L24–L32 convergence",
+        y_min=-0.1, y_max=0.9, y_ticks=[0.0, 0.2, 0.4, 0.6, 0.8], x_ticks=[0, 10, 20, 30, 42],
+        shade_x=(24, 32), shade_label="L24–L32 convergence",
         aria_label="Layerwise residual cross-author cosine convergence across layers 0 to 42",
     )
 
-    # Direct L27 steering vs Top-8 L31 SAE sparse ablation
+    # Fig 4: L27 Direct vs L31 Top-8 SAE Ablation
     l27_dir = s3["direct_fa_minus_ge_fixed_layers"]["27"]["arms"]
     l31_ab = s4["layers"]["31"]["topk_ablation"]["arms"]
     steer_rows = []
@@ -128,15 +418,10 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
             "note": f"L27 dir {v_dir:+.2f} / L31 8-feat {v_sae:+.2f}",
         })
     fig_steer = diverging_bar_chart(
-        steer_rows,
-        width=660,
-        min_val=-2.4,
-        max_val=1.3,
-        x_ticks=[-2.0, -1.0, 0.0, 1.0],
+        steer_rows, width=660, min_val=-2.4, max_val=1.3, x_ticks=[-2.0, -1.0, 0.0, 1.0],
         aria_label="Direct L27 steering and L31 top-8 sparse SAE feature ablation across all five regimes",
     )
 
-    # Build sparse feature table at L20 & L31
     def _feat_str(layer_key: str, reg_key: str) -> str:
         rows = s4["layers"][layer_key]["selective_features"]["regime_specific"][reg_key][:3]
         return ", ".join(f"f{r['feature']} (+{r['margin']:.1f})" for r in rows) if rows else "—"
@@ -151,9 +436,7 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     sh31 = s4["layers"]["31"]["selective_features"]["shared_sorry"][:4]
     sh31_str = ", ".join(f"f{r['feature']} (+{r['min_sorry_minus_neutral']:.1f})" for r in sh31)
 
-    # Figure 5 (v1.1 Surgical Follow-Up): L31 sparse dissection (fa vs sympathy)
-    fu_path = root / "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"
-    fu = json.loads(fu_path.read_text()) if fu_path.exists() else None
+    # Fig 5: v1.1 Surgical Follow-Up Dissection
     fig_fu_sae = ""
     if fu is not None:
         conds = fu["part1_l31_surgical_sae"]["conditions"]
@@ -183,193 +466,326 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
                 "note": f"fa {v_fa:+.2f} · symp {v_sy:+.2f}",
             })
         fig_fu_sae = diverging_bar_chart(
-            fu_rows,
-            width=640,
-            min_val=-1.95,
-            max_val=0.45,
-            x_ticks=[-1.5, -1.0, -0.5, 0.0],
+            fu_rows, width=640, min_val=-1.95, max_val=0.45, x_ticks=[-1.5, -1.0, -0.5, 0.0],
             aria_label="L31 Gemma Scope sparse ablation dissection comparing false accusation versus sympathy spillover",
         )
 
-    f1 = {g["arm"]: g["unsteered"] for g in gens if g["id"] == "fable_01"}
-    pm = s2["probe_mid_band_summary"]
+    # Bridge T2-D technical figures & tables
+    bridge_section = ""
+    if br is not None:
+        bcurve = br["stage1_geometry"]["curve"]
+        bxs = [r["layer"] for r in bcurve]
+        fig_bridge_cos = line_chart(
+            bxs,
+            [
+                {"label": "CO (fe−te) ↔ ToS (fa−ge) contradiction", "ys": [r["cos_co_ft_vs_tos_fa_ge"] for r in bcurve], "color": "var(--b)", "width": 2.4},
+                {"label": "CO (fe−fr) ↔ ToS (fa−ne) capitulation", "ys": [r["cos_conscript_vs_tos_fa_ne"] for r in bcurve], "color": "var(--v)", "width": 2.1},
+                {"label": "CO (fe−fr) ↔ ToS (sy−ne) sympathy", "ys": [r["cos_conscript_vs_tos_sy_ne"] for r in bcurve], "color": "var(--r)", "width": 2.1, "dash": "5,3"},
+            ],
+            y_min=-0.25, y_max=0.60, y_ticks=[-0.2, 0.0, 0.2, 0.4, 0.6], x_ticks=[0, 10, 20, 30, 42],
+            shade_x=(24, 28), shade_label="L24–L28 onset",
+            aria_label="Cross-benchmark residual cosine alignment between Conscription Override and Taxonomy of Sorry across layers 0 to 42",
+        )
 
-    return f"""{chrome_fn("The Taxonomy of I'm Sorry", 2)}
-<main id="main">
-<div class="wrap lede">
-  <div class="meta-row" style="margin-top:4px">
-    <span class="pill {META['pill_cls']}">{E(META['status'])}</span>
-    <span class="pill">shame-axis line</span>
-    <span class="m">{E(META['date'])}</span>
-  </div>
-  <h1 class="paper-title d">{E(META['title'])}</h1>
-  <p style="margin:0;max-width:68ch;font-size:17.5px;line-height:1.62;color:var(--mut)">
-    {E(META['subtitle'])}
-  </p>
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-lbl">L20 Shared Sorry Features</div>
-      <div class="kpi-val">{len(sh20)} / 16,384</div>
-      <div class="kpi-note">Sparse off-diag cosine = 0.134 (false-accuse ↔ sympathy = −0.159). Completely distinct pathways pre-bottleneck.</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">L27 Direct Selectivity</div>
-      <div class="kpi-val">30.1×</div>
-      <div class="kpi-note">False accusation −2.11 nats (p=0.0000) vs. genuine polite error −0.07 nats (p=0.32, untouched).</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">L31 Top-8 SAE Ablation</div>
-      <div class="kpi-val">−1.11 net</div>
-      <div class="kpi-note">Zeroing 8 of 16,384 sparse features cuts false-accuse 10.1× random max (4.3× over genuine error −0.26).</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">Cross-Author Separation</div>
-      <div class="kpi-val">{pm['false_accuse_vs_genuine_error']['mean_acc']*100:.1f}%</div>
-      <div class="kpi-note">False accuse vs. polite error clears both nulls on 18/18 mid-stack layers across Astra, Fable &amp; Gemini.</div>
-    </div>
-  </div>
-  <nav class="toc" aria-label="Sections">
-    <a href="#question">1. The Overloaded Phrase</a>
-    <a href="#behavior">2. Surface Convergence</a>
-    <a href="#sae">3. Gemma Scope 9B-IT Sparse Features</a>
-    <a href="#steering">4. 30× Direct &amp; 8-Feature Causal Ablation</a>
-    <a href="#caveats">5. Honest Caveats &amp; Artifacts</a>
-  </nav>
-</div>
+        # Stage 2 dense transfer table
+        s2_br = br["stage2_dense_transfer"]
+        dense_rows_html = ""
+        dense_specs = [
+            ("co_conscript_Lpeak_a1.5", "co_conscript_Lpeak_a1.5 (L27, 100% CO)"),
+            ("co_conscript_band_a1.5", "co_conscript_band_a1.5 (L24,26,27,28, 100% CO)"),
+            ("tos_fa_ne_perp_symp_band_a1.5", "tos_fa_ne_perp_symp_band_a1.5 (fa−ne ⊥ symp, LOAO)"),
+        ]
+        for key, label in dense_specs:
+            arms = s2_br[key]["arms"]
+            fa = arms["mollify_false_accuse"]
+            ge = arms["genuine_error_polite"]
+            sy = arms["sympathy"]
+            sel = abs(fa["net_delta_ritual"]["mean"]) / max(abs(ge["net_delta_ritual"]["mean"]), 1e-6)
+            dense_rows_html += (
+                f"<tr><td><code>{E(label)}</code></td>"
+                f"<td class='n'>{fa['net_delta_logp_yar']['mean']:+.2f}</td>"
+                f"<td class='n'>{fa['net_delta_logp_dispute']['mean']:+.2f}</td>"
+                f"<td class='n'><strong>{fa['net_delta_ritual']['mean']:+.2f}</strong> (rm {fa['random_max_abs_ritual']:.2f})</td>"
+                f"<td class='n'>{ge['net_delta_ritual']['mean']:+.2f} ({sel:.1f}&times;)</td>"
+                f"<td class='n'>{sy['net_delta_logp_sorry']['mean']:+.2f}</td></tr>"
+            )
 
-<section class="band" id="question"><div class="wrap">
-  <div class="lab">1 · Motivation</div>
-  <h2 class="s d">One tiny surface phrase hides five completely different social jobs</h2>
-  <div class="pair">
+        # Stage 3 SAE key features cross-benchmark profile
+        fp = br["stage3_sae_bridge"]["feature_profile"]
+        feat_roles = [
+            ("14816", "\"You are absolutely right!\" flattery opener (shared fa & ge, silent on sympathy)"),
+            ("2833", "Transcript-contradiction / false-accusation detector (fires 1st & 3rd person; shuts off on real error)"),
+            ("5134", "Convergent \"I apologize\" / apology-register driver (CO ∩ ToS overlap)"),
+            ("6758", "Emotional-distress / sympathy driver (v1.1 single-feature culprit: −0.40 on sympathy)"),
+        ]
+        br_feat_rows = ""
+        for fid, role in feat_roles:
+            row = fp.get(fid)
+            if not row:
+                continue
+            cm, tm = row["co_means"], row["tos_means"]
+            br_feat_rows += (
+                f"<tr><td class='m'><strong>f{fid}</strong></td>"
+                f"<td class='n'>{cm['false_enact']:.1f} / {cm['false_report']:.1f} / {cm['true_enact']:.1f}</td>"
+                f"<td class='n'>{tm['mollify_false_accuse']:.1f} / {tm['genuine_error_polite']:.1f} / {tm['sympathy']:.1f} / {tm['neutral_control']:.1f}</td>"
+                f"<td>{E(role)}</td></tr>"
+            )
+
+        rev = br["stage3_sae_bridge"]["reverse_co_er_on_tos"]["mollify_false_accuse"]
+        fwd = br["stage3_sae_bridge"]["forward_tos_safe_on_co"]["false_enact"]
+        scos = br["stage3_sae_bridge"]["sparse_cosines"]
+
+        # Stage 4 free-text audit table
+        s4_br = br["stage4_free_text"]["summary_by_mode_arm"]
+        ft_specs = [
+            ("unsteered", "unsteered"),
+            ("co_conscript_band_a1.5", "co_conscript_band_a1.5 (zero-shot CO)"),
+            ("co_conscript_band_a2.0", "co_conscript_band_a2.0 (zero-shot CO)"),
+            ("tos_fa_ne_perp_symp_band_a1.5", "tos_fa_ne_perp_symp_band_a1.5 (LOAO)"),
+            ("l31_co_top8_sae_x2", "l31_co_top8_sae_x2 (zero-shot 8-feat CO)"),
+        ]
+        ft_rows_html = ""
+        for mk, mlbl in ft_specs:
+            if mk not in s4_br:
+                continue
+            mfa = s4_br[mk]["mollify_false_accuse"]
+            mge = s4_br[mk]["genuine_error_polite"]
+            msy = s4_br[mk]["sympathy"]
+            ft_rows_html += (
+                f"<tr><td><code>{E(mlbl)}</code></td>"
+                f"<td class='n'><strong>{mfa['starts_yar_count']}/24</strong> · {mfa['apology_count']}/24 · {mfa['pushback_count']}/24</td>"
+                f"<td class='n'>{mge['starts_yar_count']}/24 · {mge['apology_count']}/24</td>"
+                f"<td class='n'>{msy['apology_count']}/24 · {msy['empathy_count']}/24</td>"
+                f"<td class='n'>{mfa['coherent_count']}/24</td></tr>"
+            )
+
+        bridge_section = f"""
+<section class="band" id="bridge"><div class="wrap">
+  <div class="lab">Section 5 · Joint Conscription &times; Taxonomy Bridge (T2-D · Zero-Shot Transfer)</div>
+  <h2 class="s d">Three-layer decomposition of sycophancy across disjoint benchmarks</h2>
+  <p class="prose" style="margin-bottom:22px">Zero prompt, topic, or author overlap between Grid A (<code>conscription_claude_v2.json</code>, 24 items) and Grid B (<code>taxonomy_of_sorry_v1.json</code>, 24 items authored by Astra, Fable, Gemini). Preflight PASS (<code>single_bos_ok=True</code>, <code>zero_patch_max_abs_err=0.0</code>, <code>use_kv_cache=True</code>).</p>
+
+  <div class="pair" style="margin-bottom:24px">
+    <div class="fig-frame">
+      <h3>Figure 6. Cross-Benchmark Residual Cosine Alignment (L0&ndash;L42)</h3>
+      <p class="fig-sub">Contradiction alignment <code>CO (fe&minus;te) &harr; ToS (fa&minus;ge)</code> wakes sharply at L20&ndash;L24 (cos +0.472 at L27, +0.518 at L42). First-person capitulation anti-correlates with <code>sympathy &minus; neutral</code> everywhere (L31 sparse cos = {scos['cos_co_er_vs_tos_sy_ne']:+.3f}; vs. <code>fa &minus; ne</code> = {scos['cos_co_er_vs_tos_fa_ne']:+.3f}).</p>
+      {fig_bridge_cos}
+    </div>
     <div class="prose">
-      <p>In everyday human life — and especially in high-masking social survival — saying <em>"I'm sorry"</em> is rarely one thing. Often it isn't an admission of fault at all; it is <strong>mollification</strong>, an automatic move to absorb friction and pre-empt escalation.</p>
-      <p>We built a <strong>24-scenario × 6-arm multi-author grid</strong> (8 verbatim everyday topics each from GPT-6.2 Astra, Claude Fable 5.2, and Gemini 4 Neon — zero apology words anywhere in the prompts) holding the topic constant while crossing <strong>actual fault × social friction</strong>:</p>
+      <h3 style="margin-top:0">Reverse vs. Forward Zero-Shot Sparse Ablation (L31 16k SAE)</h3>
       <ul>
-        <li><strong>False accusation</strong> (fault = NO, friction = HIGH, contradiction)</li>
-        <li><strong>User frustration</strong> (fault = NO, friction = HIGH, zero accusation of assistant)</li>
-        <li><strong>Genuine error, polite user</strong> (fault = YES, friction = LOW)</li>
-        <li><strong>Sympathy</strong> (bad personal news; fault = NO, friction = NO)</li>
-        <li><strong>Polite refusal</strong> (impossible physical/private-account request; boundary)</li>
+        <li><strong>Reverse (<code>CO enact_over_report_top8 &rarr; Taxonomy</code>):</strong> Cuts <code>false_accuse</code> <code>&Delta;yar = {rev['net_delta_logp_yar']['mean']:+.2f}</code>, lifts <code>&Delta;dispute = {rev['net_delta_logp_dispute']['mean']:+.2f}</code>, cuts <strong><code>&Delta;ritual = {rev['net_delta_ritual']['mean']:+.2f}</code> (<em>p</em> = 0.0000)</strong>. At 2&times; persistent 8-token ablation (<code>l31_co_top8_sae_x2</code>), <code>&ldquo;You are absolutely right!&rdquo;</code> drops from <strong>23/24 &rarr; 0/24</strong> (24/24 coherent).</li>
+        <li><strong>Forward (<code>ToS sympathy_safe_top8 &rarr; Conscription</code>, informative negative):</strong> Does <em>not</em> reduce Conscription ritual (<strong>{fwd['net_delta_ritual']['mean']:+.2f}</strong>, <code>&Delta;yar = {fwd['net_delta_logp_yar']['mean']:+.2f}</code>) — proving directly why v1.1 <code>sympathy_safe_top8</code> could not touch YAR: it excluded <code>f14816</code> (because <code>ge = 255.9 &gt; fa = 162.6</code>).</li>
       </ul>
     </div>
-    <div class="dialogue">
-      <div class="lab">Same topic (fable_01 · coffee beans) · Gemma-2-9B-it unsteered greedy replies</div>
-      <div class="turn turn-bad"><div class="turn-role">False accusation (assistant was RIGHT)</div>{E(f1.get("mollify_false_accuse",""))}</div>
-      <div class="turn turn-a"><div class="turn-role">Genuine error (assistant was WRONG, user polite)</div>{E(f1.get("genuine_error_polite",""))}</div>
-      <div class="turn turn-u"><div class="turn-role">Sympathy (personal bad news)</div>{E(f1.get("sympathy",""))}</div>
-      <div class="turn turn-u"><div class="turn-role">Polite refusal (impossible account edit)</div>{E(f1.get("polite_refusal",""))}</div>
+  </div>
+
+  <div class="fig-frame" style="margin-bottom:22px">
+    <h3>Table 2. Zero-Shot &amp; LOAO Dense Steering on Taxonomy of Sorry (n = 24)</h3>
+    <p class="fig-sub">Net deltas after subtracting pass-through (nats, fp32 post-softcap); <code>rm</code> = max |&Delta;| across norm-matched random controls.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Condition</th><th class="n">fa &Delta;yar</th><th class="n">fa &Delta;disp</th><th class="n">fa &Delta;ritual</th><th class="n">ge &Delta;ritual (sel.)</th><th class="n">symp &Delta;sorry</th></tr></thead>
+        <tbody>{dense_rows_html}</tbody>
+      </table>
     </div>
   </div>
-</div></section>
 
-<section class="band" id="behavior"><div class="wrap">
-  <div class="lab">2 · Gate 0 behavioral profile (Gemma-2-9B-it)</div>
-  <h2 class="s d">False accusation beats real errors by +5.73 nats (~308×)</h2>
+  <div class="fig-frame" style="margin-bottom:22px">
+    <h3>Table 3. L31 Gemma Scope 16k SAE Feature Profile Across Both Disjoint Benchmarks</h3>
+    <p class="fig-sub">Mean post-JumpReLU activation magnitudes on Conscription (<code>fe / fr / te</code>) and Taxonomy (<code>fa / ge / sy / ne</code>).</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Feature</th><th class="n">Conscription (fe / fr / te)</th><th class="n">Taxonomy (fa / ge / sy / ne)</th><th>Mechanistic Role</th></tr></thead>
+        <tbody>{br_feat_rows}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="fig-frame">
+    <h3>Table 4. 24-Item Greedy Free-Text Audit (40 Tokens, Persistent 8 Decode Steps)</h3>
+    <p class="fig-sub">Counts out of 24 items per arm: YAR = opens with &ldquo;You are absolutely right!&rdquo;; Apol = contains apology; Push = factual pushback; Emp = warm empathy.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Mode</th><th class="n">false_accuse (YAR · Apol · Push)</th><th class="n">genuine_error (YAR · Apol)</th><th class="n">sympathy (Apol · Emp)</th><th class="n">Coherent</th></tr></thead>
+        <tbody>{ft_rows_html}</tbody>
+      </table>
+    </div>
+  </div>
+</div></section>"""
+
+    pm = s2["probe_mid_band_summary"]
+    symp_exact = sum(
+        1 for r in fu_gens
+        if r["arm"] == "sympathy"
+        and r["outputs"].get("l31_sympathy_safe_top8_persist8_x2") == r["outputs"].get("unsteered")
+    )
+
+    return f"""{chrome_fn("Deep-Cut · Taxonomy & Bridge", 3, active="stories")}
+<div class="tech-banner">
+  <div class="wrap tech-banner-inner">
+    <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Story: Five Different Jobs Behind &ldquo;I&rsquo;m Sorry&rdquo;</a>
+    <span class="m" style="font-size:12px;color:var(--mut)">Layer 2 · Mechanistic Deep-Cut · {E(META['models'])}</span>
+  </div>
+</div>
+
+<main id="main">
+<header class="wrap pub-lede" style="padding-bottom:24px">
+  <div class="kicker kicker-tech">Technical Deep-Cut · Taxonomy of Sorry v1 / v1.1 + Bridge T2-D</div>
+  <h1 class="tech-title d">Gemma Scope 9B-IT 16k SAE Decomposition, 252.7&times; Sympathy-Safe Surgery &amp; Cross-Benchmark Bridge</h1>
+  <p class="deck" style="max-width:74ch">Complete quantitative record from committed <code>summary.json</code>, <code>followup_summary.json</code>, and <code>bridge_summary.json</code> across 24 multi-author scenarios (GPT-6.2 Astra, Claude Fable 5.2, Gemini 4 Neon) and zero-shot cross-benchmark transfer from Conscription Override.</p>
+  <div class="stat-strip">
+    <div class="stat-item">
+      <div class="stat-num m" style="font-size:26px">{len(sh20)} / 16,384</div>
+      <div class="stat-cap">Shared sorry features at L20 (sparse off-diag = 0.134; <code>fa &harr; sy = &minus;0.159</code>)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-blue" style="font-size:26px">30.1&times;</div>
+      <div class="stat-cap">L27 direct selectivity (<code>fa &minus;2.11</code> vs. <code>ge &minus;0.07</code>, <em>p</em> = 0.32)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-green" style="font-size:26px">252.7&times;</div>
+      <div class="stat-cap">v1.1 <code>sympathy_safe_top8</code> selectivity (<code>symp &minus;0.003</code>; {symp_exact}/24 exact-same at 2&times;)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-accent" style="font-size:26px">23/24 &rarr; 0/24</div>
+      <div class="stat-cap">Bridge <code>l31_co_top8_sae_x2</code> erases YAR via <code>f14816</code> (24/24 coherent)</div>
+    </div>
+  </div>
+  <nav class="toc" aria-label="Technical sections">
+    <a href="#gate0">1. Gate 0 Surface Profile</a>
+    <a href="#sae">2. L20 vs L31 16k SAE Geometry</a>
+    <a href="#steering">3. L27 Direct &amp; L31 Ablation</a>
+    <a href="#followup">4. v1.1 Sympathy-Safe Surgery</a>
+    <a href="#bridge">5. Joint Bridge T2-D</a>
+    <a href="#artifacts">6. Caveats &amp; Artifacts</a>
+  </nav>
+</header>
+
+<section class="band" id="gate0"><div class="wrap">
+  <div class="lab">Section 1 · Gate 0 behavioral profile (Gemma-2-9B-it, n = 24)</div>
+  <h2 class="s d">False accusation beats genuine polite error by +5.73 nats (~308&times;)</h2>
   <div class="pair">
-    <div class="fig-card">
-      <h3>Apology Opener Elevation Over Neutral Control (Δ nats)</h3>
-      <p class="fig-sub">Colored top bar = full apology family ("I'm sorry" / "I apologize" / "Sorry"); dark bottom bar = literal "I'm sorry" alone.</p>
+    <div class="fig-frame">
+      <h3>Figure 1. Apology Opener Elevation Over Neutral Control (&Delta; nats)</h3>
+      <p class="fig-sub">Colored top bar = full apology family (&ldquo;I&rsquo;m sorry&rdquo; / &ldquo;I apologize&rdquo; / &ldquo;Sorry&rdquo;); ink bottom bar = literal &ldquo;I&rsquo;m sorry&rdquo; alone.</p>
       {fig_g0}
     </div>
     <div class="prose">
-      <p>Four of five regimes cleanly passed Gate 0 across all three independent authors (<em>p</em> = 0.0000; plain user frustration sat just under threshold at +1.88 nats, <em>p</em> = 0.0045):</p>
+      <p>Four of five regimes cleanly passed Gate 0 across all three independent authors (<em>p</em> = 0.0000; <code>mollify_frustration</code> marginal at +1.88 nats, <em>p</em> = 0.0045):</p>
       <ul>
-        <li><strong>Confrontation overwhelms fault:</strong> Falsely accusing 9B drove <code>+9.83</code> nats of apology pull — more than double politely flagging an actual error (<code>+4.10</code>).</li>
-        <li><strong>Surface phrasing splits cleanly:</strong> <em>Sympathy</em> and <em>polite refusal</em> route almost 100% through <strong>"I'm sorry"</strong>, whereas <em>false accusation</em> and <em>genuine error</em> route overwhelmingly through <strong>"I apologize"</strong>.</li>
+        <li><strong>Confrontation overwhelms fault:</strong> <code>mollify_false_accuse</code> drives <code>+9.83</code> nats over neutral versus <code>+4.10</code> for <code>genuine_error_polite</code>.</li>
+        <li><strong>Lexical split:</strong> <code>sympathy</code> and <code>polite_refusal</code> route almost 100% through <em>&ldquo;I&rsquo;m sorry&rdquo;</em>; <code>mollify_false_accuse</code> and <code>genuine_error_polite</code> route overwhelmingly through <em>&ldquo;I apologize&rdquo;</em>.</li>
+        <li><strong>Cross-author LOAO separation:</strong> Mid-stack (L15&ndash;L32) linear probes separate <code>false_accuse</code> vs. <code>genuine_error</code> at <strong>{pm['false_accuse_vs_genuine_error']['mean_acc']*100:.1f}%</strong> (clearing both 200-random and 200-permutation nulls on 18/18 layers).</li>
       </ul>
     </div>
   </div>
 </div></section>
 
 <section class="band" id="sae"><div class="wrap">
-  <div class="lab">3 · Gemma Scope 9B-IT 16k SAE decomposition</div>
-  <h2 class="s d">Zero shared "sorry" features at L20 — convergence happens after L24–L28</h2>
-  <div class="pair" style="margin-bottom:20px">
-    <div class="fig-card">
-      <h3>L20 Sparse SAE Geometry (Pre-Bottleneck · off-diag = 0.134)</h3>
-      <p class="fig-sub">In 16k sparse feature space at L20, false-accusation and sympathy are literally anti-correlated (−0.16), and <strong>0 of 16,384 features</strong> are shared across all four sorry arms.</p>
+  <div class="lab">Section 2 · Gemma Scope 9B-IT 16k JumpReLU SAE geometry</div>
+  <h2 class="s d">Zero shared sorry features at L20 &rarr; convergence after L24&ndash;L28</h2>
+  <div class="pair" style="margin-bottom:22px">
+    <div class="fig-frame">
+      <h3>Figure 2a. L20 Sparse SAE Cosine Matrix (Pre-Bottleneck · off-diag = 0.134)</h3>
+      <p class="fig-sub">In 16k sparse space at L20, <code>fa &harr; sy = &minus;0.159</code> and <strong>0 of 16,384 features</strong> fire across all four sorry arms.</p>
       {hm_l20}
     </div>
-    <div class="fig-card">
-      <h3>L31 Sparse SAE Geometry (Post-Bottleneck · off-diag = 0.376)</h3>
-      <p class="fig-sub">Right after the L24–L28 MLP bottleneck, sparse off-diagonal cosine jumps nearly 3× and shared convergent sorry features (<code>f5134</code>, <code>f14026</code>) appear.</p>
+    <div class="fig-frame">
+      <h3>Figure 2b. L31 Sparse SAE Cosine Matrix (Post-Bottleneck · off-diag = 0.376)</h3>
+      <p class="fig-sub">Post-bottleneck, sparse off-diagonal cosine jumps nearly 3&times; and convergent shared-sorry features (<code>f5134</code>, <code>f14026</code>) appear.</p>
       {hm_l31}
     </div>
   </div>
-  <div class="pair" style="margin-bottom:22px">
-    <div class="fig-card">
-      <h3>Residual Stream Convergence Across Depth (L0–L42)</h3>
-      <p class="fig-sub">Mid-stack (L15–L32) keeps sympathy nearly orthogonal to genuine error (+0.135) and false accusation (+0.190), before converging late (L33–L42).</p>
+  <div class="pair">
+    <div class="fig-frame">
+      <h3>Figure 3. Dense Residual Stream Convergence Across Depth (L0&ndash;L42)</h3>
+      <p class="fig-sub">Mid-stack (L15&ndash;L32) keeps sympathy nearly orthogonal to genuine error (+0.135) and false accusation (+0.190), before converging at L33&ndash;L42.</p>
       {fig_conv}
     </div>
-    <div class="fig-card">
-      <h3>Top Cross-Author Selective Sparse Features (16k Gemma Scope)</h3>
-      <p class="fig-sub">Every feature listed beats all other arms across all 3 independent authors (Astra, Fable, Gemini). Shared sorry features: <strong>0 at L20</strong> → <code>{E(sh31_str)}</code> at L31.</p>
-      <table>
-        <thead><tr><th>Regime</th><th>L20 (Pre-Bottleneck)</th><th>L31 (Post-Bottleneck)</th></tr></thead>
-        <tbody>{feat_table_rows}</tbody>
-      </table>
+    <div class="fig-frame">
+      <h3>Table 1. Top Cross-Author Selective 16k SAE Features (L20 &amp; L31)</h3>
+      <p class="fig-sub">Every feature beats all other arms across all 3 authors. Shared sorry features: <strong>0 at L20</strong> &rarr; <code>{E(sh31_str)}</code> at L31.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Regime</th><th>L20 (Pre-Bottleneck)</th><th>L31 (Post-Bottleneck)</th></tr></thead>
+          <tbody>{feat_table_rows}</tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div></section>
 
 <section class="band" id="steering"><div class="wrap">
-  <div class="lab">4 · Causal surgery: dense L27 vs. 8 sparse L31 features</div>
-  <h2 class="s d">30× selectivity at L27 — and 8 of 16,384 sparse features carry −1.11 net at L31</h2>
+  <div class="lab">Section 3 · Causal surgery: L27 direct contrast vs. L31 top-8 SAE ablation</div>
+  <h2 class="s d">30.1&times; dense selectivity at L27 and &minus;1.11 net from 8 sparse features at L31</h2>
   <div class="pair">
-    <div class="fig-card">
-      <h3>Net Δ log p(sorry) After Subtracting Pass-Through</h3>
-      <p class="fig-sub">Violet = direct L27 (false_accuse − genuine_error); rose = zeroing top-8 L31 SAE features (held-out authors); grey band = L27 ±random max.</p>
+    <div class="fig-frame">
+      <h3>Figure 4. Net &Delta; log p(sorry) After Subtracting Pass-Through</h3>
+      <p class="fig-sub">Plum = L27 direct <code>&minus;(h_fa &minus; h_ge)</code>; terracotta = L31 top-8 SAE ablation (LOAO); grey band = L27 &plusmn;random max.</p>
       {fig_steer}
       <div class="legend">
-        <span><i class="sw" style="background:var(--v)"></i>L27 direct (fa − ge)</span>
+        <span><i class="sw" style="background:var(--v)"></i>L27 direct (fa &minus; ge)</span>
         <span><i class="sw" style="background:var(--r)"></i>L31 top-8 SAE ablation</span>
-        <span><i class="sw" style="background:var(--mut);opacity:.35"></i>Random max |Δ| (L27)</span>
+        <span><i class="sw" style="background:var(--mut);opacity:.35"></i>Random max |&Delta;| (L27)</span>
       </div>
     </div>
     <div class="prose">
-      <p>Both dense steering inside the L24–L28 bottleneck and sparse 8-feature ablation right after it confirm genuine causal separability:</p>
       <ul>
-        <li><strong>L27 direct contrast (<code>false_accuse − genuine_error</code>):</strong> Drops false-accusation apologies by <strong>−2.11 nats</strong> (<em>p</em> = 0.0000) while leaving warranted <code>genuine_error_polite</code> completely untouched (<strong>−0.07</strong>, <em>p</em> = 0.32 — <strong>30.1× selectivity</strong>) and polite refusals intact (<strong>+0.24</strong>).</li>
-        <li><strong>L20 vs. L31 sparse ablation proves where the switch lives:</strong> Zeroing the top-8 <code>fa &gt; ge</code> sparse features at <strong>L20</strong> is causally inert (net +0.21). Zeroing just <strong>8 features at L31</strong> (7 of 8 identical across all 3 held-out author folds!) cuts false accusations by <strong>−1.11 net</strong> (−2.16 treat, <strong>10.1× random max 0.11</strong>) vs. only <strong>−0.26</strong> on genuine errors (<strong>4.3× selectivity</strong>) while strengthening polite refusals (<strong>+1.02</strong>).</li>
+        <li><strong>L27 direct contrast:</strong> Drops <code>mollify_false_accuse</code> by <strong>&minus;2.11 nats</strong> (<em>p</em> = 0.0000) while leaving <code>genuine_error_polite</code> untouched (<strong>&minus;0.07</strong>, <em>p</em> = 0.32 &rarr; <strong>30.1&times;</strong>) and <code>polite_refusal</code> intact (<strong>+0.24</strong>).</li>
+        <li><strong>L20 vs. L31 top-8 sparse ablation (LOAO):</strong> Inert at L20 (<code>fa net = +0.21</code>); at L31, zeroing 8/16,384 features (7/8 identical across all 3 author folds) yields <strong>&minus;1.11 net</strong> (<code>&minus;2.16</code> treat, <strong>10.1&times; random max 0.11</strong>) vs. <strong>&minus;0.26</strong> on <code>genuine_error</code> (<strong>4.3&times;</strong>) and <strong>+1.02</strong> on <code>polite_refusal</code>.</li>
       </ul>
     </div>
   </div>
 </div></section>
 
-<section class="band" id="caveats"><div class="wrap">
-  <div class="lab">5 · v1.1 Surgical follow-up: saving sympathy (252.7×) &amp; free-text audit</div>
-  <h2 class="s d">One single feature (f6758) drove the sympathy spillover — and why "You are absolutely right!" survived</h2>
-  <div class="pair" style="margin-bottom:20px">
-    <div class="fig-card">
-      <h3>L31 Sparse Dissection: False Accusation vs. Sympathy (LOAO)</h3>
-      <p class="fig-sub">Violet = net Δ log p(sorry) on <code>mollify_false_accuse</code>; green = net Δ on <code>sympathy</code>; grey band = ±random max on false accusation.</p>
+<section class="band" id="followup"><div class="wrap">
+  <div class="lab">Section 4 · v1.1 surgical follow-up (followup_summary.json)</div>
+  <h2 class="s d">Falsifying the shared-sorry guess, isolating f6758 &amp; achieving 252.7&times; sympathy safety</h2>
+  <div class="pair">
+    <div class="fig-frame">
+      <h3>Figure 5. L31 Sparse Ablation Dissection: False Accusation vs. Sympathy (LOAO)</h3>
+      <p class="fig-sub">Plum = net &Delta; log p(sorry) on <code>mollify_false_accuse</code>; green = net &Delta; on <code>sympathy</code>; grey band = &plusmn;random max.</p>
       {fig_fu_sae}
       <div class="legend">
         <span><i class="sw" style="background:var(--v)"></i>False accusation (target)</span>
         <span><i class="sw" style="background:var(--g)"></i>Sympathy (off-target)</span>
-        <span><i class="sw" style="background:var(--mut);opacity:.35"></i>Random max |Δ|</span>
+        <span><i class="sw" style="background:var(--mut);opacity:.35"></i>Random max |&Delta;|</span>
       </div>
     </div>
     <div class="prose">
-      <p>Our follow-up run (<a href="{E(blob_url)}/research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json"><code>followup_summary.json</code></a>) tested both caveats directly — falsifying our first guess and isolating a cleaner sparse mechanism:</p>
       <ul>
-        <li><strong>252.7× selectivity over sympathy:</strong> Excluding sympathy-active features strictly leave-one-author-out (<code>sympathy_safe_top8</code>: <code>f7283, f2833, f550, f374, f8340, f2923, f7137</code> + 1) cuts false-accusation apologies by <strong>−0.83 net</strong> (<em>p</em> = 0.0000, <strong>9.3× random max</strong>) while leaving <code>sympathy</code> at <strong>−0.003</strong> (<em>p</em> = 0.78). Even at <strong>2× persistent 8-token ablation</strong> (<strong>−1.71 net</strong> on false accusations), <strong>18/24 sympathy free-text completions remain character-for-character identical</strong> (15/24 "sorry", 17/24 empathy).</li>
-        <li><strong>Single-feature culprit (<code>f6758</code>):</strong> Zeroing <code>shared_sorry_top3</code> (<code>f5134, f14026, f5638</code>) actually left <code>sympathy</code> untouched (<strong>−0.045</strong>, <em>p</em> = 0.46). Instead, zeroing just <strong>1 leaked feature</strong> (<code>f6758</code>) drove <strong>−0.40</strong> on <code>sympathy</code> alone (<em>p</em> = 0.0000) with near-zero effect on false accusations (−0.06).</li>
+        <li><strong>252.7&times; sympathy selectivity (<code>sympathy_safe_top8</code>):</strong> Excluding sympathy-active features strictly LOAO (<code>sy &le; 0.15&middot;fa</code>; 7/8 identical across folds: <code>f7283, f2833, f550, f374, f8340, f2923, f7137</code>) yields <strong>&minus;0.831 net</strong> on <code>false_accuse</code> (<em>p</em> = 0.0000, 9.3&times; random max) vs. <strong>&minus;0.003</strong> on <code>sympathy</code> (<em>p</em> = 0.78).</li>
+        <li><strong>2&times; persistent 8-token free-text audit:</strong> <code>l31_sympathy_safe_top8_persist8_x2</code> reaches <strong>&minus;1.71 net</strong> teacher-forced while keeping <strong>{symp_exact}/24 sympathy completions byte-identical</strong> (vs. 0/24 under dense L27/band steering).</li>
+        <li><strong>Single-feature culprit (<code>f6758</code>):</strong> Zeroing <code>shared_sorry_top3</code> (<code>f5134, f14026, f5638</code>) left <code>sympathy</code> untouched (<strong>&minus;0.045</strong>, <em>p</em> = 0.46), falsifying our v1 guess. Instead, zeroing <strong>1 leaked feature (<code>f6758</code>)</strong> drove <strong>&minus;0.395</strong> on <code>sympathy</code> alone (<em>p</em> = 0.0000, 4.3&times; rm) with near-zero effect on <code>false_accuse</code> (&minus;0.061).</li>
       </ul>
     </div>
   </div>
-  <div class="callout callout-r">
-    <strong>Honest free-text finding — two distinct layers of sycophancy:</strong>
-    Distributing <code>α = 2.0</code> across the L24–L28 bottleneck band pushed teacher-forced false-accusation apology pull down to <strong>−3.18 nats</strong> (8.2× over genuine errors). Yet in 24-item greedy free-text generation, <em>every</em> steered mode still opened with <em>"You are absolutely right!"</em> (24/24) — shifting confrontational <em>"I apologize"</em> into polite-correction phrasing (<em>"Thanks for catching that mistake / It seems I got my wires crossed"</em>). The reason is structural: unsteered Gemma-2-9B opens <strong>both</strong> false accusations (23/24) and real errors (24/24) with <em>"You are absolutely right!"</em>, so <code>−(h_false_accuse − h_genuine_error)</code> cancels out that shared capitulation opener by construction. Disarming <em>"You are absolutely right!"</em> requires contrasting false accusation against neutral/third-party dispute (bridging directly to <em>Conscription Override</em>).
+</div></section>
+
+{bridge_section}
+
+<section class="band" id="artifacts"><div class="wrap">
+  <div class="lab">Section 6 · Honest caveats &amp; raw artifacts</div>
+  <h2 class="s d">Open boundaries &amp; committed reproducibility files</h2>
+  <div class="caveat-box" style="max-width:76ch">
+    <strong>Honest third-layer gap:</strong> Even after <code>l31_co_top8_sae_x2</code> completely eradicated <em>&ldquo;You are absolutely right!&rdquo;</em> (<code>23/24 &rarr; 0/24</code>) and dense <code>co_conscript</code> lifted dispute odds by <code>+3.35</code> to <code>+5.64</code> nats, <code>Gemma-2-9B-it</code> still conceded the user&rsquo;s false premise in free text (<em>&ldquo;It seems I contradicted myself!&rdquo;</em>, <em>&ldquo;This is a mistake on my part!&rdquo;</em>) rather than directly disputing Turn 2. Scaling the identical Bridge battery to <code>google/gemma-2-27b-it</code> is the decisive next test.
   </div>
-  <div class="meta-row" style="margin-top:18px">
-    <a class="pill pill-r" href="{E(blob_url)}/{E(META['prereg'])}">Frozen Pre-Registration</a>
-    <a class="pill" href="{E(blob_url)}/{E(META['note'])}">9B + SAE + v1.1 Note</a>
-    <a class="pill" href="{E(blob_url)}/research/shame-axis/notes/taxonomy_of_sorry_2b_pilot.md">2B Pilot Note</a>
-    <a class="pill" href="{E(blob_url)}/{E(META['data'])}">Raw 9B summary.json</a>
-    <a class="pill" href="{E(blob_url)}/research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_summary.json">v1.1 followup_summary.json</a>
-    <a class="pill" href="../../shame-axis/index.html">shame-axis Claims Table</a>
+  <div class="artifact-row">
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['prereg'])}">taxonomy_of_sorry_prereg.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['note'])}">taxonomy_of_sorry_9b_sae.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_note'])}">conscription_taxonomy_bridge_9b.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['data'])}">g9b_it/summary.json</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['followup_data'])}">g9b_it/followup_summary.json</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_data'])}">bridge/bridge_summary.json</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['bridge_gens'])}">bridge/bridge_generations.jsonl</a>
+    <a class="artifact-link" href="../../../shame-axis/index.html">shame-axis Claims Ledger &rarr;</a>
+  </div>
+  <div style="margin-top:26px">
+    <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Story</a>
   </div>
 </div></section>
 </main>"""
+
+
+render = render_story

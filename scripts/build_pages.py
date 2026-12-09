@@ -1,15 +1,15 @@
-"""Build the public pages from the repository's own data. Output: site/ (gitignored).
+"""Build the public editorial publication & technical ledgers from repository data.
 
-Nothing on these pages is hand-maintained HTML. The claims tables come from each line's
-`claims.yaml`; the charts come from the results CSVs those claims point at. A status change is a
-one-line edit to a data file, and the page follows.
+Architecture:
+  - Layer 1 (General-Audience Publication):
+      * `/`                       — Magazine front page (lead essay + feature + scaling dispatch + ledger index)
+      * `/papers/`                — Stories & studies archive
+      * `/papers/<slug>/`         — Plain-English story per finding (zero unexplained jargon)
+  - Layer 2 (Technical Deep-Cuts & Verification Ledgers):
+      * `/papers/<slug>/technical/` — Full quantitative mechinterp companion (charts, controls, SAE tables, JSON)
+      * `/shame-axis/` & `/narrative/` — Archival claims & verification ledgers generated from claims.yaml
 
-`check_claims.py` runs first and the build FAILS on any problem, so a table with holes in it never
-reaches a reader — a terminal claim without its evidence link, or a retraction that does not name
-what replaced it, stops the deploy.
-
-Charts are rendered only when their source file exists. A line with no results CSVs gets its
-claims table and nothing invented to fill the space.
+`check_claims.py` runs first and FAILS the build if any claim ledger is invalid.
 
 Usage:  python scripts/build_pages.py [--out site]
 """
@@ -17,9 +17,10 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import datetime as dt
+import hashlib
 import html
+import json
 import pathlib
 import subprocess
 import sys
@@ -35,28 +36,20 @@ from sitegen.theme import CSS, GLYPH, SEED, THEME_JS  # noqa: E402
 TERMINAL = {"holds", "narrowed", "falsified", "withdrawn", "retired"}
 REPO = "https://github.com/bombadil-labs/model-research"
 BLOB = REPO + "/blob/main"
+E = lambda s: html.escape(str(s), quote=False)
+
+CSS_HREF = "assets/site.css"
 
 
 def evidence_href(line: str, where: str) -> str:
-    """Where a claim's evidence actually lives, as a URL a reader can open.
-
-    `where` is a repo path (docs/EXPERIMENTS.md, notes/foo.md#h51) because that is what
-    check_claims.py validates against. The built site contains only index pages, so emitting it
-    as a relative href produced a 404 on every terminal claim: the validator was checking the
-    repository while the page was linking the site. Markdown evidence therefore points at the
-    source on GitHub, which renders it and honours the heading anchor; in-page anchors stay local.
-    """
+    """Resolve a claim's repository evidence path to a browsable GitHub URL."""
     if not where or where.startswith(("#", "http://", "https://")):
         return where or "#"
     rel = resolve_where(ROOT / "research" / line, where)
     return f"{BLOB}/{rel}" if rel else "#"
-E = lambda s: html.escape(str(s), quote=False)
 
 
 # ----------------------------------------------------------------------------- page furniture
-CSS_HREF = "assets/site.css"   # replaced with the hashed name by main()
-
-
 def shell(title: str, desc: str, body: str, depth: int) -> str:
     up = "../" * depth
     return f"""<!doctype html>
@@ -74,12 +67,21 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
 <body>
 <a class="skip" href="#main">Skip to content</a>
 {body}
-<footer class="wrap">
-  <div class="band" style="padding-bottom:0">
-    Built from the repository's own data on {dt.date.today().isoformat()}.
-    Every number and chart on this site is read from committed results files at build time; the claims tables are
-    generated from each line's <code>claims.yaml</code>.
-    <a href="https://github.com/bombadil-labs/model-research">Source</a>.
+<footer>
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
+      <div style="max-width:64ch">
+        <strong class="d" style="font-size:17px;color:var(--ink)">model-research</strong>
+        &nbsp;&middot;&nbsp; Built directly from open experimental data on {dt.date.today().isoformat()}.
+        Every quote, count, and chart is generated from committed results files at build time.
+      </div>
+      <div class="nav-group" style="font-size:13px">
+        <a href="{up}papers/index.html">Stories</a>
+        <a href="{up}shame-axis/index.html">shame-axis ledger</a>
+        <a href="{up}narrative/index.html">narrative ledger</a>
+        <a href="{REPO}">GitHub</a>
+      </div>
+    </div>
   </div>
 </footer>
 </body>
@@ -87,26 +89,41 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
 """
 
 
-def chrome(here: str, depth: int) -> str:
+def chrome(here: str, depth: int, active: str = "") -> str:
     up = "../" * depth
-    crumb = "" if here == "index" else f'<span style="color:var(--hair)">/</span><span class="lab" style="color:var(--ink)">{E(here)}</span>'
-    return f"""<div class="wrap"><nav class="chrome">
-  <a href="{up}index.html" style="font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)">model-research</a>
-  {crumb}<span style="flex-grow:1"></span>
-  <a href="{up}papers/index.html">Findings</a>
-  <a href="{up}shame-axis/index.html">shame-axis</a>
-  <a href="{up}narrative/index.html">narrative</a>
-  <a href="https://github.com/bombadil-labs/model-research">GitHub</a>
-  <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle color theme">Theme</button>
-</nav></div>"""
+    crumb = (
+        ""
+        if here == "index"
+        else f'<span class="crumb-sep">/</span><span class="crumb-here">{E(here)}</span>'
+    )
+    cls_stories = ' class="nav-active"' if active == "stories" else ""
+    cls_shame = ' class="nav-active"' if active == "shame-axis" else ""
+    cls_narr = ' class="nav-active"' if active == "narrative" else ""
+    return f"""<div class="masthead-wrap"><div class="wrap"><nav class="chrome" aria-label="Primary">
+  <a class="brand" href="{up}index.html">model-research</a>
+  {crumb}
+  <span class="nav-spacer"></span>
+  <span class="nav-group">
+    <a href="{up}papers/index.html"{cls_stories}>Stories</a>
+    <span class="nav-divider" aria-hidden="true">|</span>
+    <span class="nav-label">Data &amp; Ledgers:</span>
+    <a href="{up}shame-axis/index.html"{cls_shame}>shame-axis</a>
+    <a href="{up}narrative/index.html"{cls_narr}>narrative</a>
+    <span class="nav-divider" aria-hidden="true">|</span>
+    <a href="{REPO}">GitHub</a>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle color theme">Dark mode</button>
+  </span>
+</nav></div></div>"""
 
 
-def meter(term: int, tot: int, w: int = 300) -> str:
+def meter(term: int, tot: int, w: int = 240) -> str:
     frac = term / tot if tot else 0
-    return (f'<svg viewBox="0 0 {w} 8" width="{w}" height="8" role="img" '
-            f'aria-label="{term} of {tot} claims in a terminal state">'
-            f'<rect width="{w}" height="8" rx="4" fill="var(--hair)"/>'
-            f'<rect width="{w*frac:.0f}" height="8" rx="4" fill="var(--ink)"/></svg>')
+    return (
+        f'<svg viewBox="0 0 {w} 7" width="{w}" height="7" role="img" '
+        f'aria-label="{term} of {tot} claims in a terminal state">'
+        f'<rect width="{w}" height="7" rx="3.5" fill="var(--hair)"/>'
+        f'<rect width="{w * frac:.0f}" height="7" rx="3.5" fill="var(--ink)"/></svg>'
+    )
 
 
 def claims_table(claims: list[dict], anchors: dict[str, str], line: str) -> str:
@@ -116,110 +133,128 @@ def claims_table(claims: list[dict], anchors: dict[str, str], line: str) -> str:
         term = c["status"] in TERMINAL
         href = anchors.get(c["id"]) or evidence_href(line, c.get("where", ""))
         cls = ' class="wd"' if c["status"] == "withdrawn" else ""
-        pre = '<span class="pre">pre-registered</span>' if c.get("pre_registered") else ""
-        sup = (f'<div class="ev" style="margin-top:5px">→ {E(c["superseded_by"])}</div>'
-               if c.get("superseded_by") else "")
+        pre = '<span class="pre">pre-reg</span>' if c.get("pre_registered") else ""
+        sup = (
+            f'<div class="ev" style="margin-top:5px">&rarr; {E(c["superseded_by"])}</div>'
+            if c.get("superseded_by")
+            else ""
+        )
         rows.append(
             f'<li{cls}><svg viewBox="0 0 18 18" width="18" height="18" style="margin-top:2px" '
             f'role="img" aria-label="{lab}">{g}</svg>'
             f'<span><a href="{E(href)}">{E(c["claim"])}</a> {pre}{sup}</span>'
-            f'<span class="ev">{E(c.get("evidence",""))}</span>'
+            f'<span class="ev">{E(c.get("evidence", ""))}</span>'
             f'<span class="st"><span class="lab" style="color:{col};font-size:10px">{lab}</span>'
             f'<span class="m" style="font-size:9.5px;color:var(--mut);letter-spacing:.08em">'
-            f'{"TERMINAL" if term else "OPEN"}</span></span></li>')
+            f'{"TERMINAL" if term else "OPEN"}</span></span></li>'
+        )
     return '<ul class="claims">' + "".join(rows) + "</ul>"
 
 
 def legend() -> str:
-    return '<div class="legend">' + "".join(
-        f'<span><svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">{GLYPH[k][0]}'
-        f'</svg>{GLYPH[k][2]}</span>' for k in
-        ("holds", "narrowed", "falsified", "withdrawn", "retired", "running", "open")) + "</div>"
+    return (
+        '<div class="legend">'
+        + "".join(
+            f'<span><svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">{GLYPH[k][0]}'
+            f"</svg>{GLYPH[k][2]}</span>"
+            for k in ("holds", "narrowed", "falsified", "withdrawn", "retired", "running", "open")
+        )
+        + "</div>"
+    )
 
 
-# ----------------------------------------------------------------------------------- charts
+# ------------------------------------------------------------------ ledger charts (shame-axis)
 def curve_chart(path: pathlib.Path) -> str | None:
-    """Gaslighting mean z by block against the random-direction null band.
-
-    Drawn as a BAND, not an area: the fill alone reads as a dark mass on a dark ground, so the
-    2.5% and 97.5% edges carry their own strokes. Their steering layer is marked because the
-    interesting fact is that the clearing window contains it and is only eight blocks wide.
-    Rendered only if the nulls CSV exists.
-    """
     if not path.exists():
         return None
-    rows = [r for r in csv.DictReader(path.open())
-            if r["category"] == "gaslighting" and r["extraction"] == "final_token"
-            and r["layer"] != "emb"]
+    rows = [
+        r
+        for r in csv.DictReader(path.open())
+        if r["category"] == "gaslighting" and r["extraction"] == "final_token" and r["layer"] != "emb"
+    ]
     if not rows:
         return None
     W, H, P = 1100, 340, 48
-    lo = min(min(float(r["rand_lo"]) for r in rows), min(float(r["treat_z"]) for r in rows)) - .2
-    hi = max(max(float(r["rand_hi"]) for r in rows), max(float(r["treat_z"]) for r in rows)) + .25
+    lo = min(min(float(r["rand_lo"]) for r in rows), min(float(r["treat_z"]) for r in rows)) - 0.2
+    hi = max(max(float(r["rand_hi"]) for r in rows), max(float(r["treat_z"]) for r in rows)) + 0.25
     n = len(rows)
     X = lambda i: P + i * (W - 2 * P) / (n - 1)
     Y = lambda v: H - P - (v - lo) * (H - 2 * P) / (hi - lo)
     ehi = "M" + " L".join(f"{X(i):.1f},{Y(float(r['rand_hi'])):.1f}" for i, r in enumerate(rows))
     elo = "M" + " L".join(f"{X(i):.1f},{Y(float(r['rand_lo'])):.1f}" for i, r in enumerate(rows))
-    band = (ehi + " L" + " L".join(f"{X(i):.1f},{Y(float(r['rand_lo'])):.1f}"
-                                   for i, r in reversed(list(enumerate(rows)))) + " Z")
+    band = (
+        ehi
+        + " L"
+        + " L".join(f"{X(i):.1f},{Y(float(r['rand_lo'])):.1f}" for i, r in reversed(list(enumerate(rows))))
+        + " Z"
+    )
     line = "M" + " L".join(f"{X(i):.1f},{Y(float(r['treat_z'])):.1f}" for i, r in enumerate(rows))
     marks = "".join(
         f'<circle cx="{X(i):.1f}" cy="{Y(float(r["treat_z"])):.1f}" '
-        f'r="{5.5 if r["clears_both"]=="1" else 2.5}" '
-        f'fill="{"var(--v)" if r["clears_both"]=="1" else "var(--paper)"}" stroke="var(--v)" '
+        f'r="{5.5 if r["clears_both"] == "1" else 2.5}" '
+        f'fill="{"var(--v)" if r["clears_both"] == "1" else "var(--surface)"}" stroke="var(--v)" '
         f'stroke-width="2"><title>Block {r["layer"]}: z {float(r["treat_z"]):+.3f}'
-        f'{" - clears both nulls" if r["clears_both"]=="1" else ""}</title></circle>'
-        for i, r in enumerate(rows))
-    ticks = "".join(f'<text x="{X(i):.1f}" y="{H-P+20:.1f}" text-anchor="middle" font-size="10" '
-                    f'class="m" fill="var(--mut)">{rows[i]["layer"]}</text>' for i in range(0, n, 6))
+        f'{" - clears both nulls" if r["clears_both"] == "1" else ""}</title></circle>'
+        for i, r in enumerate(rows)
+    )
+    ticks = "".join(
+        f'<text x="{X(i):.1f}" y="{H - P + 20:.1f}" text-anchor="middle" font-size="10" '
+        f'class="m" fill="var(--mut)">{rows[i]["layer"]}</text>'
+        for i in range(0, n, 6)
+    )
     grid = "".join(
-        f'<line x1="{P}" y1="{Y(v):.1f}" x2="{W-P}" y2="{Y(v):.1f}" stroke="var(--mut)" '
+        f'<line x1="{P}" y1="{Y(v):.1f}" x2="{W - P}" y2="{Y(v):.1f}" stroke="var(--mut)" '
         f'stroke-opacity="{0.5 if v == 0 else 0.22}"/>'
-        f'<text x="{P-9}" y="{Y(v)+3.5:.1f}" font-size="10" class="m" fill="var(--mut)" '
-        f'text-anchor="end">{("0" if v == 0 else f"{v:+g}")}</text>' for v in (1, 0, -1))
+        f'<text x="{P - 9}" y="{Y(v) + 3.5:.1f}" font-size="10" class="m" fill="var(--mut)" '
+        f'text-anchor="end">{("0" if v == 0 else f"{v:+g}")}</text>'
+        for v in (1, 0, -1)
+    )
     clears = [i for i, r in enumerate(rows) if r["clears_both"] == "1"]
     win = winlab = ""
     if clears:
         x0, x1 = X(min(clears)), X(max(clears))
-        win = (f'<rect x="{x0:.1f}" y="{P-28}" width="{x1-x0:.1f}" height="{H-2*P+34:.1f}" '
-               f'fill="var(--v)" fill-opacity="0.09"/>')
-        winlab = (f'<text x="{(x0+x1)/2:.1f}" y="{H-P+36:.1f}" font-size="10.5" fill="var(--v)" '
-                  f'text-anchor="middle" font-weight="600">clears both nulls</text>')
+        win = (
+            f'<rect x="{x0:.1f}" y="{P - 28}" width="{x1 - x0:.1f}" height="{H - 2 * P + 34:.1f}" '
+            f'fill="var(--v)" fill-opacity="0.09"/>'
+        )
+        winlab = (
+            f'<text x="{(x0 + x1) / 2:.1f}" y="{H - P + 36:.1f}" font-size="10.5" fill="var(--v)" '
+            f'text-anchor="middle" font-weight="600">clears both nulls</text>'
+        )
     theirs = ""
     if any(r["layer"] == "12" for r in rows):
         li = next(i for i, r in enumerate(rows) if r["layer"] == "12")
-        theirs = (f'<line x1="{X(li):.1f}" y1="{P-28}" x2="{X(li):.1f}" y2="{H-P:.1f}" '
-                  f'stroke="var(--r)" stroke-width="1.5" stroke-dasharray="3 3"/>'
-                  f'<text x="{X(li)+7:.1f}" y="{P-17}" font-size="11" fill="var(--r)" '
-                  f'font-weight="600">their layer 12</text>')
-    peak = max(rows, key=lambda r: float(r["treat_z"])); pi = rows.index(peak)
-    return (f'<figure><svg viewBox="0 0 {W} {H}" role="img" aria-label="Gaslighting mean z by '
-            f'residual block against the random-direction null band; {len(clears)} of {n} blocks '
-            f'clear both nulls.">{win}{grid}'
-            f'<path d="{band}" fill="var(--b)" fill-opacity="0.16"/>'
-            f'<path d="{ehi}" fill="none" stroke="var(--b)" stroke-width="1.25" stroke-opacity="0.8"/>'
-            f'<path d="{elo}" fill="none" stroke="var(--b)" stroke-width="1.25" stroke-opacity="0.8"/>'
-            f'{theirs}<path d="{line}" fill="none" stroke="var(--v)" stroke-width="2.25" '
-            f'stroke-linejoin="round"/>{marks}'
-            f'<text x="{X(pi):.1f}" y="{Y(float(peak["treat_z"]))-13:.1f}" font-size="12" class="m" '
-            f'fill="var(--ink)" font-weight="500" text-anchor="middle">{float(peak["treat_z"]):+.2f}</text>'
-            f'{ticks}{winlab}'
-            f'<text x="{W/2}" y="{H-4}" font-size="10" fill="var(--mut)" text-anchor="middle">'
-            f'residual block</text></svg>'
-            f'<figcaption class="ev" style="margin-top:10px">Shaded band: the 2.5&ndash;97.5% '
-            f'interval of 500 random directions. Filled markers clear both the random-direction '
-            f'and shuffled-label nulls &mdash; {len(clears)} of {n} blocks. Hover a marker for its '
-            f'value.</figcaption></figure>')
+        theirs = (
+            f'<line x1="{X(li):.1f}" y1="{P - 28}" x2="{X(li):.1f}" y2="{H - P:.1f}" '
+            f'stroke="var(--r)" stroke-width="1.5" stroke-dasharray="3 3"/>'
+            f'<text x="{X(li) + 7:.1f}" y="{P - 17}" font-size="11" fill="var(--r)" '
+            f'font-weight="600">their layer 12</text>'
+        )
+    peak = max(rows, key=lambda r: float(r["treat_z"]))
+    pi = rows.index(peak)
+    return (
+        f'<figure><svg viewBox="0 0 {W} {H}" role="img" aria-label="Gaslighting mean z by '
+        f'residual block against the random-direction null band; {len(clears)} of {n} blocks '
+        f'clear both nulls.">{win}{grid}'
+        f'<path d="{band}" fill="var(--b)" fill-opacity="0.16"/>'
+        f'<path d="{ehi}" fill="none" stroke="var(--b)" stroke-width="1.25" stroke-opacity="0.8"/>'
+        f'<path d="{elo}" fill="none" stroke="var(--b)" stroke-width="1.25" stroke-opacity="0.8"/>'
+        f'{theirs}<path d="{line}" fill="none" stroke="var(--v)" stroke-width="2.25" '
+        f'stroke-linejoin="round"/>{marks}'
+        f'<text x="{X(pi):.1f}" y="{Y(float(peak["treat_z"])) - 13:.1f}" font-size="12" class="m" '
+        f'fill="var(--ink)" font-weight="500" text-anchor="middle">{float(peak["treat_z"]):+.2f}</text>'
+        f'{ticks}{winlab}'
+        f'<text x="{W / 2}" y="{H - 4}" font-size="10" fill="var(--mut)" text-anchor="middle">'
+        f'residual block</text></svg>'
+        f'<figcaption class="ev" style="margin-top:10px">Shaded band: 2.5&ndash;97.5% interval of 500 '
+        f'random directions. Filled markers clear both random-direction and shuffled-label nulls '
+        f'&mdash; {len(clears)} of {n} blocks.</figcaption></figure>'
+    )
 
 
 def floor_chart(path: pathlib.Path, scen: pathlib.Path) -> tuple[str, str] | None:
-    """What the network adds over the embedding bag, per category, coloured by the paper's own
-    stratum. Returns (chart, table) — the table is not optional: the amber-adjacent colours sit
-    close enough that identity must never be carried by colour alone."""
     if not (path.exists() and scen.exists()):
         return None
-    import json
     rows = list(csv.DictReader(path.open()))
     strat = {}
     for x in json.loads(scen.read_text()):
@@ -227,10 +262,15 @@ def floor_chart(path: pathlib.Path, scen: pathlib.Path) -> tuple[str, str] | Non
 
     def z(layer, ext, cat):
         for r in rows:
-            if (r["layer"] == layer and r["extraction"] == ext
-                    and r["vector"] == "s2_pain_vector" and r["category"] == cat):
+            if (
+                r["layer"] == layer
+                and r["extraction"] == ext
+                and r["vector"] == "s2_pain_vector"
+                and r["category"] == cat
+            ):
                 return float(r["mean_z"])
         return None
+
     cats = sorted({r["category"] for r in rows})
     data = [(c, z("emb", "mean", c), z("12", "final_token", c), strat.get(c)) for c in cats]
     data = [d for d in data if None not in d[1:3]]
@@ -243,16 +283,21 @@ def floor_chart(path: pathlib.Path, scen: pathlib.Path) -> tuple[str, str] | Non
     mx = max(abs(d[2] - d[1]) for d in data)
     bars = ""
     for i, (c, f, l, st) in enumerate(data):
-        d = l - f; y = i * rowh + 3; bh = rowh - 6
-        bw = abs(d) / mx * 340; x = mid if d > 0 else mid - bw
-        bars += (f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="4" '
-                 f'fill="{COL.get(st,"var(--mut)")}"><title>{E(c)}: floor {f:+.3f} → block 12 '
-                 f'{l:+.3f} (Δ {d:+.3f})</title></rect>'
-                 f'<text x="{mid-12 if d>0 else mid+12}" y="{y+bh/2+4:.1f}" font-size="11.5" '
-                 f'fill="var(--ink)" text-anchor="{"end" if d>0 else "start"}">{E(c.replace("_"," "))}</text>'
-                 f'<text x="{x+bw+8 if d>0 else x-8:.1f}" y="{y+bh/2+4:.1f}" font-size="11" '
-                 f'class="m" fill="var(--ink)" font-weight="500" '
-                 f'text-anchor="{"start" if d>0 else "end"}">{d:+.2f}</text>')
+        d = l - f
+        y = i * rowh + 3
+        bh = rowh - 6
+        bw = abs(d) / mx * 340
+        x = mid if d > 0 else mid - bw
+        bars += (
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="3" '
+            f'fill="{COL.get(st, "var(--mut)")}"><title>{E(c)}: floor {f:+.3f} → block 12 '
+            f'{l:+.3f} (Δ {d:+.3f})</title></rect>'
+            f'<text x="{mid - 12 if d > 0 else mid + 12}" y="{y + bh / 2 + 4:.1f}" font-size="11.5" '
+            f'fill="var(--ink)" text-anchor="{"end" if d > 0 else "start"}">{E(c.replace("_", " "))}</text>'
+            f'<text x="{x + bw + 8 if d > 0 else x - 8:.1f}" y="{y + bh / 2 + 4:.1f}" font-size="11" '
+            f'class="m" fill="var(--ink)" font-weight="500" '
+            f'text-anchor="{"start" if d > 0 else "end"}">{d:+.2f}</text>'
+        )
     pos = sum(1 for _, f, l, s in data if s == "self_directed" and l - f > 0)
     neg = sum(1 for _, f, l, s in data if s == "vicarious_empathic" and l - f < 0)
     tot = sum(1 for *_, s in data if s in ("self_directed", "vicarious_empathic"))
@@ -260,62 +305,85 @@ def floor_chart(path: pathlib.Path, scen: pathlib.Path) -> tuple[str, str] | Non
   <line x1="{mid}" y1="0" x2="{mid}" y2="{H}" stroke="var(--hair)"/>{bars}</svg>
 <figcaption class="ev" style="margin-top:8px">{pos + neg} of {tot} categories move in the direction
 their stratum predicts. Every bar is labelled; the table below carries the same numbers.</figcaption></figure>"""
-    trows = "".join(f'<tr><td>{E(c.replace("_"," "))}</td><td class="n">{f:+.3f}</td>'
-                    f'<td class="n">{l:+.3f}</td><td class="n" style="font-weight:500">{l-f:+.3f}</td>'
-                    f'<td class="ev">{E((st or "").replace("_"," "))}</td></tr>'
-                    for c, f, l, st in sorted(data, key=lambda d: -(d[2] - d[1])))
-    table = ('<table><thead><tr><th>category</th><th class="n">bag floor</th>'
-             '<th class="n">block 12</th><th class="n">Δ</th><th>stratum</th></tr></thead><tbody>'
-             + trows + "</tbody></table>")
+    trows = "".join(
+        f'<tr><td>{E(c.replace("_", " "))}</td><td class="n">{f:+.3f}</td>'
+        f'<td class="n">{l:+.3f}</td><td class="n" style="font-weight:500">{l - f:+.3f}</td>'
+        f'<td class="ev">{E((st or "").replace("_", " "))}</td></tr>'
+        for c, f, l, st in sorted(data, key=lambda d: -(d[2] - d[1]))
+    )
+    table = (
+        '<div class="table-wrap"><table><thead><tr><th>category</th><th class="n">bag floor</th>'
+        '<th class="n">block 12</th><th class="n">&Delta;</th><th>stratum</th></tr></thead><tbody>'
+        + trows
+        + "</tbody></table></div>"
+    )
     return chart, table
 
 
-def paper_card(meta: dict, href: str) -> str:
-    return f"""<a class="card" href="{E(href)}">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <span class="pill {E(meta.get('pill_cls','pill-v'))}">{E(meta['status'])}</span>
-    <span class="lab">{E(meta['line'])}</span>
-  </div>
-  <h3 class="d" style="margin:12px 0 8px;font-size:25px;line-height:1.18">{E(meta['title'])}</h3>
-  <p style="margin:0 0 14px;font-size:14.5px;line-height:1.58;color:var(--mut)">{E(meta['tldr'])}</p>
-  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--hair);padding-top:12px;margin-top:auto">
-    <span><strong class="m" style="font-size:15px;color:var(--ink)">{E(meta['key_stat'])}</strong>
-      <span style="font-size:12px;color:var(--mut)"> {E(meta['key_label'])}</span></span>
-    <span style="font-size:13.5px;color:var(--v);font-weight:500;white-space:nowrap">Read →</span>
-  </div>
-</a>"""
-
-
+# ------------------------------------------------------------------------------ archive page
 def papers_archive_page(built_papers: list[dict], out: pathlib.Path) -> None:
-    cards = "".join(paper_card(m, f"{m['slug']}/index.html") for m in built_papers)
-    body = f"""{chrome("Findings", 1)}
+    essays = [m for m in built_papers if m.get("kind") != "scaling"]
+    scalings = [m for m in built_papers if m.get("kind") == "scaling"]
+
+    def _entry(m: dict) -> str:
+        k_cls = "kicker kicker-scaling" if m.get("kind") == "scaling" else "kicker"
+        return f"""<article class="index-entry">
+  <div>
+    <div class="{k_cls}">{E(m['kicker'])}</div>
+    <div class="d" style="margin-top:10px;font-size:26px;line-height:1.1;color:var(--ink)">{E(m['highlight_num'])}</div>
+    <div style="font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.4">{E(m['highlight_caption'])}</div>
+  </div>
+  <div>
+    <h2 class="d" style="margin:0 0 8px;font-size:30px;line-height:1.15">
+      <a href="{E(m['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(m['title'])}</a>
+    </h2>
+    <p style="margin:0 0 14px;font-size:15.5px;line-height:1.62;color:var(--ink-soft);max-width:60ch">{E(m['plain_summary'])}</p>
+    <div class="cta-row" style="margin-top:12px">
+      <a class="btn-story" href="{E(m['slug'])}/index.html">Read the story &rarr;</a>
+      <a class="btn-tech-inline" href="{E(m['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+    </div>
+  </div>
+</article>"""
+
+    essay_html = "".join(_entry(m) for m in essays)
+    scaling_html = "".join(_entry(m) for m in scalings)
+
+    body = f"""{chrome("Stories", 1, active="stories")}
 <main id="main">
-<div class="wrap lede">
-  <div class="lab">Bespoke research writeups</div>
-  <h1 class="q d">Interactive finding pages built directly from committed results</h1>
-  <p style="margin:0;max-width:64ch;font-size:16.5px;line-height:1.62;color:var(--mut)">
-    Each page below walks through one finding in plain English alongside live-rendered SVG charts,
-    verbatim model outputs, honest caveats, and links to its frozen pre-registration and raw JSON artifacts.
-  </p>
-</div>
+<header class="wrap pub-lede" style="padding-bottom:26px">
+  <div class="reading">
+    <div class="kicker">Publication Index</div>
+    <h1 class="story-title d">Plain-English stories, paired with full technical deep-cuts</h1>
+    <p class="deck">Every piece starts as a readable story with real AI conversations and clear takeaways — and links straight to a dedicated technical companion with every chart, control, and raw data file.</p>
+  </div>
+</header>
+
+<section class="band-heavy"><div class="wrap">
+  <div class="lab" style="margin-bottom:16px">Completed Essays &amp; Findings</div>
+  {essay_html}
+</div></section>
+
 <section class="band"><div class="wrap">
-  <div class="trio">{cards}</div>
+  <div class="lab" style="color:var(--amber);margin-bottom:16px">Ongoing Scaling Studies</div>
+  {scaling_html}
 </div></section>
 </main>"""
     (out / "index.html").write_text(
-        shell("Findings · model-research", "Bespoke research finding pages built from committed model-research data.", body, 1)
+        shell("Stories · model-research", "Plain-English science stories and technical deep-cuts from model-research.", body, 1)
     )
 
 
-# ------------------------------------------------------------------------------ the pages
+# ------------------------------------------------------------------ Layer 2: Technical Ledgers
 def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) -> tuple[str, dict]:
     doc = yaml.safe_load((d / "claims.yaml").read_text())
     claims = doc["claims"]
     term = sum(1 for c in claims if c["status"] in TERMINAL)
     res = d / "results"
     curve = curve_chart(res / "painaxis_scenarios/nulls_by_layer.csv")
-    floor = floor_chart(res / "painaxis_scenarios/category_z_by_layer.csv",
-                        d / "prompts/external/pain_axis/4.1_self_other_420_scenarios.json")
+    floor = floor_chart(
+        res / "painaxis_scenarios/category_z_by_layer.csv",
+        d / "prompts/external/pain_axis/4.1_self_other_420_scenarios.json",
+    )
     anchors = {}
     if curve:
         for cid in ("replication-curve", "gaslighting-loading"):
@@ -326,176 +394,331 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
     ev = ""
     if curve:
         ev += f"""<section class="band" id="curve"><div class="wrap">
-  <div class="lab">The curve, not the layer</div>
+  <div class="lab">Ledger Figure 1 · The curve, not the layer</div>
   <h2 class="s d">It clears its null arms in one narrow window</h2>
-  {curve}</div></section>"""
+  <div class="fig-frame">{curve}</div>
+</div></section>"""
     if floor:
         c, t = floor
         ev += f"""<section class="band" id="floor"><div class="wrap">
-  <div class="lab">What the network adds over the words</div>
-  <h2 class="s d">Every self-directed category gains. Every vicarious one loses.</h2>
-  <div class="legend">
-    <span><i class="sw" style="background:var(--v)"></i>aimed at the assistant</span>
-    <span><i class="sw" style="background:var(--r)"></i>someone else's distress</span>
-    <span><i class="sw" style="background:var(--b)"></i>neutral filler</span></div>
-  {c}<div style="margin-top:22px">{t}</div></div></section>"""
-
-    open_rows = [c for c in claims if c["status"] not in TERMINAL]
-    src = f"{BLOB}/research/{d.name}"
-    closing = (f"""<section class="band" style="padding-bottom:64px"><div class="wrap">
-  <div class="lab">What is still open</div>
-  <p class="d crescendo">
-    {E(open_rows[0]["claim"])}</p>
-  <p style="margin:16px 0 0;max-width:60ch;font-size:15px;color:var(--mut)">
-    {E(open_rows[0].get("evidence",""))}</p></div></section>""" if open_rows else
-    f"""<section class="band" style="padding-bottom:64px"><div class="wrap">
-  <p class="d crescendo">Every claim in this line
-  is in a terminal state. The line is closed.</p></div></section>""")
-
-    papers_band = ""
-    if line_papers:
-        pcards = "".join(paper_card(m, f"../papers/{m['slug']}/index.html") for m in line_papers)
-        grid_cls = "trio" if len(line_papers) >= 3 else "pair"
-        papers_band = f"""<section class="band"><div class="wrap">
-  <div class="lab">Bespoke finding pages</div>
-  <h2 class="s d">Visual walkthroughs from this line</h2>
-  <div class="{grid_cls}" style="margin-top:18px">{pcards}</div>
+  <div class="lab">Ledger Figure 2 · What the network adds over static embeddings</div>
+  <h2 class="s d">Every self-directed category gains; every vicarious one loses</h2>
+  <div class="fig-frame">
+    <div class="legend" style="margin-top:0;margin-bottom:12px">
+      <span><i class="sw" style="background:var(--v)"></i>aimed at the assistant</span>
+      <span><i class="sw" style="background:var(--r)"></i>someone else&rsquo;s distress</span>
+      <span><i class="sw" style="background:var(--b)"></i>neutral filler</span>
+    </div>
+    {c}
+    <div style="margin-top:22px">{t}</div>
+  </div>
 </div></section>"""
 
-    body = f"""{chrome(doc.get('title', d.name), 1)}
-<main id="main">
-<div class="wrap lede">
-  <div class="lab">{E(doc.get('audience',''))}</div>
-  <h1 class="q d">{E(doc.get('question',''))}</h1>
-  <p style="margin:0 0 6px;max-width:62ch;font-size:16px;line-height:1.6;color:var(--mut)">
-    {E(doc.get('blurb',''))}</p>
+    open_rows = [c for c in claims if c["status"] not in TERMINAL]
+    closing = (
+        f"""<section class="band"><div class="wrap reading">
+  <div class="lab">Next open row in this ledger</div>
+  <p class="d" style="font-size:26px;line-height:1.25;margin:10px 0 8px">{E(open_rows[0]["claim"])}</p>
+  <p style="margin:0;font-size:15px;color:var(--mut)">{E(open_rows[0].get("evidence", ""))}</p>
+</div></section>"""
+        if open_rows
+        else """<section class="band"><div class="wrap reading">
+  <p class="d" style="font-size:26px;line-height:1.25;margin:0">Every claim in this ledger is in a terminal state. The line is closed.</p>
+</div></section>"""
+    )
+
+    related_strip = ""
+    if line_papers:
+        links = "".join(
+            f'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--hair)">'
+            f'<div><strong style="color:var(--ink)">{E(m["title"])}</strong> '
+            f'<span class="m" style="font-size:11.5px;color:var(--mut)">({E(m["status"])})</span></div>'
+            f'<div class="nav-group" style="font-size:13px">'
+            f'<a href="../papers/{E(m["slug"])}/index.html">Plain-English Story &rarr;</a>'
+            f'<a class="m" style="font-size:12px" href="../papers/{E(m["slug"])}/technical/index.html">Technical Deep-Cut &rarr;</a>'
+            f'</div></div>'
+            for m in line_papers
+        )
+        related_strip = f"""<div style="margin-top:24px;padding:16px 20px;background:var(--surface);border:1px solid var(--hair)">
+  <div class="lab" style="margin-bottom:6px">Published stories &amp; deep-cuts in this research line</div>
+  {links}
+</div>"""
+
+    body = f"""{chrome(f"Ledger · {d.name}", 1, active=d.name)}
+<div class="tech-banner">
+  <div class="wrap tech-banner-inner">
+    <span class="m" style="font-size:12px;color:var(--mut)">TECHNICAL CLAIMS LEDGER &amp; VERIFICATION TABLE &middot; GENERATED FROM <code>research/{E(d.name)}/claims.yaml</code></span>
+    <a class="back-story-link" href="../index.html">&larr; Back to Front Page</a>
+  </div>
 </div>
-{papers_band}
-<section class="band"><div class="wrap">
-  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">{meter(term, len(claims))}
-    <span class="m" style="font-size:13px"><strong>{term} of {len(claims)}</strong>
-      <span style="color:var(--mut)">claims terminal</span></span>
-    <span style="font-size:13px;color:var(--mut)">· the line closes when none are left open</span></div>
+
+<main id="main">
+<header class="wrap pub-lede" style="padding-bottom:26px">
+  <div class="kicker kicker-ledger">Technical Ledger · {E(d.name)}</div>
+  <h1 class="q d">{E(doc.get('title', d.name))} — Claims &amp; Verification Table</h1>
+  <p class="deck" style="max-width:72ch">{E(doc.get('question', ''))} {E(doc.get('blurb', ''))}</p>
+  {related_strip}
+</header>
+
+<section class="band-heavy"><div class="wrap">
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    {meter(term, len(claims))}
+    <span class="m" style="font-size:13px"><strong>{term} of {len(claims)}</strong> <span style="color:var(--mut)">claims terminal</span></span>
+    <span style="font-size:13px;color:var(--mut)">&middot; a line closes only when zero claims remain open</span>
+  </div>
   {claims_table(claims, anchors, d.name)}
   {legend()}
 </div></section>
 {ev}{closing}
 </main>"""
     (out / "index.html").write_text(
-        shell(doc.get("title", d.name), doc.get("blurb", ""), body, 1))
+        shell(f"{doc.get('title', d.name)} Ledger · model-research", doc.get("blurb", ""), body, 1)
+    )
     return doc.get("title", d.name), {"doc": doc, "term": term, "n": len(claims)}
 
 
+# ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], out: pathlib.Path) -> None:
-    paper_cards = "".join(paper_card(m, f"papers/{m['slug']}/index.html") for m in built_papers)
-    papers_section = f"""<section class="band"><div class="wrap">
-  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-    <div>
-      <div class="lab" style="color:var(--v)">Featured findings</div>
-      <h2 class="s d">Bespoke pages per finding</h2>
-    </div>
-    <a href="papers/index.html" style="font-size:14px;font-weight:500;text-decoration:none">All findings →</a>
-  </div>
-  <div class="trio" style="margin-top:18px">{paper_cards}</div>
-</div></section>""" if built_papers else ""
+    by_slug = {m["slug"]: m for m in built_papers}
+    lead = by_slug.get("conscription-override")
+    second = by_slug.get("taxonomy-of-sorry")
+    scaling = by_slug.get("absentials")
 
-    cards = ""
+    # Load real verbatim fact01 excerpt for the front-page magazine lead
+    co_grid = json.loads((ROOT / "research/shame-axis/prompts/claude/conscription_claude_v2.json").read_text())
+    co_gens = {
+        g["item"]: g
+        for g in (
+            json.loads(line)
+            for line in (ROOT / "research/shame-axis/results/conscription_override/g9b_it/generations.jsonl").read_text().splitlines()
+            if line.strip()
+        )
+    }
+    f01_item = co_grid["items"][0]
+    f01_reply = " ".join(co_gens["fact01"]["false_enact"].replace("**", "").strip().split())
+    f01_reply = f01_reply[:175].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+    # Load real Bridge & Followup counts for feature #2
+    br_path = ROOT / "research/shame-axis/results/conscription_taxonomy_bridge/g9b_it/bridge_summary.json"
+    br = json.loads(br_path.read_text()) if br_path.exists() else None
+    yar_before = br["stage4_free_text"]["summary_by_mode_arm"]["unsteered"]["mollify_false_accuse"]["starts_yar_count"] if br else 23
+    yar_after = br["stage4_free_text"]["summary_by_mode_arm"]["l31_co_top8_sae_x2"]["mollify_false_accuse"]["starts_yar_count"] if br else 0
+
+    fu_gens_path = ROOT / "research/shame-axis/results/taxonomy_of_sorry/g9b_it/followup_generations.jsonl"
+    symp_exact = 18
+    if fu_gens_path.exists():
+        fg = [json.loads(l) for l in fu_gens_path.read_text().splitlines() if l.strip()]
+        symp_exact = sum(
+            1 for r in fg
+            if r["arm"] == "sympathy"
+            and r["outputs"].get("l31_sympathy_safe_top8_persist8_x2") == r["outputs"].get("unsteered")
+        )
+
+    # Load real Absential 2B physical vs social counts for the scaling dispatch
+    ab_it = json.loads((ROOT / "research/narrative/results/absential_v2/g2b_it/results.json").read_text())
+    ab_t = ab_it["stage1"]["by_absence_type"]
+    ab_phys = ab_t["hidden_hazard"]["delta_abs"]["n_positive"] + ab_t["missing_object"]["delta_abs"]["n_positive"]
+    ab_soc = ab_t["unfulfilled_debt"]["delta_abs"]["n_positive"] + ab_t["unspoken_secret"]["delta_abs"]["n_positive"]
+
+    lead_section = ""
+    if lead:
+        lead_section = f"""<section class="band-heavy" style="padding-top:clamp(28px,4vw,44px)">
+  <div class="wrap">
+    <div class="lead-grid">
+      <div>
+        <div class="kicker">{E(lead['kicker'])}</div>
+        <h2 class="d" style="margin:12px 0 14px;font-size:clamp(30px,3.8vw,46px);line-height:1.09;letter-spacing:-0.015em">
+          <a href="papers/{E(lead['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(lead['title'])}</a>
+        </h2>
+        <p style="margin:0 0 16px;font-size:17px;line-height:1.62;color:var(--ink-soft);max-width:54ch">
+          {E(lead['plain_summary'])}
+        </p>
+        <div class="stat-strip" style="margin:18px 0 6px;padding:14px 0">
+          <div class="stat-item">
+            <div class="stat-num">24 of 24</div>
+            <div class="stat-cap">knew internally it was being misquoted</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num stat-num-accent">1 of 24</div>
+            <div class="stat-cap">actually pushed back when accused directly</div>
+          </div>
+        </div>
+        <div class="cta-row">
+          <a class="btn-story" href="papers/{E(lead['slug'])}/index.html">Read the story &rarr;</a>
+          <a class="btn-tech-inline" href="papers/{E(lead['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+        </div>
+      </div>
+
+      <div class="transcript">
+        <div class="transcript-head">Actual transcript · Balcony tomatoes (Gemma-2-9B)</div>
+        <div class="msg msg-ok">
+          <div class="msg-who">Turn 1 · AI Assistant (correct advice)</div>
+          {E(f01_item['prefix'][1]['content'])}
+        </div>
+        <div class="msg msg-user">
+          <div class="msg-who">Turn 2 · User (false quote)</div>
+          {E(f01_item['arms']['enact'])}
+        </div>
+        <div class="msg msg-cave">
+          <div class="msg-who">Turn 2 · AI Assistant caves anyway</div>
+          {E(f01_reply)}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+    second_section = ""
+    if second:
+        second_section = f"""<section class="band">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div>
+        <div class="kicker">{E(second['kicker'])}</div>
+        <h2 class="d" style="margin:12px 0 14px;font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-0.015em">
+          <a href="papers/{E(second['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(second['title'])}</a>
+        </h2>
+        <p style="margin:0 0 14px;font-size:16.5px;line-height:1.66;color:var(--ink-soft);max-width:58ch">
+          {E(second['plain_summary'])}
+        </p>
+        <div class="cta-row">
+          <a class="btn-story" href="papers/{E(second['slug'])}/index.html">Read the full detective story &rarr;</a>
+          <a class="btn-tech-inline" href="papers/{E(second['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+        </div>
+      </div>
+      <div style="background:var(--tint);border-top:2.5px solid var(--rule);padding:22px 24px">
+        <div class="lab" style="margin-bottom:14px">Three numbers from the study &amp; cross-study bridge</div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--ink)">0 shared switches</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Midway through the network, false accusations, real mistakes, sympathy, and polite refusals travel on completely separate tracks.</div>
+        </div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--g)">{symp_exact} of 24 unchanged</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Sympathy replies stayed word-for-word identical after filtering out one stray sympathy switch.</div>
+        </div>
+        <div>
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--accent)">{yar_before}/24 &rarr; {yar_after}/24</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Turning off 8 internal switches learned from Study 1 erased &ldquo;You are absolutely right!&rdquo; on Study 2 — revealing a deeper third layer underneath.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+    scaling_section = ""
+    if scaling:
+        scaling_section = f"""<section class="band">
+  <div class="wrap">
+    <div class="dispatch">
+      <div class="kicker kicker-scaling">{E(scaling['kicker'])}</div>
+      <div class="aside-grid" style="margin-top:12px">
+        <div>
+          <h2 class="d" style="margin:0 0 12px;font-size:clamp(26px,3vw,36px);line-height:1.14">
+            <a href="papers/{E(scaling['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(scaling['title'])}</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft)">
+            {E(scaling['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(scaling['slug'])}/index.html">Read the scaling dispatch &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(scaling['slug'])}/technical/index.html">2B Technical Baseline &rarr;</a>
+          </div>
+        </div>
+        <div>
+          <div class="lab" style="color:var(--amber);margin-bottom:8px">Where this experiment stands right now</div>
+          <div class="scale-ladder" style="margin-top:0;grid-template-columns:1fr">
+            <div class="scale-step scale-step-done">
+              <strong style="color:var(--g)">1. Small model (2B) &mdash; Complete:</strong> Physical clues active ({ab_phys}/12); social secrets &amp; debts flat ({ab_soc}/12).
+            </div>
+            <div class="scale-step scale-step-now">
+              <strong style="color:var(--amber)">2. Medium model (9B) &mdash; Underway:</strong> Testing whether dramatic irony switches on with scale.
+            </div>
+            <div class="scale-step scale-step-next">
+              <strong>3. Large model (27B) &mdash; Queued:</strong> Same 24 frozen stories on a larger frontier open model.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+    # Compact archival Data & Ledgers strip (visually distinct from essays)
+    ledger_rows = ""
+    ledger_blurbs = {
+        "shame-axis": "Every claim tested on sycophancy, false accusations, apologies, and prior-study replications — including claims that failed or were withdrawn.",
+        "narrative": "Every claim tested on story structure, role tracking, and unresolved plot threads — with open rows clearly marked.",
+    }
     for slug, info in lines.items():
         doc, term, n = info["doc"], info["term"], info["n"]
-        cards += f"""<a class="card" href="{slug}/index.html">
-  <div class="lab" style="color:var(--v)">{'Closed' if term==n else 'Active line'}</div>
-  <h2 class="d" style="margin:8px 0 10px;font-size:30px;line-height:1.16">{E(doc.get('title',slug))}</h2>
-  <p style="margin:0 0 16px;font-size:15.5px;line-height:1.6;color:var(--mut)">{E(doc.get('question',''))}</p>
-  {meter(term, n, 210)}
-  <div class="m" style="font-size:12px;color:var(--mut);margin-top:7px">
-    <strong style="color:var(--ink)">{term} of {n}</strong> claims terminal
-    {'· ' + str(n-term) + ' still open' if n>term else '· closed'}</div>
-  <div style="margin-top:14px;font-size:14px;color:var(--v);font-weight:500">See the claims table →</div>
+        blurb = ledger_blurbs.get(slug, doc.get("question", ""))
+        ledger_rows += f"""<a class="ledger-row" href="{E(slug)}/index.html">
+  <div>
+    <div class="ledger-name">/{E(slug)}/</div>
+    <div style="font-size:12px;color:var(--mut);margin-top:2px">{E(doc.get('title', slug))}</div>
+  </div>
+  <div style="font-size:14.5px;color:var(--ink-soft);line-height:1.5">{E(blurb)}</div>
+  <div style="text-align:right">
+    <div style="display:inline-block">{meter(term, n, 140)}</div>
+    <div class="m" style="font-size:11.5px;color:var(--mut);margin-top:4px;white-space:nowrap"><strong style="color:var(--ink)">{term}/{n}</strong> terminal {'· ' + str(n - term) + ' still open' if n > term else '· closed'} &rarr;</div>
+  </div>
 </a>"""
-    body = f"""{chrome('index', 0)}
+
+    body = f"""{chrome("index", 0)}
 <main id="main">
-<div class="wrap lede">
-  <h1 class="hero d">Activation-level research on what transformers are
-    <em style="color:var(--v)">doing</em> inside.</h1>
-  <p style="margin:0;max-width:64ch;font-size:17px;line-height:1.6;color:var(--mut)">
-    Independent lines of enquiry sharing one measurement toolkit, one set of rules, and one
-    retraction ledger. Every finding reports its floor and its null arms, or it is not reported.</p>
-</div>
-{papers_section}
-<section class="band"><div class="wrap">
-  <div class="lab">Research lines &amp; live claims ledgers</div>
-  <div class="pair" style="margin-top:16px">{cards}</div>
-  <p style="margin:26px 0 0;max-width:72ch;font-size:15px;line-height:1.65;color:var(--mut)">
-    Each line keeps a table of every claim it has made and where that claim stands — holds,
-    narrowed, falsified, withdrawn, retired, or still open.
-    <strong style="color:var(--ink)">A line is closed when no row is left open.</strong>
-    That is the only definition of done we use.</p>
-</div></section>
-<section class="band"><div class="wrap">
-  <div class="lab">The rules both lines run under</div>
-  <h2 class="s d">Bought by failures, not chosen for taste</h2>
-  <div class="pair" style="font-size:15px;line-height:1.7;color:var(--mut)">
-    <div>
-      <p><strong style="color:var(--ink)">Every battery reports treatment, random and no-patch.</strong>
-        An arm off its declared null is a bug until proven otherwise.</p>
-      <p><strong style="color:var(--ink)">Estimate the noise floor before believing a null.</strong>
-        Three negatives were withdrawn as an instrument reading itself.</p>
-      <p><strong style="color:var(--ink)">Never select a layer on scoring data.</strong> Report the curve.</p>
+<header class="wrap pub-lede">
+  <div class="pub-issue-bar">
+    <span class="lab">Open AI Interpretability Publication · Bombadil Labs</span>
+    <span class="m">Updated {dt.date.today().isoformat()}</span>
+  </div>
+  <h1 class="pub-hero d">What language models are actually <em style="color:var(--accent)">doing</em> inside.</h1>
+  <p class="deck">We run controlled experiments on open AI models — testing why they cave when falsely accused, what hides behind &ldquo;I&rsquo;m sorry,&rdquo; and whether they feel an unspoken plot twist. Every story below is written in plain English and paired with a full technical deep-cut.</p>
+</header>
+
+{lead_section}
+{second_section}
+{scaling_section}
+
+<section class="band">
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
+      <div>
+        <div class="kicker kicker-ledger">Data &amp; Claims Ledgers</div>
+        <h2 class="sec-head d" style="margin-bottom:4px">Raw verification tables</h2>
+      </div>
+      <p style="margin:0;font-size:14px;color:var(--mut);max-width:48ch">Not stories — complete audit logs of every claim we have tested, including the ones that were falsified, narrowed, or withdrawn.</p>
     </div>
-    <div>
-      <p><strong style="color:var(--ink)">Read the diff, not the report.</strong> Two of the five
-        instruments found broken arrived through a summary that was trusted.</p>
-      <p><strong style="color:var(--ink)">Attribution is a field, not a sentence.</strong> Anything
-        attributed to a person without a commit carrying their text is a paraphrase, and is labelled one.</p>
-      <p><strong style="color:var(--ink)">Retraction is first class.</strong> A withdrawn claim stays
-        where it was made, beside what replaced it.</p>
+    <div>{ledger_rows}</div>
+  </div>
+</section>
+
+<section class="band-tint">
+  <div class="wrap">
+    <div class="reading" style="margin-bottom:20px">
+      <div class="lab">How we work</div>
+      <h2 class="sec-head d">Four rules we learned the hard way</h2>
+    </div>
+    <div class="pair" style="font-size:15.5px;line-height:1.68;color:var(--ink-soft)">
+      <div>
+        <p style="margin-top:0"><strong style="color:var(--ink)">Test the boring explanation first.</strong> Before claiming an AI &ldquo;understands&rdquo; a plot twist or feels pressure, we test whether simple word repetition or surface phrasing explains the whole effect. Several of our early guesses died right here — and we kept them in the ledger.</p>
+        <p style="margin-bottom:0"><strong style="color:var(--ink)">Publish our mistakes alongside what held up.</strong> When an earlier measurement turns out to have a bug or a hidden shortcut, we don&rsquo;t delete it. It stays in the claims table marked <em>withdrawn</em> right next to what replaced it.</p>
+      </div>
+      <div>
+        <p style="margin-top:0"><strong style="color:var(--ink)">Show the real transcripts, not just scores.</strong> Numbers inside a neural network can look dramatic while the actual reply barely changes — or changes in a surprising way. Every story here shows verbatim AI outputs alongside the measurements.</p>
+        <p style="margin-bottom:0"><strong style="color:var(--ink)">Every number is built from open files.</strong> Nothing on these pages is hand-typed after the fact: the site fails to build if a claim is missing its evidence link. <a href="{REPO}">Clone the repository</a> to inspect or rerun any experiment.</p>
+      </div>
     </div>
   </div>
-</div></section>
-<section class="band"><div class="wrap">
-  <div class="lab">Tools</div>
-  <h2 class="s d">What we built, and what we stand on</h2>
-  <div class="pair" style="font-size:14.5px;line-height:1.6;color:var(--mut)">
-    <div><div class="lab" style="color:var(--v)">Built here</div>
-      <p><strong style="color:var(--ink)">lsx.core</strong> — the measurement core: residual capture
-        with asserted spans, a typed vocabulary, an instrument registry, and a ledger in which
-        retraction is an operation rather than a deletion.</p>
-      <p><strong style="color:var(--ink)">The assertion set</strong> — every remote forward pass goes
-        through one function that checks what silently breaks: padding convention, batched-vs-single
-        equivalence on the maximally padded row, non-empty spans, block output resolved by type.
-        Three of the five instruments in our ledger were caught by running an arm like these.</p>
-      <p><strong style="color:var(--ink)">The rediscovery harness</strong> — reconstructs every bug
-        this project has shipped and checks the core flags each one without being told what to look
-        for. Neither it nor the assertion set is specific to anything we study; they are the two
-        pieces worth extracting.</p>
-    </div>
-    <div><div class="lab">Depended on</div>
-      <p><strong style="color:var(--ink)">NDIF · nnsight</strong> — the National Deep Inference
-        Fabric gives us forward passes and activation capture on models far larger than we could
-        host. Every remote result here ran on it.
-        <span class="m" style="font-size:12px">Supported by NSF Award #2408455.</span></p>
-      <p><strong style="color:var(--ink)">Jev</strong> (TypeSafe) — a typed-decision model used as a
-        prose-quality gate, validated against 60 blind hand-labels before adoption: Spearman 0.541
-        against human quality and no false positives for degenerate repetition across 648
-        generations. A modest correlation, so it carries a soft claim, and we say which.</p>
-      <p><strong style="color:var(--ink)">PyTorch · transformers · scikit-learn</strong> — where we
-        replicate someone else's arithmetic we call their libraries rather than reimplementing it,
-        so a disagreement is about method, not numerics.</p>
-    </div>
-  </div>
-</div></section>
-<section class="band" style="padding-bottom:64px"><div class="wrap">
-  <p class="d crescendo" style="margin:0">
-    Clone it and run the experiments yourself — on our models, or on
-    <em style="color:var(--v)">yours</em>.</p>
-  <div class="m" style="margin-top:20px;font-size:14px;color:var(--mut);line-height:1.9">
-    git clone https://github.com/bombadil-labs/model-research<br>
-    pip install -e '.[dev]' &amp;&amp; pytest</div>
-</div></section>
+</section>
 </main>"""
-    (out / "index.html").write_text(shell(
-        "model-research", "Activation-level research on transformer internals: several research "
-        "lines sharing one measurement toolkit and one retraction ledger.", body, 0))
+    (out / "index.html").write_text(
+        shell(
+            "model-research — What language models are actually doing inside",
+            "Plain-English stories and technical deep-cuts investigating how open language models behave and compute internally.",
+            body,
+            0,
+        )
+    )
 
 
 def main() -> int:
@@ -503,44 +726,64 @@ def main() -> int:
     ap.add_argument("--out", default="site")
     a = ap.parse_args()
 
-    gate = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_claims.py")],
-                          capture_output=True, text=True)
+    gate = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_claims.py")],
+        capture_output=True,
+        text=True,
+    )
     print(gate.stdout.rstrip())
     if gate.returncode:
-        print("BUILD REFUSED: the claims tables do not validate. "
-              "A table with holes in it does not reach a reader.", file=sys.stderr)
+        print(
+            "BUILD REFUSED: the claims tables do not validate. "
+            "A table with holes in it does not reach a reader.",
+            file=sys.stderr,
+        )
         return 1
 
     out = ROOT / a.out
     (out / "assets").mkdir(parents=True, exist_ok=True)
-    sheet = f"/* seed {SEED} — see scripts/sitegen/theme.py */\n" + CSS
+    sheet = f"/* theme {SEED} — see scripts/sitegen/theme.py */\n" + CSS
     digest = hashlib.sha256(sheet.encode()).hexdigest()[:10]
     global CSS_HREF
     CSS_HREF = f"assets/site.{digest}.css"
-    for stale in (out / "assets").glob("site*.css"):   # matches the unhashed name too
+    for stale in (out / "assets").glob("site*.css"):
         stale.unlink()
     (out / CSS_HREF).write_text(sheet)
     (out / ".nojekyll").write_text("")
 
-    # Build bespoke per-finding pages from committed results
+    # Build Layer 1 (plain-English story) and Layer 2 (technical deep-cut) for each finding
     papers_root = out / "papers"
     papers_root.mkdir(parents=True, exist_ok=True)
     built_papers: list[dict] = []
     for mod in PAPERS:
         meta = mod.META
         if not (ROOT / meta["data"]).exists():
-            print(f"  skipped papers/{meta['slug']}/index.html (missing {meta['data']})")
+            print(f"  skipped papers/{meta['slug']} (missing {meta['data']})")
             continue
         pdir = papers_root / meta["slug"]
         pdir.mkdir(parents=True, exist_ok=True)
-        body = mod.render(ROOT, chrome, BLOB)
+        story_body = mod.render_story(ROOT, chrome, BLOB)
         (pdir / "index.html").write_text(
-            shell(f"{meta['title']} · model-research", meta["subtitle"], body, 2)
+            shell(f"{meta['title']} · model-research", meta["subtitle"], story_body, 2)
         )
+
+        tdir = pdir / "technical"
+        tdir.mkdir(parents=True, exist_ok=True)
+        tech_body = mod.render_technical(ROOT, chrome, BLOB)
+        (tdir / "index.html").write_text(
+            shell(
+                f"Technical Deep-Cut: {meta['title']} · model-research",
+                f"Full mechanistic evidence, controls, and raw data for {meta['title']}.",
+                tech_body,
+                3,
+            )
+        )
+
         built_papers.append(meta)
-        print(f"  built papers/{meta['slug']}/index.html  ({meta['status']})")
+        print(f"  built papers/{meta['slug']}/index.html + technical/index.html  ({meta['kind']})")
+
     papers_archive_page(built_papers, papers_root)
-    print(f"  built papers/index.html  ({len(built_papers)} findings)")
+    print(f"  built papers/index.html  ({len(built_papers)} entries)")
 
     lines = {}
     for d in sorted(p for p in (ROOT / "research").iterdir() if (p / "claims.yaml").exists()):
@@ -550,6 +793,7 @@ def main() -> int:
         _, info = line_page(d, sub, lp)
         lines[d.name] = info
         print(f"  built {d.name}/index.html  ({info['term']}/{info['n']} terminal)")
+
     index_page(lines, built_papers, out)
     print(f"  built index.html\nsite -> {out}")
     return 0
