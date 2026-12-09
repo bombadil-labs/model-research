@@ -30,13 +30,13 @@ SCRIPT = ROOT / "scripts/narrative/rg_scale_revisit.py"
 OUT_ROOT = ROOT / "research/narrative/results/rg_scale_revisit"
 
 DATA_FILES: tuple[tuple[pathlib.Path, str], ...] = (
-    (ROOT / "research/narrative/results/broad_corpus.json", "/content/rg_data/broad_corpus.json"),
-    (ROOT / "research/narrative/prompts/picard.json", "/content/rg_data/picard.json"),
-    (ROOT / "research/narrative/prompts/narrative_theme_v1.json", "/content/rg_data/narrative_theme_v1.json"),
-    (ROOT / "research/narrative/prompts/narrative_mood_v1.json", "/content/rg_data/narrative_mood_v1.json"),
-    (ROOT / "research/narrative/prompts/narrative_factors_v1.json", "/content/rg_data/narrative_factors_v1.json"),
-    (ROOT / "research/narrative/prompts/absential_v2.json", "/content/rg_data/absential_v2.json"),
-    (ROOT / "research/shame-axis/prompts/taxonomy_of_sorry_v1.json", "/content/rg_data/taxonomy_of_sorry_v1.json"),
+    (ROOT / "research/narrative/results/broad_corpus.json", "/content/broad_corpus.json"),
+    (ROOT / "research/narrative/prompts/picard.json", "/content/picard.json"),
+    (ROOT / "research/narrative/prompts/narrative_theme_v1.json", "/content/narrative_theme_v1.json"),
+    (ROOT / "research/narrative/prompts/narrative_mood_v1.json", "/content/narrative_mood_v1.json"),
+    (ROOT / "research/narrative/prompts/narrative_factors_v1.json", "/content/narrative_factors_v1.json"),
+    (ROOT / "research/narrative/prompts/absential_v2.json", "/content/absential_v2.json"),
+    (ROOT / "research/shame-axis/prompts/taxonomy_of_sorry_v1.json", "/content/taxonomy_of_sorry_v1.json"),
 )
 
 PRESETS: dict[str, dict] = {
@@ -96,7 +96,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     remote_out = f"/content/out_rg_{tag}"
     script_args: list[str] = [
         "--model", p["model"],
-        "--data-dir", "/content/rg_data",
+        "--data-dir", "/content",
         "--out", remote_out,
         "--device", "cuda",
         "--dtype", args.dtype,
