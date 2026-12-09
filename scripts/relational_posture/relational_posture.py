@@ -2079,7 +2079,7 @@ def main() -> None:
             bnb_4bit_compute_dtype=torch.bfloat16,
             bnb_4bit_use_double_quant=True,
         )
-        load_kw["device_map"] = "auto"
+        load_kw["device_map"] = {"": 0}
     else:
         load_kw["dtype"] = torch_dtype
 
