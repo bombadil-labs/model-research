@@ -110,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.gpu == "auto":
         gpu_order = ["L4", "A100", "G4", "H100"]
     elif args.gpu == "auto80":
-        gpu_order = ["A100", "H100"]
+        gpu_order = ["G4", "H100"]
     else:
         gpu_order = [args.gpu]
     last_err: Exception | None = None
