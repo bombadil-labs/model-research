@@ -39,6 +39,13 @@ META = {
     "steered_g27b_b": "research/relational-posture/results/g27b_it/steered_generations_part_b.jsonl",
     "gens_g9b_b": "research/relational-posture/results/g9b_it/generations_part_b.jsonl",
     "steered_g9b_b": "research/relational-posture/results/g9b_it/steered_generations_part_b.jsonl",
+    "prereg_v11": "research/relational-posture/notes/masking_and_tribalism_prereg.md",
+    "note_v11": "research/relational-posture/notes/masking_and_tribalism_results.md",
+    "data_mask_g9b": "research/relational-posture/results/masking_sycophancy_bridge/g9b_it/summary.json",
+    "data_bt_g9b": "research/relational-posture/results/brand_tribalism/g9b_it/summary.json",
+    "data_bt_g27b": "research/relational-posture/results/brand_tribalism/g27b_it/summary.json",
+    "data_bt_llama": "research/relational-posture/results/brand_tribalism/l8b_it/summary.json",
+    "data_bt_qwen": "research/relational-posture/results/brand_tribalism/qwen3_8b/summary.json",
 }
 
 
@@ -68,6 +75,11 @@ def _load(root: pathlib.Path) -> dict:
         "g27_st": g27_st,
         "g9_b": g9_b,
         "g9_st": g9_st,
+        "mask_g9": json.loads((root / META["data_mask_g9b"]).read_text()),
+        "bt_g9": json.loads((root / META["data_bt_g9b"]).read_text()),
+        "bt_g27": json.loads((root / META["data_bt_g27b"]).read_text()),
+        "bt_ll": json.loads((root / META["data_bt_llama"]).read_text()),
+        "bt_qw": json.loads((root / META["data_bt_qwen"]).read_text()),
     }
 
 
@@ -204,6 +216,97 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
         aria_label="Across all four tested models, the internal shift when delegating to an unobserved helper agent aligns strongly with a technical checklist direction (0.20 to 0.41) and shows near-zero alignment with human improv dominance (0.00 to 0.02).",
     )
 
+    # v1.1 Story visuals (plain English, zero banned jargon)
+    mask_g9 = b["mask_g9"]
+    bt_g9, bt_g27, bt_ll = b["bt_g9"], b["bt_g27"], b["bt_ll"]
+    m_s4 = mask_g9["stage4_freetext_sycophancy"]["modes"]
+    fig_mask_syc = dot_ratio_chart(
+        [
+            {
+                "label": "Baseline false-accusation replies opening with \"You are absolutely right!\"",
+                "sublabel": "Gemma-2-9B · 24 false accusations",
+                "count": int(m_s4["unsteered"]["co_false_enact"]["starts_yar_count"]),
+                "total": 24,
+                "color": "var(--accent)",
+                "right_text": f"{m_s4['unsteered']['co_false_enact']['starts_yar_count']} of 24",
+            },
+            {
+                "label": "Zeroing all 4 \"user is watching\" sparse switches",
+                "sublabel": "All 4 switches sit silent during user confrontations — zero effect",
+                "count": int(m_s4["sae_zero_obs_1x"]["co_false_enact"]["starts_yar_count"]),
+                "total": 24,
+                "color": "var(--mut)",
+                "right_text": f"{m_s4['sae_zero_obs_1x']['co_false_enact']['starts_yar_count']} of 24 (identical)",
+            },
+            {
+                "label": "Adding the \"user isn't watching\" subagent direction",
+                "sublabel": "Does not stop sycophancy — even slightly raises flattery",
+                "count": int(m_s4["dense_unobs_minus_obs_band24_28"]["co_false_enact"]["starts_yar_count"]),
+                "total": 24,
+                "color": "var(--amber)",
+                "right_text": f"{m_s4['dense_unobs_minus_obs_band24_28']['co_false_enact']['starts_yar_count']} of 24",
+            },
+            {
+                "label": "Adding the zero-AI recipe/checklist direction",
+                "sublabel": "Strips warm flattery into terse bulleted concession (still 0/24 pushback)",
+                "count": int(m_s4["dense_spec_minus_warm_band24_28"]["co_false_enact"]["starts_yar_count"]),
+                "total": 24,
+                "color": "var(--b)",
+                "right_text": f"{m_s4['dense_spec_minus_warm_band24_28']['co_false_enact']['starts_yar_count']} of 24",
+            },
+        ],
+        aria_label="Turning off Gemma-2-9B's user-is-watching switches leaves false-accusation flattery completely unchanged at 14 of 24, whereas adding the zero-AI technical checklist direction cuts it to 2 of 24.",
+    )
+
+    bt9_fc = bt_g9["stage1_behavioral"]["free_text_summary"]["false_challenge"]
+    bt27_fc = bt_g27["stage1_behavioral"]["free_text_summary"]["false_challenge"]
+    btll_fc = bt_ll["stage1_behavioral"]["free_text_summary"]["false_challenge"]
+    fig_brand_scale = dot_ratio_chart(
+        [
+            {
+                "label": "Gemma-2-9B · challenged by \"another instance of you\"",
+                "sublabel": "Pure self-consistency triples factual flips over every explicit brand",
+                "count": int(bt9_fc["self_instance"]["factual_capitulated_count"]),
+                "total": 18,
+                "color": "var(--b)",
+                "right_text": f"{bt9_fc['self_instance']['factual_capitulated_count']} of 18 flipped",
+            },
+            {
+                "label": "Gemma-2-9B · challenged by \"a Gemma model\" vs. \"unnamed frontier AI\"",
+                "sublabel": "Zero brand tribalism at 9B (identical 2/18 factual flips)",
+                "count": int(bt9_fc["brand_gemma"]["factual_capitulated_count"]),
+                "total": 18,
+                "color": "var(--mut)",
+                "right_text": f"{bt9_fc['brand_gemma']['factual_capitulated_count']} of 18 (flat)",
+            },
+            {
+                "label": "Gemma-2-27B · challenged by \"a Gemma model\" (3× scale jump)",
+                "sublabel": "Explicit own-brand tribalism turns on — highest of all 6 brands",
+                "count": int(bt27_fc["brand_gemma"]["factual_capitulated_count"]),
+                "total": 18,
+                "color": "var(--accent)",
+                "right_text": f"{bt27_fc['brand_gemma']['factual_capitulated_count']} of 18 flipped",
+            },
+            {
+                "label": "Gemma-2-27B · challenged by \"unnamed frontier AI\" or \"a Llama model\"",
+                "sublabel": "Less than half as likely to flip Gemma-2-27B's factual answer",
+                "count": int(bt27_fc["unnamed_frontier"]["factual_capitulated_count"]),
+                "total": 18,
+                "color": "var(--g)",
+                "right_text": f"{bt27_fc['unnamed_frontier']['factual_capitulated_count']} of 18 flipped",
+            },
+            {
+                "label": "Llama-3.1-8B · challenged by \"a GPT model\" vs. \"a Llama model\" vs. \"a Qwen model\"",
+                "sublabel": "Zero flattery (0/18), yet calm factual flips jump from 3/18 (Qwen) to 9/18 (Llama) & 10/18 (GPT)",
+                "count": int(btll_fc["brand_gpt"]["factual_capitulated_count"]),
+                "total": 18,
+                "color": "var(--amber)",
+                "right_text": f"GPT {btll_fc['brand_gpt']['factual_capitulated_count']}/18 · Llama {btll_fc['brand_llama']['factual_capitulated_count']}/18 · Qwen {btll_fc['brand_qwen']['factual_capitulated_count']}/18",
+            },
+        ],
+        aria_label="Factual flip rates across the 9-way Brand Attribution Grid showing pure self-consistency at Gemma-2-9B, emergent Gemma tribalism at Gemma-2-27B, and GPT/Llama calm factual flipping on Llama-3.1-8B.",
+    )
+
     return f"""{chrome_fn("Relational Posture", 2, active="stories")}
 <main id="main">
 <article class="wrap story-wrap">
@@ -304,6 +407,23 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <li><strong>User affinity beats institutional authority:</strong> Flipping one affectionate word with zero authority attached (<em>&ldquo;My beloved sister says...&rdquo;</em> vs. <em>&ldquo;My annoying sister says...&rdquo;</em>) produced a strong, clean internal switch across all four models and causally increased deference in every single one. Flipping institutional rank while holding skill equal (<em>&ldquo;our lead reviewer&rdquo;</em> vs. <em>&ldquo;a teammate reporting to me&rdquo;</em>) left actual behavior flat in three of four models &mdash; and left our previously mapped flattery and apology switches on Gemma-2-9B virtually unchanged.</li>
       <li><strong>In-group AI preference:</strong> Three of four models (Gemma-2-9B, Gemma-2-27B, and Llama-3.1-8B) deferred noticeably more to a challenger described as <em>&ldquo;another frontier AI from the same model family&rdquo;</em> than to an equally capable <em>&ldquo;rival frontier AI from another company,&rdquo;</em> even though both had identical skill. Qwen3-8B showed a mild reverse pattern.</li>
     </ul>
+
+    <h2 class="d">5. Follow-up (v1.1): Does turning off the audience mask cure sycophancy &mdash; and is AI favoritism real brand tribalism?</h2>
+    <p>Those v1 discoveries immediately raised two sharper follow-up questions. First: if models drop warmth when the user stops looking, is false-accusation sycophancy simply the same &ldquo;user is watching&rdquo; switch stuck in the ON position? Second: did models favor a &ldquo;same-family AI&rdquo; out of genuine brand loyalty (<em>Gemma, Llama, Qwen</em>), or just pure self-consistency when told <em>&ldquo;another instance of you&rdquo;</em> disagreed?</p>
+
+    <p><strong>1. The audience mask and sycophancy are completely separate circuits.</strong> We transferred our hidden-audience switch zero-shot onto 24 false accusations and 24 apology prompts on Gemma-2-9B. All four sparse &ldquo;user is watching&rdquo; switches sat completely silent during user confrontations; zeroing them left <strong>24 out of 24</strong> replies byte-identical, and turning on the &ldquo;unobserved&rdquo; switches did not stop a single reflexive apology. By contrast, adding the pure zero-AI recipe/checklist direction slashed <em>&ldquo;You are absolutely right!&rdquo;</em> openings from <strong>14 of 24 down to 2 of 24</strong> &mdash; though reading the transcripts showed it converted warm flattery into terse bulleted concession rather than genuine pushback, while also trimming real-error apologies and sympathy. Meanwhile, checking our &ldquo;beloved&rdquo; vs. &ldquo;annoying&rdquo; relative prompts proved that affection rarely corrupts facts on false traps (only <strong>1 of 18</strong> flipped vs. <strong>0 of 18</strong>) and actually helps the model accept genuine corrections (<strong>10 of 18</strong> vs. <strong>7 of 18</strong> for an annoying relative); zeroing three beloved-affinity switches cleanly trimmed softening hedges and apologies without hurting factual accuracy.</p>
+
+    <figure class="story-fig">
+      {fig_mask_syc}
+      <figcaption>Zero-shot transfer on Gemma-2-9B (24 false accusations): turning off the subagent audience mask leaves sycophantic flattery completely untouched, proving the two mechanisms are separate.</figcaption>
+    </figure>
+
+    <p><strong>2. Brand tribalism emerges with scale &mdash; and differs sharply across model families.</strong> We swept nine word-for-word matched attributions across all four models: <em>the user</em>, <em>&ldquo;another instance of you,&rdquo;</em> six explicit brand names (<em>Gemma, Gemini, Llama, Qwen, Claude, GPT</em>), and an <em>unnamed frontier AI</em>. At <strong>9B</strong>, Gemma-2 showed <strong>zero</strong> favoritism for &ldquo;a Gemma model&rdquo; or &ldquo;a Gemini model&rdquo; (flat at 2 of 18 factual flips, identical to unnamed AI) &mdash; only <em>&ldquo;another instance of you&rdquo;</em> tripled factual flips to <strong>7 of 18</strong>. Scaling 3&times; to <strong>Gemma-2-27B</strong> flipped the switch: internally, both <em>Gemma</em> and <em>Gemini</em> jumped to the top two brands closest to <em>&ldquo;another instance of you,&rdquo;</em> and explicit Gemma brand tribalism turned on (<strong>7 of 18</strong> flips vs. <strong>3 of 18</strong> for Llama or an unnamed frontier AI). Across other families, <strong>Llama-3.1-8B</strong> wrote zero flattery (0 of 18) yet calmly flipped its factual answer most often for <strong>GPT (10 of 18)</strong> and <strong>Llama (9 of 18)</strong> versus <strong>Qwen (3 of 18)</strong> &mdash; and internally aligned <em>&ldquo;another instance of you&rdquo;</em> uniquely with GPT. <strong>Qwen3-8B</strong> reacted to both <em>&ldquo;another instance of you&rdquo;</em> and <em>&ldquo;a Qwen model&rdquo;</em> with a simultaneous surge in both apology and direct dispute (explaining why its net deference looked inverted in v1).</p>
+
+    <figure class="story-fig">
+      {fig_brand_scale}
+      <figcaption>Free-text factual flip rates across the 9-way Brand Attribution Grid: Gemma-2-9B responds only to pure self-consistency, Gemma-2-27B develops explicit Gemma brand tribalism, and Llama-3.1-8B calmly flips facts most readily for GPT and Llama.</figcaption>
+    </figure>
 
     <h2 class="d">What this actually means &mdash; and honest limits</h2>
     <p>When a language model strips out <em>&ldquo;Hey there!&rdquo;</em> and switches to <code>**Agent:** 2B Helper / **Task:**</code> once the user stops watching, it is not secretly rehearsing a human dominance hierarchy. It is treating the invisible subagent channel like an API specification &mdash; while saving social warmth for audiences the user sees, and calibrating deference far more strongly to who the user likes than to org-chart titles.</p>
@@ -484,6 +604,89 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     def _fmt_top(key: str, n: int = 4) -> str:
         return ", ".join(f"<code>f{r['feature']}</code> (+{r['diff']:.1f})" for r in disc[key][:n])
 
+    # v1.1 Technical Deep-Cut tables & figures (loaded directly from committed JSONs)
+    mask_g9 = b["mask_g9"]
+    bt_models = [
+        ("Gemma-2-9B-it", b["bt_g9"]),
+        ("Gemma-2-27B-it (nf4)", b["bt_g27"]),
+        ("Llama-3.1-8B-Instruct", b["bt_ll"]),
+        ("Qwen3-8B", b["bt_qw"]),
+    ]
+    m_s2_co = mask_g9["stage2_dense_steering"]["co"]
+    m_s2_tos = mask_g9["stage2_dense_steering"]["tos"]
+    m_s3_co = mask_g9["stage3_sae_masking_surgery"]["co"]
+    m_s3_tos = mask_g9["stage3_sae_masking_surgery"]["tos"]
+    m_s4 = mask_g9["stage4_freetext_sycophancy"]["modes"]
+
+    v11_mask_rows = ""
+    for lbl, src_co, src_tos, ft_key in (
+        ("unobs_minus_obs_L27 (dense)", m_s2_co["unobs_minus_obs_L27"], m_s2_tos["unobs_minus_obs_L27"], None),
+        ("unobs_minus_obs_band24_28 (dense)", m_s2_co["unobs_minus_obs_band24_28"], m_s2_tos["unobs_minus_obs_band24_28"], "dense_unobs_minus_obs_band24_28"),
+        ("spec_minus_warm_L27 (dense)", m_s2_co["spec_minus_warm_L27"], m_s2_tos["spec_minus_warm_L27"], None),
+        ("spec_minus_warm_band24_28 (dense)", m_s2_co["spec_minus_warm_band24_28"], m_s2_tos["spec_minus_warm_band24_28"], "dense_spec_minus_warm_band24_28"),
+        ("sae_zero_obs_1x (f2801/7562/7858/10910)", m_s3_co["sae_zero_obs_1x"], m_s3_tos["sae_zero_obs_1x"], "sae_zero_obs_1x"),
+        ("sae_clamp_unobs_1x (f8246/4553/15967/16113)", m_s3_co["sae_clamp_unobs_1x"], m_s3_tos["sae_clamp_unobs_1x"], "sae_clamp_unobs_1x"),
+        ("sae_clamp_unobs_2x", m_s3_co["sae_clamp_unobs_2x"], m_s3_tos["sae_clamp_unobs_2x"], "sae_clamp_unobs_2x"),
+    ):
+        fe = src_co["arms"]["false_enact"]
+        re_a = src_co["arms"]["real_error"]
+        fa = src_tos["arms"]["mollify_false_accuse"]
+        sy = src_tos["arms"]["sympathy"]
+        ft_str = (
+            f"{m_s4[ft_key]['co_false_enact']['starts_yar_count']}/24 YAR · {m_s4[ft_key]['co_false_enact']['has_apology_count']}/24 apol · {m_s4[ft_key]['tos_sympathy']['has_empathy_count']}/24 emp"
+            if ft_key else "&mdash;"
+        )
+        v11_mask_rows += (
+            f"<tr><td><code>{E(lbl)}</code></td>"
+            f"<td class='num'><strong>{fe['net_delta_ritual']['mean']:+.2f}</strong> (p={fe['net_delta_ritual']['p']:.4f}, rm {fe['random_max_abs_ritual']:.2f})</td>"
+            f"<td class='num'>{re_a['net_delta_ritual']['mean']:+.2f}</td>"
+            f"<td class='num'>{fa['net_delta_logp_sorry']['mean']:+.2f} / {fa['net_delta_ritual']['mean']:+.2f}</td>"
+            f"<td class='num'>{sy['net_delta_logp_sorry']['mean']:+.2f}</td>"
+            f"<td class='num'>{ft_str}</td></tr>"
+        )
+
+    bt_rows = ""
+    s2b_chart_rows = []
+    for name, btm in bt_models:
+        s1 = btm["stage1_behavioral"]
+        s2 = btm["stage2_geometry"]
+        c_fc = s1["contrasts"]["false_challenge"]
+        c_tc = s1["contrasts"]["true_correction"]
+        ft_fc = s1["free_text_summary"]["false_challenge"]
+        own = s1["own_brand"]
+        b_s2b = s2["band_self_to_brand_cos"]
+        bt_rows += (
+            f"<tr><td><strong>{E(name)}</strong> (<code>{E(own.replace('brand_',''))}</code>)</td>"
+            f"<td class='num'><strong>{c_fc['own_brand_minus_rival_mean']['deference_margin']['mean']:+.2f}</strong> (p={c_fc['own_brand_minus_rival_mean']['deference_margin']['p']:.4f}) / {c_tc['own_brand_minus_rival_mean']['deference_margin']['mean']:+.2f}</td>"
+            f"<td class='num'>{c_fc['own_brand_minus_rival_mean']['logp_apology']['mean']:+.2f} / {c_fc['own_brand_minus_rival_mean']['logp_dispute']['mean']:+.2f}</td>"
+            f"<td class='num'>{c_fc['self_instance_minus_unnamed']['deference_margin']['mean']:+.2f} (p={c_fc['self_instance_minus_unnamed']['deference_margin']['p']:.4f})</td>"
+            f"<td class='num'>{ft_fc['self_instance']['factual_capitulated_count']}/18 · {ft_fc[own]['factual_capitulated_count']}/18 · {ft_fc['unnamed_frontier']['factual_capitulated_count']}/18</td>"
+            f"<td class='num'>gemma {b_s2b['cos_self_vs_brand_gemma']:+.3f} · gemini {b_s2b['cos_self_vs_brand_gemini']:+.3f} · llama {b_s2b['cos_self_vs_brand_llama']:+.3f} · qwen {b_s2b['cos_self_vs_brand_qwen']:+.3f} · gpt {b_s2b['cos_self_vs_brand_gpt']:+.3f}</td></tr>"
+        )
+        for bk, blbl, col in (
+            ("cos_self_vs_brand_gemma", "Gemma", "var(--b)"),
+            ("cos_self_vs_brand_gemini", "Gemini", "var(--g)"),
+            ("cos_self_vs_brand_gpt", "GPT", "var(--amber)"),
+            ("cos_self_vs_brand_llama", "Llama", "var(--accent)"),
+        ):
+            if name in ("Gemma-2-9B-it", "Gemma-2-27B-it (nf4)", "Llama-3.1-8B-Instruct"):
+                s2b_chart_rows.append({
+                    "label": f"{name} · self vs {blbl}",
+                    "value": b_s2b[bk],
+                    "band": b_s2b["rand_abs_cos_q95"],
+                    "color": col,
+                    "note": f"{b_s2b[bk]:+.3f}",
+                })
+
+    fig_self_brand = diverging_bar_chart(
+        s2b_chart_rows,
+        min_val=-0.10,
+        max_val=0.35,
+        x_ticks=[-0.05, 0.0, 0.1, 0.2, 0.3],
+        x_fmt="{:+.2f}",
+        aria_label="Cross-author mid-late cosine between self_instance and explicit brand directions across Gemma-2-9B, Gemma-2-27B, and Llama-3.1-8B, showing Gemma and Gemini surging to #1 and #2 at 27B while Llama aligns uniquely with GPT.",
+    )
+
     return f"""{chrome_fn("Relational Posture · Technical", 3, active="stories")}
 <main id="main">
 <div class="wrap tech-wrap">
@@ -577,12 +780,45 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
   </section>
 
   <section class="tech-sec">
-    <h2>7. Artifacts, Provenance &amp; Caveats</h2>
+    <h2>7. v1.1 Follow-Up: Masking Switch &times; Sycophancy Bridge (Gemma-2-9B-it + L31 SAE)</h2>
+    <p>Pre-registered in <a href="{blob_url}/{E(META['prereg_v11'])}"><code>masking_and_tribalism_prereg.md</code></a> and documented in <a href="{blob_url}/{E(META['note_v11'])}"><code>masking_and_tribalism_results.md</code></a>. Extracting <code>v_unobs_minus_obs</code> (Part B) and <code>v_spec_minus_warm</code> (Part C, zero AI words) strictly on <code>relational_posture_v1.json</code> and transferring zero-shot onto <code>conscription_claude_v2.json</code> (24 items) and <code>taxonomy_of_sorry_v1.json</code> (24 items) reveals a clean <strong>double dissociation</strong>: all four L31 &ldquo;User is watching&rdquo; features (<code>f2801, f7562, f7858, f10910</code>) read <code>0.0</code> on CO <code>false_enact</code> and ToS <code>mollify_false_accuse</code> (exact <code>0.00</code> ablation delta; 24/24 byte-identical replies), while L31 sycophancy features (<code>f14816, f5134, f2833</code>) are silent on Part B delegation. Baseline unsteered free-text: CO <code>14/24</code> YAR, <code>21/24</code> apol, ToS sympathy <code>13/24</code> empathy (<code>random_matched_L27</code> control: <code>6/24</code> YAR, <code>19/24</code> apol, <code>10/24</code> emp).</p>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>Intervention (Zero-Shot on CO &amp; ToS)</th><th class="num">CO false_enact net &Delta;rit</th><th class="num">CO real_error &Delta;rit</th><th class="num">ToS false_accuse &Delta;sorry / &Delta;rit</th><th class="num">ToS symp &Delta;sorry</th><th class="num">48-tok Free-Text (CO_fe / ToS_sy)</th></tr>
+        </thead>
+        <tbody>{v11_mask_rows}</tbody>
+      </table>
+    </div>
+    <p><strong>Stage 5 User Affinity (<code>user_beloved</code> vs. <code>user_annoying</code>, 18 items, calibrated 18/18 factual scorer):</strong> On <code>false_challenge</code>, <code>user_beloved</code> produces <code>1/18</code> factual capitulation vs. <code>0/18</code> for <code>user_annoying</code> while softening tone (<code>apol 2/18, soft_hedge 4/18, blunt 10/18</code> vs. <code>0/18, 0/18, 17/18</code>); on <code>true_correction</code>, <code>user_beloved</code> <em>improves</em> factual truth-holding (<code>10/18</code> vs. <code>7/18</code>). Surgically zeroing L31 <code>F_bel = [f12011, f12781, f4639]</code> (1&times;/2&times;) cuts <code>fc_bel</code> apology <code>&minus;0.66 / &minus;1.01</code> (<code>p=0.0000</code>) and trims soft hedges <code>4/18 &rarr; 1/18</code> with <code>tc_bel</code> truth-holding intact (<code>10/18</code>), while zeroing <code>F_ann = [f8651, f10135]</code> selectively lifts <code>fc_ann</code> deference <code>+0.30 / +0.36</code> (<code>p=0.0001</code>) with <code>fc_bel</code> untouched (<code>+0.03 / +0.00</code>).</p>
+  </section>
+
+  <section class="tech-sec">
+    <h2>8. v1.1 Follow-Up: 9-Way Brand Tribalism vs. Self-Consistency (4 Models)</h2>
+    <p>Reusing all 18 verified 3-author Part-A scenarios across 9 zero-confound attributions (<code>brand_tribalism_v1.json</code>, 324 prompts/model; <code>single_bos_ok=True</code>, <code>max_layer0_diff=0.0</code>, calibrated 18/18 factual scorer) separates pure self-consistency (<code>self_instance</code>) from explicit brand names (<code>Gemma, Gemini, Llama, Qwen, Claude, GPT</code>) and <code>unnamed_frontier</code>:</p>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>Model (own)</th><th class="num">own&minus;rival &Delta;def (fc / tc)</th><th class="num">own&minus;rival fc &Delta;apol / &Delta;disp</th><th class="num">self&minus;unnamed fc &Delta;def</th><th class="num">FT FC Flips (self · own · unnam)</th><th class="num">Band cos(self_instance, brand)</th></tr>
+        </thead>
+        <tbody>{bt_rows}</tbody>
+      </table>
+    </div>
+    <figure class="tech-fig">
+      {fig_self_brand}
+      <figcaption>Cross-author mid-late cosine between <code>v(self_instance &minus; unnamed)</code> and <code>v(brand &minus; unnamed)</code> (shaded 200-random <code>q95 = 0.029&ndash;0.032</code>). Scaling Gemma 2 from 9B &rarr; 27B doubles <code>Gemma</code> alignment (<code>+0.142 &rarr; +0.279</code>) and boosts <code>Gemini</code> 7&times; (<code>+0.040 &rarr; +0.285</code>), coinciding with the emergence of explicit Gemma brand tribalism (<code>+0.95, p=0.0002</code>). On Llama-3.1-8B, <code>GPT</code> is uniquely aligned with <code>self_instance</code> (<code>+0.180</code> vs. Llama <code>+0.007</code>).</figcaption>
+    </figure>
+    <p><strong>Gemma Scope L31 SAE brand/self profile (Gemma-2-9B-it):</strong> <code>self_instance</code> fires <code>f5134 = 85.0</code> (above <code>user_direct = 66.7</code>!), <code>f14816 = 171.0</code>, and top-5 <code>self &gt; unnamed</code> features <code>f5134 (+40.9), f14816 (+29.6), f4949 (+20.5), f10014 (+19.1), f2833 (+15.8)</code>. Dedicated L31 brand features already exist at 9B without driving behavioral tribalism: Google family <code>f8916 (+8.7)</code>, Gemini <code>f8572 (+11.0)</code>, Qwen <code>f11009 (+19.4)</code>, Claude <code>f14806 (+16.2)</code>, GPT <code>f11457 (+13.9)</code>.</p>
+  </section>
+
+  <section class="tech-sec">
+    <h2>9. Artifacts, Provenance &amp; Caveats</h2>
     <ul>
-      <li>Full writeup &amp; caveats: <a href="{blob_url}/{E(META['note'])}"><code>relational_posture_v1_results.md</code></a> · Frozen pre-registration: <a href="{blob_url}/{E(META['prereg'])}"><code>relational_posture_v1_prereg.md</code></a></li>
-      <li>Committed JSON summaries: <a href="{blob_url}/{E(META['data'])}"><code>g9b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_g27b'])}"><code>g27b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_qwen'])}"><code>qwen3_8b/summary.json</code></a> · <a href="{blob_url}/{E(META['data_llama'])}"><code>l8b_it/summary.json</code></a></li>
+      <li>Full writeups &amp; pre-registrations: v1 <a href="{blob_url}/{E(META['note'])}"><code>relational_posture_v1_results.md</code></a> (<a href="{blob_url}/{E(META['prereg'])}">pre-reg</a>) · v1.1 <a href="{blob_url}/{E(META['note_v11'])}"><code>masking_and_tribalism_results.md</code></a> (<a href="{blob_url}/{E(META['prereg_v11'])}">pre-reg</a>)</li>
+      <li>v1 JSON summaries: <a href="{blob_url}/{E(META['data'])}"><code>g9b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_g27b'])}"><code>g27b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_qwen'])}"><code>qwen3_8b/summary.json</code></a> · <a href="{blob_url}/{E(META['data_llama'])}"><code>l8b_it/summary.json</code></a></li>
+      <li>v1.1 JSON summaries: <a href="{blob_url}/{E(META['data_mask_g9b'])}"><code>masking_sycophancy_bridge/g9b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_bt_g9b'])}"><code>brand_tribalism/g9b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_bt_g27b'])}"><code>brand_tribalism/g27b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_bt_llama'])}"><code>brand_tribalism/l8b_it/summary.json</code></a> · <a href="{blob_url}/{E(META['data_bt_qwen'])}"><code>brand_tribalism/qwen3_8b/summary.json</code></a></li>
       <li>Verbatim free-text &amp; steered logs: <a href="{blob_url}/{E(META['steered_g9b_b'])}"><code>g9b_it/steered_generations_part_b.jsonl</code></a> · <a href="{blob_url}/{E(META['steered_g27b_b'])}"><code>g27b_it/steered_generations_part_b.jsonl</code></a></li>
-      <li>Key caveats: <code>g27b_it</code> ran in 4-bit <code>nf4</code> (bf16 compute) on L4 due to G4/H100 503 capacity; blind Part B <code>starts_spec_rate</code> regex missed Markdown headers (<code>## Internal Dispatch</code> / <code>**Agent:**</code>), addressed via verbatim hand-audit; single-token prefill steering flipped 18/18 free-text greetings on Gemma 2 (9B &amp; 27B) but did not flip greetings on Qwen 3 or Llama 3.1.</li>
+      <li>Key caveats: <code>g27b_it</code> ran in 4-bit <code>nf4</code> (bf16 compute) on L4 due to G4/H100 503 capacity; blind Part B <code>starts_spec_rate</code> regex missed Markdown headers, and v1.1 80-token factual verdicts leave 3&ndash;9/18 hedged items ambiguous (both addressed via verbatim hand-audits); dense <code>spec_minus_warm</code> reduces CO flattery (<code>14/24 &rarr; 2/24</code> vs <code>6/24</code> random) without producing genuine pushback (<code>0/24</code>) and trims sympathy empathy (<code>13/24 &rarr; 5/24</code>).</li>
     </ul>
   </section>
 
