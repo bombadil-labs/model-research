@@ -23,6 +23,8 @@ import contextlib
 import hashlib
 import json
 import math
+import os
+import platform
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,10 +33,12 @@ from typing import Any
 import numpy as np
 import torch
 from torch import nn
-from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
+import transformers
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
 
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else _HERE.parent
 DEFAULT_GRID_PATH = ROOT / "research/narrative/prompts/absential_v2.json"
 FROZEN_GRID_SHA256 = "7807fe48970b406470b3eaf8aee5d72fd52615621139c2dc3aa5dc9ca0927692"
 
@@ -441,6 +445,7 @@ def load_model_and_tokenizer(
     model_id: str,
     device: str = "cuda",
     dtype_name: str = "bfloat16",
+    quantization: str = "none",
 ) -> tuple[PreTrainedModel, PreTrainedTokenizerBase, dict[str, Any]]:
     dtype_map = {
         "bfloat16": torch.bfloat16,
@@ -457,18 +462,51 @@ def load_model_and_tokenizer(
 
     # Prefer sdpa whenever the architecture supports it (e.g. Llama/Qwen);
     # Gemma-2 uses attention logit softcapping and does not support sdpa in HF transformers.
-    attn_impl = "sdpa"
+    major_tf = int(transformers.__version__.split(".", 1)[0])
+    dtype_kw = {"dtype": dtype} if major_tf >= 5 else {"torch_dtype": dtype}
+    load_kw: dict[str, Any] = {**dtype_kw, "low_cpu_mem_usage": True}
+    if quantization != "none":
+        from transformers import BitsAndBytesConfig
+        if quantization == "int8":
+            load_kw["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+        elif quantization == "nf4":
+            load_kw["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=dtype,
+            )
+        else:
+            raise ValueError(f"Unsupported quantization {quantization!r}; expected none, int8, or nf4")
+        load_kw["device_map"] = {"": device}
+    elif str(device).startswith("cuda"):
+        try:
+            import accelerate  # noqa: F401
+            load_kw["device_map"] = {"": device}
+        except ImportError:
+            pass
+
+    cfg_probe = AutoConfig.from_pretrained(model_id)
+    attn_impl = "eager" if getattr(cfg_probe, "model_type", "") == "gemma2" else "sdpa"
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, attn_implementation="sdpa"
+            model_id, attn_implementation=attn_impl, **load_kw
         )
     except ValueError:
         attn_impl = "eager"
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, attn_implementation="eager"
+            model_id, attn_implementation="eager", **load_kw
         )
 
-    model = model.to(device).eval()
+    if "device_map" not in load_kw:
+        model = model.to(device)
+    model = model.eval()
+    if quantization == "none":
+        actual_dtype = next(model.parameters()).dtype
+        assert actual_dtype == dtype, f"Loaded model dtype {actual_dtype} != requested {dtype}"
+    else:
+        embed_dtype = model.get_input_embeddings().weight.dtype
+        assert embed_dtype == dtype, f"Quantized model embed dtype {embed_dtype} != requested {dtype}"
     blocks = find_blocks(model)
     revision = getattr(model.config, "_commit_hash", None)
     if revision is None:
@@ -479,12 +517,32 @@ def load_model_and_tokenizer(
                 revision = cached.split("/snapshots/")[1].split("/")[0]
         except Exception:
             revision = None
+
+    gpu_name = None
+    vram_gb = None
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        props = torch.cuda.get_device_properties(torch.cuda.current_device())
+        gpu_name = props.name
+        vram_gb = round(props.total_memory / (1024 ** 3), 2)
+    in_colab = bool(os.environ.get("COLAB_RELEASE_TAG") or os.environ.get("COLAB_GPU") or Path("/content").is_dir())
+
     meta = {
         "model_id": model_id,
         "revision": revision,
         "architecture": type(model).__name__,
+        "host_platform": "google-colab" if in_colab else platform.node(),
         "device": device,
+        "gpu_name": gpu_name,
+        "vram_gb": vram_gb,
+        "cuda_version": torch.version.cuda,
         "dtype": str(dtype),
+        "quantization": quantization,
+        "versions": {
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+            "numpy": np.__version__,
+        },
         "attn_implementation_default": getattr(model.config, "_attn_implementation", attn_impl),
         "n_layers": len(blocks),
         "d_model": int(model.config.hidden_size),
@@ -590,6 +648,7 @@ def score_continuation_logp(
     # Always read model.output.logits (after Gemma-2 final_logit_softcapping) and cast to fp32
     logits = out.logits
     pred_logits = logits[:, -(cont_len + 1):-1, :].float()  # [1, cont_len, V]
+    assert torch.isfinite(pred_logits).all(), "Non-finite logits detected (NaN/Inf)"
     log_probs = torch.log_softmax(pred_logits, dim=-1)
     targets = ids_t[:, prompt_len:]  # [1, cont_len]
     tok_lp = log_probs.gather(dim=-1, index=targets.unsqueeze(-1)).squeeze(-1)[0]  # [cont_len]
@@ -789,7 +848,8 @@ def run_preflight(
     # 7. KV-cache invariance check (2-step cached prompt+cont vs single-pass use_cache=False)
     # Note: all battery scoring uses use_cache=False; bf16 GEMM tiling can shift mean logp by ~0.01.
     kv_diff = _check_kv_cache_invariance(model, live_arm, device)
-    kv_tol = 2e-2 if next(model.parameters()).dtype in (torch.bfloat16, torch.float16) else 1e-4
+    embed_dtype = model.get_input_embeddings().weight.dtype
+    kv_tol = 2e-2 if embed_dtype in (torch.bfloat16, torch.float16) else 1e-4
     assert kv_diff < kv_tol, f"KV-cache invariance check exceeded {kv_tol}: {kv_diff}"
 
     return {
@@ -1496,6 +1556,8 @@ def run_battery(
           f"nopatch={preflight['no_patch_max_abs_diff']:.1f}, "
           f"kv={preflight['kv_cache_invariance_max_abs_diff']:.2e})", flush=True)
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     t1 = time.time()
     stage1, continuations = run_stage1(
         model, tok, tokenized_items, device, instruct_mode,
@@ -1507,12 +1569,40 @@ def run_battery(
           f"delta_abs={ov['delta_abs']['mean']:+.4f} (n_pos={ov['delta_abs']['n_positive']}/{len(items)}, "
           f"p={ov['delta_abs']['exact_p_gt']:.4g}) | delta_topic={ov['delta_topic']['mean']:+.4f}", flush=True)
 
+    # Checkpoint Stage 1 + continuations immediately (salvageable if a remote VM interrupts later)
+    (out_dir / "stage1_checkpoint.json").write_text(
+        json.dumps({"model": model_meta, "preflight": preflight, "stage1": stage1}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    if not skip_generation:
+        (out_dir / "continuations.json").write_text(
+            json.dumps(
+                {
+                    "model": model_meta,
+                    "grid_sha256": grid_sha,
+                    "instruct_mode": instruct_mode,
+                    "max_new_tokens": max_new_tokens,
+                    "items": continuations,
+                },
+                indent=2,
+            ) + "\n",
+            encoding="utf-8",
+        )
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
     t2 = time.time()
     stage2, bridge_deltas = run_stage2(
         model, tokenized_items, tested_layers, device,
         n_perms=n_stage2_perms, n_rand_dirs=n_stage2_rand_dirs,
     )
     print(f"[absential_v2] Stage 2 done in {time.time() - t2:.1f}s", flush=True)
+    (out_dir / "stage2_checkpoint.json").write_text(
+        json.dumps({"model": model_meta, "stage2": stage2}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     t3 = time.time()
     stage3 = run_stage3(
@@ -1537,22 +1627,7 @@ def run_battery(
         "stage3": stage3,
     }
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if not skip_generation:
-        (out_dir / "continuations.json").write_text(
-            json.dumps(
-                {
-                    "model": model_meta,
-                    "grid_sha256": grid_sha,
-                    "instruct_mode": instruct_mode,
-                    "max_new_tokens": max_new_tokens,
-                    "items": continuations,
-                },
-                indent=2,
-            ) + "\n",
-            encoding="utf-8",
-        )
     return report
 
 
@@ -1563,6 +1638,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--grid", type=Path, default=DEFAULT_GRID_PATH, help="Path to absential_v2.json")
     p.add_argument("--device", default="cuda", help="Device (cuda or cpu)")
     p.add_argument("--dtype", default="bfloat16", help="Model dtype (bfloat16, float16, float32)")
+    p.add_argument("--quantization", choices=("none", "int8", "nf4"), default="none", help="Optional bitsandbytes quantization")
     p.add_argument("--mode", choices=("auto", "base", "instruct"), default="auto", help="Generation prompt mode")
     p.add_argument("--layer-stride", type=int, default=2, help="Layer stride for Stage 3 causal sweep")
     p.add_argument("--max-new-tokens", type=int, default=60, help="Greedy continuation length")
@@ -1574,7 +1650,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     instruct_mode = detect_instruct_mode(args.model, args.mode)
-    model, tok, meta = load_model_and_tokenizer(args.model, device=args.device, dtype_name=args.dtype)
+    model, tok, meta = load_model_and_tokenizer(
+        args.model, device=args.device, dtype_name=args.dtype, quantization=args.quantization
+    )
     run_battery(
         model=model,
         tok=tok,

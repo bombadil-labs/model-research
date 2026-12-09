@@ -46,24 +46,35 @@ Line code depends on the core, never the other way round, and never on another l
 
 ## Environment
 
-- `.venv` — py3.11, CUDA torch, local models. `.venv312` — py3.12, nnsight, NDIF. Venvs are per
-  worktree (`pip install -e` pins one `src`).
-- **Hardware changed on 2026-09-22.** Everything local before that date ran on a cloud box, CPU
-  float32. From then on, local runs are on a WSL2 machine with an RTX 3060 Ti (8 GB VRAM) and about
-  7 GB RAM. `LM` still defaults to `device="cpu"`, so GPU use is opt-in. Any local result run on
-  `cuda` records the device in its artifact. A GPU rerun of a CPU-era number is a replication on
-  new hardware, not the same measurement, so check it against the old value before relying on it.
-- Two agents share the machine. Wrap local model loads in `flock /tmp/model-research-local.lock`.
+- **Remote-only model compute policy (2026-12-09):** **Do NOT download model weights or run real
+  models locally on this machine** (local disk and RAM are reserved for lightweight dev/tests,
+  site builds, and remote orchestration). Route every model experiment to:
+  1. **NDIF (free, full precision — preferred whenever `HOT` or `WARM`)** via the shared CPU-only
+     py3.12 venv `/home/mykola/bombadil-labs/model-research/.venv312` (`nnsight >= 0.8.4`,
+     `TransformersModel`, `src/lsx/core/remote.py`). As of 2026-12-09 our key supports **both**
+     `HOT` models (`google/gemma-2-9b-it`, `google/gemma-3-27b-it`, `Qwen/Qwen2.5-32B`,
+     `Qwen/Qwen3-8B`, `meta-llama/Llama-3.1-8B-Instruct`) and `WARM` hotswapping (~25–30s load:
+     `meta-llama/Llama-3.1-70B-Instruct`, `Qwen/Qwen2.5-72B-Instruct`, `Qwen/Qwen3-32B`,
+     `Qwen/Qwen3-30B-A3B`, `google/gemma-4-31B-it`, `openai/gpt-oss-120b`). Check live availability
+     at `https://api.ndif.us/status`.
+  2. **Google Colab** (`scripts/colab_slot.py --max-slots 2`) for Gemma Scope SAE runs, custom
+     multi-step decode loops, or models `COLD`/absent on NDIF (e.g. `gemma-2-27b-it`).
+- **Shared lightweight venvs & caches (no per-worktree duplication):** Never create per-worktree
+  `.venv`/`.venv312` copies or per-worktree HF weight caches. Reuse the shared venvs in the root
+  repo with `PYTHONPATH="$PWD/src"` (`../model-research/.venv` for pytest/Pages/Colab orchestration;
+  `../model-research/.venv312` — CPU-only torch + `nnsight >= 0.8.4` — for NDIF). Point `HF_HOME`
+  at `/home/mykola/bombadil-labs/model-research/cache/hf` (tokenizer/config JSONs only — never pull
+  `.safetensors` weights locally) and `HF_HUB_DISABLE_XET=1`.
+- **Historical local-hardware note (2026-09-22 – 2026-12-08):** Pre-2026-09-22 local runs used a
+  cloud CPU box (float32); 2026-09-22 through 2026-12-08 local 2B baselines ran on this machine's
+  WSL2 RTX 3060 Ti (8 GB VRAM, `bf16` `cuda`) and record their device in committed artifacts.
 - Keys load from `~/.bashrc` (interactive shell only): `NDIF_API_KEY`, `HUGGINGFACE_API_KEY`.
-  Export `HF_TOKEN` from the latter.
-- `HF_HOME=$PWD/cache/hf`, `HF_HUB_DISABLE_XET=1`, `HF_HUB_OFFLINE=1` for local runs.
-- Llama-3.1-405B is **not** reachable with this key (h34). NDIF and TypeSafe credentials come from
-  the environment/proxy; never print them.
+  Export `HF_TOKEN` from the latter. NDIF and TypeSafe credentials come from the environment/proxy;
+  never print them.
+- `meta-llama/Llama-3.1-405B` (base) is `COLD` / not reachable with this key (h34).
 - The NDIF GPU is shared and a co-tenant can exhaust the deployment's memory cap; extraction OOMs
   then are not your batch size. Every extraction script is shard-checkpointed for that reason —
-  retry, do not redesign.
-- Disk is plentiful locally (~900 GB) but RAM is not; models that don't fit in 8 GB VRAM or 7 GB
-  RAM go to NDIF. `.npz` stacks are gitignored; they persist on this machine but not in the repo.
+  retry, do not redesign. `.npz` stacks are gitignored; avoid keeping large local `.npz` caches.
 
 ## Claims and closure
 
@@ -78,10 +89,26 @@ what you resolved will report a line closed while its open problems run to a pag
 
 ## Conventions
 
-Integrate finished work to `origin` by pull request. Record negatives and confounds with the same
-care as positives; **retraction is a first-class operation** — withdraw in place, where the claim
-was made, with what replaced it. Name the models that produced a result — checkpoint and revision —
-in its committed artifacts; a result without its model is not reproducible.
+Integrate finished work to `origin` by pull request. Check and merge PRs via `gh api` REST
+endpoints (e.g. `gh api repos/<owner>/<repo>/pulls/<n>`, `gh api -X PUT .../pulls/<n>/merge`)
+rather than `gh pr view --json statusCheckRollup`, which can hang on GraphQL in non-TTY shells.
+Record negatives and confounds with the same care as positives; **retraction is a first-class
+operation** — withdraw in place, where the claim was made, with what replaced it. Name the models
+that produced a result — checkpoint and revision — in its committed artifacts; a result without its
+model is not reproducible.
+
+**Standing Catalog-Update Rule:** Every PR that produces verified positive findings, causal
+interventions, SAE features, or informative negative contrasts on any model **must** update
+`research/catalog.yaml` (adding the model under `models:` if new, and appending verified circuit /
+feature entries under `entries:`) and pass `pytest tests/lsx/test_catalog.py tests/lsx/test_build_pages.py`
+and `python scripts/build_pages.py --out site` before merging.
+
+**Standing Feed-Update Rule:** Every PR or experimental run that lands verified findings,
+replications, surgical interventions, or informative nulls **must** prepend a concise, plain-English
+dispatch to `research/feed.yaml` (newest-first, `headline <= 100` chars, 2–4 sentences grounded in
+committed numbers, free of unexplained Layer-1 jargon) with links to the created Pages essays,
+technical deep-cuts, catalog anchors, primary notes, and PR, and pass
+`pytest tests/lsx/test_feed.py tests/lsx/test_catalog.py tests/lsx/test_build_pages.py` before merging.
 
 Agents must not edit another line's `README.md`, `VISION.md`, `WRITEUP.md`, `ALGEBRA.md`, or any
 `docs/EXPERIMENTS.md` without being asked.

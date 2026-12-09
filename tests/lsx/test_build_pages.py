@@ -44,9 +44,10 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["conscription-override", "taxonomy-of-sorry", "absentials"]
+    slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "absentials"]
     layer1_pages = [
         out / "index.html",
+        out / "feed" / "index.html",
         out / "papers" / "index.html",
         *[out / "papers" / s / "index.html" for s in slugs],
     ]
@@ -55,6 +56,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     ledger_pages = [
         out / "shame-axis" / "index.html",
         out / "narrative" / "index.html",
+        out / "relational-posture" / "index.html",
     ]
     all_pages = layer1_pages + layer2_tech_pages + [catalog_page] + ledger_pages
 
@@ -181,3 +183,47 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "Active Scaling Study",
     ):
         assert needle in papers_html, f"Expected {needle!r} on papers/index.html"
+
+    # Verify Absential v2 2B -> 9B -> 27B scaling findings & catalog entries
+    abs_story = (out / "papers" / "absentials" / "index.html").read_text()
+    for needle in ("Gemma-2-9B (raw base)", "Gemma-2-27B", "21 of 24", "34.8%"):
+        assert needle in abs_story, f"Expected {needle!r} in absentials story"
+    abs_tech = (out / "papers" / "absentials" / "technical" / "index.html").read_text()
+    for needle in (
+        "absential_v2_scaling_result.md",
+        "g9b_it/results.json",
+        "g9b_base/results.json",
+        "g27b_it/results.json",
+        "+0.233",
+        "+0.413",
+    ):
+        assert needle in abs_tech, f"Expected {needle!r} in absentials technical deep-cut"
+    for needle in (
+        "g9b-l16-l20-entity-absential-circuit",
+        "g9b-l24-l36-domain-general-tension",
+        "g9b-base-l18-l24-absential-split",
+        "g27b-l16-l24-absential-circuit",
+    ):
+        assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Lab Feed top-nav, homepage latest-5 strip, and full /feed/ timeline page
+    assert 'href="feed/index.html"' in index_html, "Missing feed link on homepage"
+    home_feed_items = re.findall(r'<article class="feed-item feed-item-compact"', index_html)
+    assert len(home_feed_items) == 5, f"Expected exactly 5 recent feed items on homepage, got {len(home_feed_items)}"
+    assert "View full lab feed (" in index_html, "Missing full-feed CTA on homepage"
+
+    feed_html = (out / "feed" / "index.html").read_text()
+    full_feed_items = re.findall(r'<article class="feed-item"', feed_html)
+    assert len(full_feed_items) >= 10, f"Expected >= 10 posts on /feed/, got {len(full_feed_items)}"
+    for needle in (
+        "Lab Feed &amp; Run Timeline",
+        "research/feed.yaml",
+        "2026-12-09-absential-2b-to-27b",
+        "2026-12-09-relational-posture-v1",
+        "2026-12-08-conscription-taxonomy-bridge",
+        "2026-09-12-narrative-algebra-baselines-and-retractions",
+        'data-kind="all"',
+        'data-kind="nulls"',
+        'class="nav-active">Feed</a>',
+    ):
+        assert needle in feed_html, f"Expected {needle!r} in feed/index.html"

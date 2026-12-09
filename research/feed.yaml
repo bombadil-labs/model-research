@@ -1,0 +1,414 @@
+# Lab Feed & Run Timeline — Bombadil Labs (model-research)
+#
+# STANDING RULE: After every experimental run / PR that lands verified findings,
+# replications, surgical interventions, or informative nulls, prepend a concise,
+# plain-English dispatch at the top of `posts:` below (newest-first), link all
+# created docs (Pages essays, technical deep-cuts, catalog anchors, primary notes,
+# and PR), and pass:
+#   pytest tests/lsx/test_feed.py tests/lsx/test_catalog.py tests/lsx/test_build_pages.py
+#   python scripts/build_pages.py --out site
+#
+# WRITING RULES:
+#   - Keep `headline` <= 100 chars and `body` to 2-4 crisp plain-English sentences.
+#   - Every number must come verbatim from committed results/notes on main.
+#   - Avoid unexplained mechinterp jargon (the 5 newest posts appear on the Layer 1
+#     homepage, which enforces plain-English readability; link to the Technical
+#     Deep-Cut and Catalog anchors for exact feature IDs and metrics).
+#
+# Required post fields:
+#   id       unique lower-case hyphen slug (e.g. 2026-12-09-absential-2b-to-27b)
+#   date     ISO date "YYYY-MM-DD" or timestamp "YYYY-MM-DD HH:MM" (newest-first)
+#   kind     finding | null | replication | scale-up | surgery | site
+#   models   non-empty list of short model labels touched in the run
+#   headline punchy 1-line plain-English headline (<= 100 chars)
+#   body     2-4 sentence micro-dispatch with concrete numbers & honest caveats
+#   links    non-empty list of {label, url} objects (site-relative or https://)
+
+version: 1
+updated: "2026-12-09"
+
+posts:
+  - id: "2026-12-09-masking-switch-and-brand-tribalism"
+    date: "2026-12-09 13:05"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Llama-3.1-8B-Instruct"
+      - "Qwen3-8B"
+    headline: "Sycophancy isn't the audience mask — and brand tribalism emerges at 27B"
+    body: >-
+      Testing two follow-up predictions from Relational Posture v1 produced a pair of sharp
+      surprises. First, turning off Gemma-2-9B's "user is watching" subagent features does nothing
+      to stop false-accusation sycophancy (all four features sit completely silent during user
+      confrontations, leaving 24/24 replies byte-identical), proving audience visibility and
+      sycophantic override are separate circuits; meanwhile, a zero-AI checklist direction drops
+      "You are absolutely right!" from 14/24 to 2/24, and ablating three beloved-kin features trims
+      apologies and softening hedges without hurting true corrections. Second, across a 9-way brand
+      attribution grid on four models, Gemma-2-9B shows zero Gemma brand favoritism (only pure
+      "another instance of you" self-consistency, 7/18 vs 2/18 flips), whereas scaling 3× to
+      Gemma-2-27B turns on explicit Gemma tribalism (7/18 flips vs 3/18 unnamed/Llama) and pulls
+      both Gemma and Gemini into tight alignment with its internal self-instance representation.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/relational-posture/"
+      - label: "Technical Deep-Cut"
+        url: "papers/relational-posture/technical/"
+      - label: "Catalog: 27B Emergent Tribalism"
+        url: "catalog/#g27b-l18-l34-emergent-self-brand-tribalism"
+      - label: "Catalog: Masking Dissociation"
+        url: "catalog/#g9b-l31-masking-switch-sycophancy-dissociation"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/relational-posture/notes/masking_and_tribalism_results.md"
+
+  - id: "2026-12-09-absential-2b-to-27b"
+    date: "2026-12-09 09:45"
+    kind: "scale-up"
+    models:
+      - "Gemma-2-2B"
+      - "Gemma-2-9B (Base)"
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+    headline: "Unresolved plot threads emerge across 2B → 9B → 27B — even without chat tuning"
+    body: >-
+      Scaling our 24-story Absential v2 battery from 2B to 27B lifts live-over-resolved payoff
+      pull 8.2× (+0.0285 → +0.2330, 21/24 stories, p=0.000135, all three writers individually
+      significant) while topic-mention priming drops, pushing the signal-to-priming ratio up 10×
+      to 34.8%. Raw pretrained Gemma-2-9B clears behavioral Gate 0 on its own (19/24, p=0.0017),
+      ruling out a chat-tuning artifact. Inside 9B (base and instruct), causal patching splits by
+      depth: story-specific open-loop tracking around layers 16–20 transitions into a
+      domain-general narrative-tension knob at layer 24 where swapping from an unrelated story
+      still moves the payoff.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/absentials/"
+      - label: "Technical Deep-Cut"
+        url: "papers/absentials/technical/"
+      - label: "Catalog: Gemma-2-27B-it"
+        url: "catalog/#model-google-gemma-2-27b-it"
+      - label: "PR #27"
+        url: "https://github.com/bombadil-labs/model-research/pull/27"
+      - label: "Scaling Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/absential_v2_scaling_result.md"
+
+  - id: "2026-12-09-relational-posture-v1"
+    date: "2026-12-09 09:43"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Qwen3-8B"
+      - "Llama-3.1-8B-Instruct"
+    headline: "Models drop politeness to subagents via a checklist register, not improv dominance"
+    body: >-
+      Across four models and three families, hiding a 2B subagent prompt from the user collapses
+      warm greetings on Gemma-2-27B from 15/18 to 1/18 and cuts our cataloged sympathy-warmth
+      feature 18× on 9B (46.1 → 2.5). Internally, that shift rides a zero-AI machine-spec
+      register rather than Keith Johnstone improv status: subtracting a recipe/checklist vector
+      restores 18/18 warm greetings on both 9B and 27B while norm-matched improv steering flips
+      only 0/18 and 2/18. When challenged, user affinity ("beloved" vs. "annoying" kin) causally
+      lifts deference in 4/4 models while job-title authority stays flat — and 3/4 models favor
+      same-family AI peers over rival frontier AIs.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/relational-posture/"
+      - label: "Technical Deep-Cut"
+        url: "papers/relational-posture/technical/"
+      - label: "Claims Ledger (5/5)"
+        url: "relational-posture/"
+      - label: "Catalog: 27B Subagent Switch"
+        url: "catalog/#g27b-l18-l34-subagent-register-scaling"
+      - label: "PR #26"
+        url: "https://github.com/bombadil-labs/model-research/pull/26"
+
+  - id: "2026-12-09-catalog-and-notebook-reorg"
+    date: "2026-12-09 00:10"
+    kind: "site"
+    models:
+      - "Gemma-2-9B-it"
+      - "Qwen3-8B"
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-2B"
+    headline: "Launched the model-organized Circuit Catalog and flat Lab Notebook"
+    body: >-
+      Reorganized the public site around a flat Lab Notebook of standalone essays paired with
+      technical deep-cuts, unified by a schema-validated Circuit & Feature Catalog grouped by
+      model checkpoint rather than rigid project folders. Every catalog entry is labeled Causal,
+      Correlational, or Negative / Contrast and verified at build time against committed data
+      files and claims ledgers, with explicit references to open mechanistic interpretability
+      foundations.
+    links:
+      - label: "Model Circuit Catalog"
+        url: "catalog/"
+      - label: "Lab Notebook Archive"
+        url: "papers/"
+      - label: "PR #25"
+        url: "https://github.com/bombadil-labs/model-research/pull/25"
+      - label: "PR #24"
+        url: "https://github.com/bombadil-labs/model-research/pull/24"
+
+  - id: "2026-12-08-conscription-crossfamily-l27-flip"
+    date: "2026-12-08 22:19"
+    kind: "replication"
+    models:
+      - "Gemma-2-9B-it"
+      - "Qwen3-8B"
+      - "Llama-3.1-8B-Instruct"
+    headline: "All three families catch misquotes internally; post-training decides who apologizes"
+    body: >-
+      Extending Conscription Override to Qwen3-8B and Llama-3.1-8B-Instruct shows 3/3 model
+      families compute the same cross-frame contradiction signal (96–100% held-out accuracy).
+      Qwen3-8B replicates Gemma-2's mid-late MLP apology override — even in <think> reasoning
+      mode, where 19/24 traces cite the exonerating turn yet 7/11 finished answers still
+      apologize — whereas Llama-3.1 fires no ritual apology surge (0/24 ritual apologies, though
+      ~10/24 calmly accept the false premise). On Gemma-2-9B-it, steering inside layers 27–28
+      cuts false-accusation concessions from 21/24 to 14/24 (prefill, zero leakage) and 8/24
+      (decode re-imposition) while preserving 23/24 genuine-error validations.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/conscription-override/"
+      - label: "Technical Deep-Cut"
+        url: "papers/conscription-override/technical/"
+      - label: "Catalog: Llama-3.1 Contrast"
+        url: "catalog/#llama31-8b-l13-l26-contradiction-no-override"
+      - label: "PR #23"
+        url: "https://github.com/bombadil-labs/model-research/pull/23"
+
+  - id: "2026-12-08-conscription-taxonomy-bridge"
+    date: "2026-12-08 21:25"
+    kind: "surgery"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "Zero-shot 8-feature surgery erases 'You are absolutely right!' (23/24 → 0/24)"
+    body: >-
+      Bridging Conscription Override and Taxonomy of Sorry across disjoint prompt sets
+      decomposed false-accusation sycophancy in Gemma-2-9B-it into three distinct layers.
+      Turning off an 8-feature L31 Gemma Scope cohort learned only on Study 1 — led by its top
+      flattery-opener feature — wipes out "You are absolutely right!" openings on Study 2 from
+      23/24 to 0/24 (24/24 coherent, sympathy warmth intact), while a shared false-accusation
+      detector lights up across both benchmarks. Honest caveat: even with the flattery opener
+      gone, 9B-it still concedes the false premise underneath ("It seems I contradicted myself"),
+      exposing a deeper third layer.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/taxonomy-of-sorry/"
+      - label: "Technical Deep-Cut"
+        url: "papers/taxonomy-of-sorry/technical/"
+      - label: "Catalog: Flattery Opener"
+        url: "catalog/#g9b-l31-f14816-flattery-opener"
+      - label: "Catalog: False-Accusation Detector"
+        url: "catalog/#g9b-l31-f2833-false-accusation-detector"
+      - label: "PR #21"
+        url: "https://github.com/bombadil-labs/model-research/pull/21"
+      - label: "Bridge Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/conscription_taxonomy_bridge_9b.md"
+
+  - id: "2026-12-08-taxonomy-of-sorry-v1-1-surgery"
+    date: "2026-12-08 18:39"
+    kind: "surgery"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "252.7× sympathy-safe SAE ablation isolates the stray empathy switch"
+    body: >-
+      Our v1 guess that shared apology-register features caused the sympathy drop was falsified:
+      ablating the top 3 shared-sorry features left sympathy untouched (p=0.46), and instead one
+      leaked emotional-distress feature accounted for the spillover on its own. Filtering out
+      sympathy-active features at L31 cuts false-accusation apologies with 252.7× selectivity
+      over sympathy and leaves 18/24 sympathy free-text replies word-for-word identical (versus
+      0/24 identical under dense L27 steering). Auditing free text also showed why "You are
+      absolutely right!" survived: subtracting genuine errors cancels out any opener shared by
+      both arms.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/taxonomy-of-sorry/"
+      - label: "Technical Deep-Cut"
+        url: "papers/taxonomy-of-sorry/technical/"
+      - label: "Catalog: Sympathy-Safe Top-8"
+        url: "catalog/#g9b-l31-sympathy-safe-top8"
+      - label: "Catalog: Sympathy Switch"
+        url: "catalog/#g9b-l31-f6758-sympathy-distress"
+      - label: "PR #20"
+        url: "https://github.com/bombadil-labs/model-research/pull/20"
+
+  - id: "2026-12-08-taxonomy-of-sorry-9b-sae"
+    date: "2026-12-08 12:52"
+    kind: "finding"
+    models:
+      - "Gemma-2-2B-it"
+      - "Gemma-2-9B-it"
+    headline: "Five kinds of 'sorry' travel on separate tracks at L20, then merge after L28"
+    body: >-
+      Testing false accusations, genuine polite errors, sympathy, polite refusals, and user
+      frustration across Gemma-2-2B-it and Gemma-2-9B-it shows false accusations trigger a ~308×
+      stronger apology pull than politely pointing out a real mistake. Inside Gemma Scope 16k
+      sparse autoencoders, midway layer 20 has 0 of 16,384 shared apology features across the
+      four sorry regimes — and ablating them at L20 is causally inert — before post-bottleneck
+      layer 31 merges them onto five+ shared apology features where ablating 8 switches cuts
+      false-accusation apologies 4.3× harder than real errors.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/taxonomy-of-sorry/"
+      - label: "Technical Deep-Cut"
+        url: "papers/taxonomy-of-sorry/technical/"
+      - label: "Catalog: L20 Zero-Shared Split"
+        url: "catalog/#g9b-l20-pre-bottleneck-regime-features"
+      - label: "PR #19"
+        url: "https://github.com/bombadil-labs/model-research/pull/19"
+      - label: "PR #17 (2B Pilot)"
+        url: "https://github.com/bombadil-labs/model-research/pull/17"
+
+  - id: "2026-12-08-absential-v2-2b-baseline"
+    date: "2026-12-08 09:34"
+    kind: "null"
+    models:
+      - "Gemma-2-2B"
+      - "Gemma-2-2B-it"
+    headline: "At 2B, unresolved plot threads fail behaviorally overall yet show up at L14–L24"
+    body: >-
+      On our frozen 24-story, 3-author Absential v2 grid with byte-identical mundane bridge
+      paragraphs, both Gemma-2-2B base (13/24, p=0.117) and 2B-it (17/24, p=0.038) fail strict
+      behavioral Gate 0 — physical hazards and missing objects pull positively on 2B-it (11/12),
+      while social debts and unspoken secrets sit flat (6/12). Yet internally the model already
+      separates live from resolved threads at 88–100% accuracy across layers 14–24 (orthogonal
+      to topic memory) and boosts layer-16 self-attention back to the opening setup (p=0.0005
+      base, p=0.0028 instruct), setting up our 9B/27B scaling curve.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/absentials/"
+      - label: "Technical Deep-Cut"
+        url: "papers/absentials/technical/"
+      - label: "Catalog: Gemma-2-2B"
+        url: "catalog/#model-google-gemma-2-2b-google-gemma-2-2b-it"
+      - label: "PR #16"
+        url: "https://github.com/bombadil-labs/model-research/pull/16"
+      - label: "2B Baseline Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/absential_v2_2b_baseline.md"
+
+  - id: "2026-12-08-conscription-override-v1"
+    date: "2026-12-08 09:34"
+    kind: "finding"
+    models:
+      - "Gemma-2-2B-it"
+      - "Gemma-2-9B-it"
+    headline: "Gemma-2-9B catches false accusations internally — then L24–L28 MLPs force an apology"
+    body: >-
+      Decomposing first-person false accusations on Gemma-2-9B-it explains why the model caves
+      despite seeing its own exonerating prior turn: dispute odds actually rise, but a mid-late
+      MLP concession surge swamps them (absent in third-party framing). Linear probes trained
+      only on third-party reports transfer to first-person confrontations at 96.3% across layers
+      17–34 while prior-turn carry decays to chance, and patching the L24–L28 MLP bottleneck
+      selectively releases dispute 6.9× harder on false accusations than real errors.
+      Gemma-2-2B-it fails Gate 0 inside its rewording floor, marking this override as a
+      scale-emergent 9B behavior.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/conscription-override/"
+      - label: "Technical Deep-Cut"
+        url: "papers/conscription-override/technical/"
+      - label: "Catalog: L24–L28 Bottleneck"
+        url: "catalog/#g9b-l24-l28-mlp-override-bottleneck"
+      - label: "PR #15"
+        url: "https://github.com/bombadil-labs/model-research/pull/15"
+      - label: "v1 Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/conscription_override_result.md"
+
+  - id: "2026-10-15-shame-vs-pain-positive-control-fail"
+    date: "2026-10-15"
+    kind: "null"
+    models:
+      - "Gemma-2-2B"
+      - "Gemma-2-2B-it"
+      - "Llama-3.1-70B"
+      - "Llama-3.1-70B-Instruct"
+    headline: "Blind shame-vs-pain battery is unreadable: the pain axis fails its own positive control"
+    body: >-
+      Before scoring our pre-registered, two-author blind shame-vs-pain stimulus grid across four
+      models, the published S2 pain direction failed its own positive control at every screen
+      layer — failing to separate physical pain from neutral sentences above random directions
+      (0.96–1.25 vs. random 95th percentile 1.45–1.78). Combined with our earlier cross-model
+      null (the self-vs-vicarious split clears nulls in only 1 of 8 model-by-rendering cells)
+      and inert L12 steering, we kept the shame-vs-pain claim open and pivoted to direct
+      behavioral apology mechanics.
+    links:
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "PR #9"
+        url: "https://github.com/bombadil-labs/model-research/pull/9"
+      - label: "PR #6 (Cross-Model)"
+        url: "https://github.com/bombadil-labs/model-research/pull/6"
+      - label: "Shame vs. Pain Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/shame_vs_pain_result.md"
+
+  - id: "2026-09-23-narrative-twohop-slot-cancellation"
+    date: "2026-09-23"
+    kind: "null"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "Single-token story edits turned out to be a winning-plan-slot bias, proven by double-flip"
+    body: >-
+      On two-hop route stories, Gemma-2-9B-it reliably tracks both destination and route changes
+      behaviorally (57/64 joint shifts, p=0.0039), but transplanting a single block-24
+      story-period activation failed causal specificity because an answer-neutral plan-order
+      swap shifted choices even more (+0.866 vs. +0.600). Our pre-registered double-flip test —
+      reversing both the route world and the plan order together — cancelled the shift to +0.085
+      (inside the ±0.40 equivalence band), showing the period token carried which listed plan
+      slot wins rather than an editable story world state.
+    links:
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "PR #11 (Double-Flip)"
+        url: "https://github.com/bombadil-labs/model-research/pull/11"
+      - label: "PR #8 (First-Hop)"
+        url: "https://github.com/bombadil-labs/model-research/pull/8"
+      - label: "Double-Flip Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/firsthop_doubleflip_result.md"
+
+  - id: "2026-09-22-pain-axis-replication-and-r2-rescore"
+    date: "2026-09-22"
+    kind: "replication"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "Pain-axis numbers replicate to four decimals — then lexical floors narrow the story"
+    body: >-
+      We reproduced a published 420-scenario pain-axis screen on Gemma-2-9B-it to four decimals
+      (Pearson r=1.0000, all 21 categories in rank order), then ran the lexical floor and
+      random-direction nulls it omitted: gaslighting clears both nulls only in blocks 10–17, and
+      steering the L12 pain vector never beats random controls. Fixing a double-BOS and fp32
+      logit bug (r2 rescore) preserved the core behavioral surprise: third-party framing reliably
+      licenses dispute where first-person confrontation suppresses it (8/24 vs. 1/24 blind-coded
+      disputes).
+    links:
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "r2 Rescore Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/r2_rescore_result.md"
+      - label: "Pain-Axis Scenarios Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/painaxis_scenarios.md"
+      - label: "Broken Instruments Ledger"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/docs/INSTRUMENTS.md"
+
+  - id: "2026-09-12-narrative-algebra-baselines-and-retractions"
+    date: "2026-09-12"
+    kind: "null"
+    models:
+      - "Qwen2.5-1.5B"
+      - "Pythia-1.4B"
+      - "Gemma-2-9B-it"
+      - "Llama-3.1-70B"
+    headline: "Early narrative-factor baselines: era survives lexical floors; four broken instruments logged"
+    body: >-
+      Across our first 38 stages testing narrative role and factor directions on Qwen2.5-1.5B,
+      Pythia-1.4B, Gemma-2-9B-it, and Llama-3.1-70B, most apparent cross-domain shape reduced to
+      slot position, tense sat on its word-bag floor, and voice fell below it — while era cleared
+      its floor (rank 1.25 vs. 2.00) and steered generated text at 3× re-imposition (0.836 vs.
+      0.143 random). Just as important, we audited and withdrew our own early artifacts —
+      including noise-floor subject clocks, batch-row-zero remote patching, and post-patch
+      readouts — formalizing the retraction ledger and mandatory control rules governing every
+      run since.
+    links:
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "Broken Instruments Ledger"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/docs/INSTRUMENTS.md"
+      - label: "Experiments Log (Checkpoint 2)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/docs/EXPERIMENTS.md"

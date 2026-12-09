@@ -2,7 +2,8 @@
 
 Architecture:
   - Layer 1 (General-Audience Lab Notebook):
-      * `/`                       — Front page (Model Circuit Catalog overview + flat Lab Notebook + Ledgers & Verification)
+      * `/`                       — Front page (Latest-5 Lab Feed + Model Circuit Catalog + flat Lab Notebook + Ledgers)
+      * `/feed/`                  — Reverse-chronological Lab Feed & Run Timeline compiled from research/feed.yaml
       * `/papers/`                — Flat Lab Notebook archive (tagged by topic & stage)
       * `/papers/<slug>/`         — Plain-English essay or scaling dispatch per investigation (zero unexplained jargon)
   - Unifying Cross-Cutting Registry:
@@ -33,6 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from check_claims import resolve_where  # noqa: E402
 from sitegen.catalog import render_catalog  # noqa: E402
+from sitegen.feed import render_feed_page, render_home_feed_section  # noqa: E402
 from sitegen.papers import PAPERS  # noqa: E402
 from sitegen.theme import CSS, GLYPH, SEED, THEME_JS  # noqa: E402
 
@@ -79,6 +81,7 @@ def shell(title: str, desc: str, body: str, depth: int) -> str:
         Every quote, count, and chart is generated from committed results files at build time.
       </div>
       <div class="nav-group" style="font-size:13px">
+        <a href="{up}feed/index.html">Lab Feed</a>
         <a href="{up}papers/index.html">Lab Notebook</a>
         <a href="{up}catalog/index.html">Circuit Catalog</a>
         <a href="{up}index.html#ledgers">Ledgers &amp; Verification</a>
@@ -99,6 +102,7 @@ def chrome(here: str, depth: int, active: str = "") -> str:
         if here == "index"
         else f'<span class="crumb-sep">/</span><span class="crumb-here">{E(here)}</span>'
     )
+    cls_feed = ' class="nav-active"' if active == "feed" else ""
     cls_stories = ' class="nav-active"' if active == "stories" else ""
     cls_catalog = ' class="nav-active"' if active == "catalog" else ""
     cls_ledgers = ' class="nav-active"' if active in ("ledgers", "shame-axis", "narrative") else ""
@@ -108,6 +112,7 @@ def chrome(here: str, depth: int, active: str = "") -> str:
   {crumb}
   <span class="nav-spacer"></span>
   <span class="nav-group">
+    <a href="{up}feed/index.html"{cls_feed}>Feed</a>
     <a href="{up}papers/index.html"{cls_stories}>Lab Notebook</a>
     <a href="{up}catalog/index.html"{cls_catalog}>Circuit Catalog</a>
     <a href="{ledgers_href}"{cls_ledgers}>Ledgers</a>
@@ -141,6 +146,14 @@ LEDGER_META = {
         "blurb": (
             "Every claim tested on story structure, role tracking, and unresolved plot threads — "
             "with open scaling rows, falsified hypotheses, and retractions clearly marked."
+        ),
+    },
+    "relational-posture": {
+        "display_title": "Relational Posture — Claims Ledger",
+        "historical_note": "Standalone folder research/relational-posture/ — Relational Posture v1 claims ledger",
+        "blurb": (
+            "Racing Improv Status, Functional Machine Register, Epistemic Calibration, and User Affinity "
+            "across Gemma-2 (9B & 27B), Qwen3-8B, and Llama-3.1-8B — closed at 5/5 terminal claims."
         ),
     },
 }
@@ -511,10 +524,11 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 
 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
-def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: pathlib.Path) -> None:
+def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
+    third = by_slug.get("relational-posture")
     scaling = by_slug.get("absentials")
 
     # Load real verbatim fact01 excerpt for the front-page magazine lead
@@ -696,6 +710,43 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
   </div>
 </section>"""
 
+    third_section = ""
+    if third:
+        third_section = f"""<section class="band">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div>
+        {tags_html(third)}
+        <h2 class="d" style="margin:12px 0 14px;font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-0.015em">
+          <a href="papers/{E(third['slug'])}/index.html" style="color:var(--ink);text-decoration:none">{E(third['title'])}</a>
+        </h2>
+        <p style="margin:0 0 14px;font-size:16.5px;line-height:1.66;color:var(--ink-soft);max-width:58ch">
+          {E(third['plain_summary'])}
+        </p>
+        <div class="cta-row">
+          <a class="btn-story" href="papers/{E(third['slug'])}/index.html">Read the essay &rarr;</a>
+          <a class="btn-tech-inline" href="papers/{E(third['slug'])}/technical/index.html">Technical Deep-Cut &rarr;</a>
+        </div>
+      </div>
+      <div style="background:var(--tint);border-top:2.5px solid var(--rule);padding:22px 24px">
+        <div class="lab" style="margin-bottom:14px">Four models · Three families · 3&times; scale jump</div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--ink)">15/18 &rarr; 1/18</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Warm greetings to a 2B helper agent collapse on Gemma-2-27B the instant the human user stops watching.</div>
+        </div>
+        <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)">
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--b)">18/18 vs 0&ndash;2/18</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">Subtracting a zero-AI recipe/checklist direction restores warm greetings on every prompt; subtracting improv dominance does not.</div>
+        </div>
+        <div>
+          <div class="d" style="font-size:30px;line-height:1.08;color:var(--g)">4 of 4 models</div>
+          <div style="font-size:13.5px;color:var(--mut);margin-top:3px">User affinity (&ldquo;beloved&rdquo; vs &ldquo;annoying&rdquo;) causally lifts deference across all four models while job-title authority stays flat.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>"""
+
     scaling_section = ""
     if scaling:
         scaling_section = f"""<section class="band">
@@ -777,9 +828,11 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, out: path
   </div>
 </header>
 
+{feed_section}
 {catalog_section}
 {lead_section}
 {second_section}
+{third_section}
 {scaling_section}
 
 <section class="band" id="ledgers">
@@ -901,6 +954,21 @@ def main() -> int:
     )
     print(f"  built catalog/index.html  ({cat_stats['n_entries']} entries across {cat_stats['n_models']} models)")
 
+    feed_dir = out / "feed"
+    feed_dir.mkdir(parents=True, exist_ok=True)
+    feed_body, feed_stats = render_feed_page(ROOT, chrome, BLOB)
+    (feed_dir / "index.html").write_text(
+        shell(
+            "Lab Feed & Run Timeline · model-research",
+            "Reverse-chronological micro-dispatches after every experimental run from Bombadil Labs — findings, replications, surgical ablations, and honest nulls.",
+            feed_body,
+            1,
+        )
+    )
+    print(f"  built feed/index.html  ({feed_stats['n_total']} dispatches)")
+
+    feed_home_section, _ = render_home_feed_section(ROOT, limit=5)
+
     lines = {}
     for d in sorted(p for p in (ROOT / "research").iterdir() if (p / "claims.yaml").exists()):
         sub = out / d.name
@@ -910,7 +978,7 @@ def main() -> int:
         lines[d.name] = info
         print(f"  built {d.name}/index.html  ({info['term']}/{info['n']} terminal)")
 
-    index_page(lines, built_papers, cat_stats, out)
+    index_page(lines, built_papers, cat_stats, feed_home_section, out)
     print(f"  built index.html\nsite -> {out}")
     return 0
 
