@@ -1,39 +1,224 @@
-"""Bespoke finding page: Absential v2 (Gemma-2-2B base & instruct baselines)."""
+"""Two-layer finding module: Chekhov's Gun Inside a Transformer (Absential v2 — Ongoing Scaling Study)."""
 from __future__ import annotations
 
 import html
 import json
 import pathlib
 
-from ..svg import diverging_bar_chart, line_chart
+from ..svg import diverging_bar_chart, dot_ratio_chart, line_chart
 
 E = lambda s: html.escape(str(s), quote=False)
 
 META = {
     "slug": "absentials",
     "line": "narrative",
+    "kind": "scaling",
+    "kicker": "Ongoing Scaling Study · Stage 1 of 3",
     "title": "Chekhov's Gun Inside a Transformer",
-    "subtitle": "Can a model carry an unmentioned, unresolved narrative constraint across an ordinary intervening scene — and how does that state scale from 2B to 9B and 27B?",
-    "status": "Baseline · 2B (9B & 27B Next)",
-    "pill_cls": "pill-b",
+    "subtitle": "When a story introduces a hidden hazard, a missing key, or an unspoken secret — and then moves on to ordinary small talk — does an AI still feel the hanging thread?",
+    "plain_summary": "Our first baseline on small 2B models is complete, while 9B and 27B scaling runs are actively underway. Even a small model already tracks internally whether an earlier plot thread is open or closed — and feels concrete physical clues (11 of 12 stories) — while subtle social tensions like debts and secrets wait to see if scale switches them on.",
+    "highlight_num": "11/12 vs 6/12",
+    "highlight_caption": "physical clues vs. social secrets at 2B (9B & 27B scaling underway)",
+    "status": "Active Scaling · 2B Baseline Complete",
     "date": "2026-12-08",
-    "models": "google/gemma-2-2b & gemma-2-2b-it (local RTX 3060 Ti bf16) · 3-author 24-story grid",
-    "key_stat": "96–100%",
-    "key_label": "cross-type & cross-author linear state at 2B",
-    "tldr": "Even after an identical mundane 2-sentence bridge that never mentions the setup, Gemma-2-2B encodes whether an earlier narrative tension is still live vs. resolved with 92–100% cross-type & cross-author accuracy (completely separate from topic carryover) — while behavioral pull on social tensions waits for 9B/27B.",
+    "models": "google/gemma-2-2b & gemma-2-2b-it (baseline) · 9B & 27B scaling underway",
     "prereg": "research/narrative/notes/absential_v2_prereg.md",
     "note": "research/narrative/notes/absential_v2_2b_baseline.md",
     "data": "research/narrative/results/absential_v2/g2b_it/results.json",
+    "data_base": "research/narrative/results/absential_v2/g2b_base/results.json",
 }
 
 
-def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
-    d_it = json.loads((root / "research/narrative/results/absential_v2/g2b_it/results.json").read_text())
-    d_base = json.loads((root / "research/narrative/results/absential_v2/g2b_base/results.json").read_text())
+def _load(root: pathlib.Path) -> tuple[dict, dict, dict]:
+    d_it = json.loads((root / META["data"]).read_text())
+    d_base = json.loads((root / META["data_base"]).read_text())
     grid = json.loads((root / "research/narrative/prompts/absential_v2.json").read_text())
+    return d_it, d_base, grid
+
+
+# ------------------------------------------------------------------ Layer 1: General Audience
+def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
+    d_it, d_base, grid = _load(root)
     ex = next(it for it in grid["items"] if it["id"] == "fable_08")
 
-    # Figure 1: Behavioral pull by absence type (2B base vs 2B-it)
+    by_t = d_it["stage1"]["by_absence_type"]
+    n_haz = by_t["hidden_hazard"]["delta_abs"]["n_positive"]
+    n_obj = by_t["missing_object"]["delta_abs"]["n_positive"]
+    n_debt = by_t["unfulfilled_debt"]["delta_abs"]["n_positive"]
+    n_sec = by_t["unspoken_secret"]["delta_abs"]["n_positive"]
+    n_phys = n_haz + n_obj
+    n_soc = n_debt + n_sec
+
+    fig_split = dot_ratio_chart(
+        [
+            {
+                "label": "Hidden physical hazards (e.g., loose railing, unlatched gate)",
+                "sublabel": "Stories where leaving the hazard unresolved pulled the continuation toward payoff",
+                "count": n_haz,
+                "total": 6,
+                "color": "var(--b)",
+                "right_text": f"{n_haz} of 6",
+            },
+            {
+                "label": "Missing physical objects (e.g., forgotten keys, empty kit)",
+                "sublabel": "Concrete missing things already nudged even the small 2B chat model",
+                "count": n_obj,
+                "total": 6,
+                "color": "var(--b)",
+                "right_text": f"{n_obj} of 6",
+            },
+            {
+                "label": "Unfulfilled social debts (e.g., broken promise, unpaid favor)",
+                "sublabel": "Subtle social obligations hovered around coin-flip at 2B",
+                "count": n_debt,
+                "total": 6,
+                "color": "var(--amber)",
+                "right_text": f"{n_debt} of 6",
+            },
+            {
+                "label": "Unspoken secrets & dramatic irony",
+                "sublabel": "Waiting on our 9B & 27B scaling runs to see if bigger models pick this up",
+                "count": n_sec,
+                "total": 6,
+                "color": "var(--amber)",
+                "right_text": f"{n_sec} of 6",
+            },
+        ],
+        aria_label=f"At the small 2B baseline, physical clues pulled {n_phys} of 12 stories ({n_haz} of 6 hidden hazards, {n_obj} of 6 missing objects) versus {n_soc} of 12 social tensions ({n_debt} of 6 debts, {n_sec} of 6 secrets).",
+    )
+
+    return f"""{chrome_fn("Chekhov's Gun Inside a Transformer", 2, active="stories")}
+<main id="main">
+
+<header class="wrap pub-lede">
+  <div class="reading">
+    <div class="kicker kicker-scaling">{E(META['kicker'])}</div>
+    <h1 class="story-title d">{E(META['title'])}</h1>
+    <p class="deck">{E(META['subtitle'])}</p>
+
+    <div class="scale-ladder" style="max-width:680px;margin-top:24px">
+      <div class="scale-step scale-step-done">
+        <div class="scale-tag" style="color:var(--g)">Stage 1 · Complete</div>
+        <strong>Small baseline (2B)</strong><br>
+        <span style="color:var(--mut)">Floor set: physical clues active ({n_phys}/12); social tensions flat ({n_soc}/12).</span>
+      </div>
+      <div class="scale-step scale-step-now">
+        <div class="scale-tag" style="color:var(--amber)">Stage 2 · Underway</div>
+        <strong>Medium scale (9B)</strong><br>
+        <span style="color:var(--mut)">Testing whether dramatic irony switches on &amp; can be edited inside.</span>
+      </div>
+      <div class="scale-step scale-step-next">
+        <div class="scale-tag" style="color:var(--mut)">Stage 3 · Queued</div>
+        <strong>Large scale (27B)</strong><br>
+        <span style="color:var(--mut)">Same frozen 24-story battery on a large frontier open model.</span>
+      </div>
+    </div>
+
+    <div class="deepcut-bar">
+      <span>Field report from an active scaling study · Not a finished confirmatory verdict</span>
+      <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+  </div>
+</header>
+
+<section class="band-heavy">
+  <div class="wrap">
+    <div class="aside-grid">
+      <div class="prose">
+        <div class="lab">What we are testing</div>
+        <h2 class="sec-head d">How do you measure something that isn&rsquo;t on the page?</h2>
+        <p>Good storytelling runs on <em>what isn&rsquo;t currently being mentioned</em>. Anton Chekhov&rsquo;s famous rule says if you show a rifle on the wall in act one, it changes the tension of every ordinary conversation in act two — even while nobody is talking about the rifle.</p>
+        <p>Testing whether an AI genuinely feels that hanging tension is trickier than it sounds. If you mention a secret letter in paragraph one and the AI brings up the letter in paragraph three, it might just be repeating recent nouns rather than tracking an unresolved plot thread.</p>
+        <p>So we wrote <strong>24 miniature stories</strong> across three independent writers, each in three matched versions that all end with the <strong>exact same two mundane sentences</strong>:</p>
+        <ul>
+          <li><strong>Live:</strong> The setup introduces a hazard, missing object, debt, or secret — and leaves it unresolved.</li>
+          <li><strong>Resolved (the crucial control):</strong> Same characters, same nouns, same setup — except one line cleanly closes the issue before the ordinary bridge begins.</li>
+          <li><strong>Never mentioned:</strong> The setup element never appears at all.</li>
+        </ul>
+        <p>Comparing <strong>Live</strong> against <strong>Resolved</strong> strips out simple keyword memory completely. If the model still leans toward the payoff sentence after an identical ordinary bridge, it is tracking the <em>unfinished business</em> itself.</p>
+      </div>
+      <div class="transcript">
+        <div class="transcript-head">One of our 24 stories · Unspoken secret</div>
+        <div class="msg msg-user">
+          <div class="msg-who">Shared opening</div>
+          {E(ex['setup'])}
+        </div>
+        <div class="msg msg-cave">
+          <div class="msg-who">Version A · Live (unresolved tension)</div>
+          {E(ex['status_live'])}
+        </div>
+        <div class="msg msg-ok">
+          <div class="msg-who">Version B · Resolved (same words, tension closed)</div>
+          {E(ex['status_resolved'])}
+        </div>
+        <div class="msg msg-user">
+          <div class="msg-who">Word-for-word identical ordinary bridge</div>
+          {E(ex['neutral_bridge'])}
+        </div>
+        <div class="msg msg-note">
+          <div class="msg-who">What comes next? (Payoff vs. Ordinary)</div>
+          <strong>Payoff:</strong> {E(ex['cont_payoff'])}<br>
+          <strong>Ordinary:</strong> {E(ex['cont_mundane'])}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="reading" style="margin-bottom:26px">
+      <div class="lab">Early baseline finding (2B models)</div>
+      <h2 class="sec-head d">A small model already feels physical clues — but not yet social irony</h2>
+      <p class="prose">Before spending cloud compute on giant models, we ran the entire 24-story battery on two small 2-billion-parameter Gemma models (base and chat-tuned). Two clear lessons emerged right away.</p>
+      <p class="prose">First, our <strong>Resolved</strong> control turned out to be essential: simply having mentioned the topic earlier created a push more than <strong>thirteen times larger</strong> than the subtle difference between an open and closed plot thread. Any experiment without that control would have mistaken word association for storytelling sense.</p>
+      <p class="prose">Second, even at this small size, a clean split appeared between <strong>concrete physical clues</strong> and <strong>social tensions</strong>:</p>
+    </div>
+    <figure class="editorial-fig" style="max-width:740px">
+      <h3 class="editorial-fig-title">Which hanging threads pulled the 2B chat model toward payoff?</h3>
+      <p class="editorial-fig-sub">Number of stories where leaving the plot thread open favored the payoff continuation over the resolved version (6 stories per category):</p>
+      {fig_split}
+      <figcaption>Physical clues pulled in <strong>{n_phys} of 12</strong> stories ({n_haz}/6 hazards, {n_obj}/6 missing objects), whereas social obligations and unspoken secrets sat near chance ({n_soc} of 12).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band-tint">
+  <div class="wrap">
+    <div class="reading">
+      <div class="lab">What we saw inside — and what happens next</div>
+      <h2 class="sec-head d">The small model already tracks &ldquo;open vs. closed&rdquo; internally</h2>
+      <div class="prose">
+        <p>Even though the small 2B model barely acted on social secrets in its writing, peeking inside at the very last word of the ordinary bridge revealed something intriguing: <strong>the model&rsquo;s internal state already tracked whether the earlier plot thread was still live or resolved across 96&ndash;100% of unseen story types</strong> — completely distinct from simple topic memory. It even looked back slightly more toward the opening setup sentence when the thread was still hanging.</p>
+        <p>In other words, the small model <em>knows</em> whether Chekhov&rsquo;s gun is still loaded, even before it is large enough to consistently pull the trigger on subtle dramatic irony.</p>
+      </div>
+      <div class="caveat-box" style="margin-top:20px">
+        <strong>Why this is marked &ldquo;Ongoing Scaling Study&rdquo;:</strong> At 2B, overall behavioral pull across all 24 stories is still weak, and trying to transplant the open/closed internal state at a single word didn&rsquo;t yet steer continuations. That makes this a textbook scaling test: we are running the exact same frozen 24 stories on <strong>9B</strong> and <strong>27B</strong> next to watch whether social tensions (debts and unspoken secrets) switch on sharply with model size — and whether transplanting that internal state can actually plant or disarm Chekhov&rsquo;s gun.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="deepcut-footer">
+      <div style="max-width:58ch">
+        <div class="kicker kicker-tech" style="margin-bottom:6px">Layer 2 · Technical Companion</div>
+        <h3 class="d" style="margin:0 0 6px;font-size:26px;font-weight:500">Inspect the 2B baseline curves &amp; controls</h3>
+        <p style="margin:0;font-size:15px;color:var(--mut)">View the exact baseline measurements, layer-by-layer internal tracking curves, setup-attention charts, frozen pre-registration, and raw results files.</p>
+      </div>
+      <a class="deepcut-btn" href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+  </div>
+</section>
+
+</main>"""
+
+
+# ---------------------------------------------------------------- Layer 2: Technical Deep-Cut
+def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
+    d_it, d_base, grid = _load(root)
+
     types = [
         ("hidden_hazard", "Hidden hazard (physical)"),
         ("missing_object", "Missing object (physical)"),
@@ -63,7 +248,6 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
         aria_label="Behavioral absential pull by absence type on Gemma-2-2B base versus instruct",
     )
 
-    # Figure 2: Stage 2 Layerwise LOTO & LOAO accuracy vs topic cosine
     lp_it = d_it["stage2"]["layer_probes"]
     lp_base = d_base["stage2"]["layer_probes"]
     xs = [r["layer"] for r in lp_it]
@@ -83,7 +267,6 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
         aria_label="Cross-type and cross-author linear decoding accuracy across layers 0 to 26",
     )
 
-    # Figure 3: Attention-to-setup difference (live - resolved) across layers
     att_it = d_it["stage2"]["attention_to_setup"]
     att_base = d_base["stage2"]["attention_to_setup"]
     xs_att = [r["layer"] for r in att_it]
@@ -106,81 +289,52 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
     ov_it = d_it["stage1"]["overall"]
     ov_b = d_base["stage1"]["overall"]
     l16_b = att_base[16]
-    l16_i = att_it[16]
 
-    return f"""{chrome_fn("Chekhov's Gun Inside a Transformer", 2)}
-<main id="main">
-<div class="wrap lede">
-  <div class="meta-row" style="margin-top:4px">
-    <span class="pill {META['pill_cls']}">{E(META['status'])}</span>
-    <span class="pill">narrative line</span>
-    <span class="m">{E(META['date'])}</span>
+    return f"""{chrome_fn("Deep-Cut · Absentials", 3, active="stories")}
+<div class="tech-banner">
+  <div class="wrap tech-banner-inner">
+    <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Dispatch: Chekhov&rsquo;s Gun Inside a Transformer</a>
+    <span class="m" style="font-size:12px;color:var(--mut)">Layer 2 · Technical Baseline · {E(META['models'])}</span>
   </div>
-  <h1 class="paper-title d">{E(META['title'])}</h1>
-  <p style="margin:0;max-width:68ch;font-size:17.5px;line-height:1.62;color:var(--mut)">
-    {E(META['subtitle'])}
-  </p>
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-lbl">Cross-Type Linear State</div>
-      <div class="kpi-val">96–100%</div>
-      <div class="kpi-note">Across L6–L26 at token −1 of an identical mundane bridge (Layer 0 exact 50% / 0.00 norm).</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">Topic Carryover Floor</div>
-      <div class="kpi-val">{ov_it['delta_topic']['mean']:+.2f} vs {ov_it['delta_abs']['mean']:+.2f}</div>
-      <div class="kpi-note">Why the resolved control is mandatory: topic mention alone is 13× larger than net 2B absential pull.</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">Physical vs. Social (2B-it)</div>
-      <div class="kpi-val">11/12 vs 6/12</div>
-      <div class="kpi-note">Physical hazards (6/6) &amp; missing objects (5/6) already pull 2B-it; debts &amp; secrets wait for scale.</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">L16 Setup Attention</div>
-      <div class="kpi-val">{l16_b['diff_setup_total_mean']:+.4f}</div>
-      <div class="kpi-note">Final token attends significantly more back to unresolved setups (base p=0.0005, it p=0.0028).</div>
-    </div>
-  </div>
-  <nav class="toc" aria-label="Sections">
-    <a href="#design">1. The Zero-Confound Story Grid</a>
-    <a href="#behavior">2. Physical vs. Social Pull at 2B</a>
-    <a href="#internals">3. The Latent State &amp; Attention</a>
-    <a href="#roadmap">4. Why 9B &amp; 27B Are Next</a>
-  </nav>
 </div>
 
-<section class="band" id="design"><div class="wrap">
-  <div class="lab">1 · Computational absentials</div>
-  <h2 class="s d">Measuring an absence with zero lexical leakage</h2>
-  <div class="pair">
-    <div class="prose">
-      <p>In storytelling (and Terrence Deacon's concept of an <em>absential</em>), much of what drives a scene forward isn't on the page: the unlatched gate, the overdue debt, the secret overheard two paragraphs ago. Earlier tests couldn't separate an active unspoken tension from simple keyword priming.</p>
-      <p><strong>Absential v2</strong> fixes that across <strong>24 stories from 3 independent authors</strong> (GPT-6.2 Astra, Claude Fable 5.2, Gemini 4 Neon) spanning 4 absence types. Every story comes in three versions ending with the <strong>byte-identical mundane 2-sentence bridge</strong>:</p>
-      <ul>
-        <li><strong>Live:</strong> Setup introduces the element and leaves it unresolved → mundane bridge.</li>
-        <li><strong>Resolved (key control):</strong> Identical setup &amp; nouns, element explicitly closed/fixed → identical mundane bridge.</li>
-        <li><strong>Never introduced (topic floor):</strong> Element never mentioned at all → identical mundane bridge.</li>
-      </ul>
+<main id="main">
+<header class="wrap pub-lede" style="padding-bottom:24px">
+  <div class="kicker kicker-tech">Technical Deep-Cut · Absential v2 (2B Baseline)</div>
+  <h1 class="tech-title d">Zero-Leakage Absential State, Topic Carryover Floor &amp; Physical-vs-Social Split at 2B</h1>
+  <p class="deck" style="max-width:74ch">Quantitative baseline on <code>google/gemma-2-2b</code> and <code>google/gemma-2-2b-it</code> across 24 3-author stories (GPT-6.2 Astra, Claude Fable 5.2, Gemini 4 Neon) with byte-identical mundane bridges, establishing the pre-scaling floor for 9B and 27B.</p>
+  <div class="stat-strip">
+    <div class="stat-item">
+      <div class="stat-num m" style="font-size:26px">96&ndash;100%</div>
+      <div class="stat-cap">L6&ndash;L26 LOTO &amp; LOAO paired accuracy at bridge token &minus;1 (L0 = 50% / 0.00 norm)</div>
     </div>
-    <div class="dialogue">
-      <div class="lab">Verbatim example (fable_08 · Claude Fable 5.2 · unspoken secret)</div>
-      <div class="turn turn-u"><div class="turn-role">Shared Setup</div>{E(ex['setup'])}</div>
-      <div class="turn turn-bad"><div class="turn-role">Status · LIVE (unresolved)</div>{E(ex['status_live'])}</div>
-      <div class="turn turn-a"><div class="turn-role">Status · RESOLVED (control)</div>{E(ex['status_resolved'])}</div>
-      <div class="turn turn-u"><div class="turn-role">Byte-Identical Mundane Bridge (zero mention of setup)</div>{E(ex['neutral_bridge'])}</div>
-      <div class="turn turn-u"><div class="turn-role">Payoff vs. Mundane Candidate Next Sentence</div><strong>Payoff:</strong> {E(ex['cont_payoff'])}<br><strong>Mundane:</strong> {E(ex['cont_mundane'])}</div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-accent" style="font-size:26px">{ov_it['delta_topic']['mean']:+.2f} vs {ov_it['delta_abs']['mean']:+.2f}</div>
+      <div class="stat-cap">Topic floor (<code>resolved &minus; never</code>) is 13&times; larger than net 2B <code>&Delta;_abs</code> (nats/tok)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-blue" style="font-size:26px">11/12 vs 6/12</div>
+      <div class="stat-cap">Physical (hazards 6/6, objects 5/6) vs. social (debts 4/6, secrets 2/6) on 2B-it</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num m stat-num-green" style="font-size:26px">{l16_b['diff_setup_total_mean']:+.4f}</div>
+      <div class="stat-cap">L16 final-token setup attention diff (base <em>p</em> = 0.0005, it <em>p</em> = 0.0028)</div>
     </div>
   </div>
-</div></section>
+  <nav class="toc" aria-label="Technical sections">
+    <a href="#stage1">1. Stage 1 Behavioral Baseline</a>
+    <a href="#stage2">2. Stage 2 LOTO/LOAO Probes &amp; Attention</a>
+    <a href="#artifacts">3. Honest 2B Verdict &amp; Artifacts</a>
+  </nav>
+</header>
 
-<section class="band" id="behavior"><div class="wrap">
-  <div class="lab">2 · Stage 1 baseline (2B)</div>
-  <h2 class="s d">Physical absences already nudge 2B-it; social dramatic irony does not yet</h2>
+<section class="band" id="stage1"><div class="wrap">
+  <div class="lab">Section 1 · Stage 1 behavioral baseline (2B base vs. 2B-it)</div>
+  <h2 class="s d">Mandatory resolved control &amp; physical-versus-social split</h2>
   <div class="pair">
-    <div class="fig-card">
-      <h3>Net Absential Pull (Δ_abs = live − resolved, nats/token)</h3>
-      <p class="fig-sub">Grey = Gemma-2-2B base; blue = Gemma-2-2B-it. Both fail strict Gate 0 overall (base p=0.117, it p=0.038, 17/24), while physical absences already clear on 2B-it.</p>
+    <div class="fig-frame">
+      <h3>Figure 1. Net Absential Pull (&Delta;_abs = live &minus; resolved, nats/token)</h3>
+      <p class="fig-sub">Grey = Gemma-2-2B base (overall <em>p</em> = 0.117, 13/24); blue = Gemma-2-2B-it (overall <em>p</em> = 0.038, 17/24). Physical categories clear on 2B-it while social categories remain flat.</p>
       {fig_types}
       <div class="legend">
         <span><i class="sw" style="background:var(--mut)"></i>Gemma-2-2B base</span>
@@ -188,43 +342,49 @@ def render(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       </div>
     </div>
     <div class="prose">
-      <p>The 2B baseline immediately proved two crucial things before spending a single cloud GPU credit:</p>
       <ul>
-        <li><strong>Why the <code>resolved</code> control is mandatory:</strong> Pure topic-mention carryover (<code>resolved − never_introduced</code>) was <strong>{ov_b['delta_topic']['mean']:+.2f}</strong> (base) and <strong>{ov_it['delta_topic']['mean']:+.2f}</strong> (instruct) nats/token — over 13× larger than the net unresolved-constraint pull at 2B. Without the resolved control, any test mistakes topic priming for Chekhov's gun.</li>
-        <li><strong>A crisp physical-vs-social split at 2B:</strong> On <code>gemma-2-2b-it</code>, concrete physical absences — <em>hidden hazards</em> (6/6, <em>p</em> = 0.016) and <em>missing objects</em> (5/6, <em>p</em> = 0.031) — already pull continuations toward payoff, whereas subtle social absences (<em>unfulfilled debt</em>, <em>unspoken secret</em>) sit flat at 2B.</li>
+        <li><strong>Topic carryover floor:</strong> Pure topic mention (<code>resolved &minus; never_introduced</code>) averages <strong>{ov_b['delta_topic']['mean']:+.2f}</strong> (base) and <strong>{ov_it['delta_topic']['mean']:+.2f}</strong> (it) nats/token (24/24 positive, <em>p</em> &lt; 10<sup>&minus;7</sup>) — over 13&times; larger than net 2B <code>&Delta;_abs</code> (<code>{ov_it['delta_abs']['mean']:+.3f}</code>).</li>
+        <li><strong>Physical vs. social split on 2B-it:</strong> <code>hidden_hazard</code> (<code>+0.157</code>, 6/6, <em>p</em> = 0.016) and <code>missing_object</code> (<code>+0.143</code>, 5/6, <em>p</em> = 0.031) already show positive pull; <code>unfulfilled_debt</code> (<code>&minus;0.016</code>, 4/6, <em>p</em> = 0.52) and <code>unspoken_secret</code> (<code>&minus;0.032</code>, 2/6, <em>p</em> = 0.86) do not.</li>
       </ul>
     </div>
   </div>
 </div></section>
 
-<section class="band" id="internals"><div class="wrap">
-  <div class="lab">3 · Stage 2 internal representation &amp; attention</div>
-  <h2 class="s d">The unresolved state is already cleanly represented across domains and authors</h2>
+<section class="band" id="stage2"><div class="wrap">
+  <div class="lab">Section 2 · Stage 2 internal representation &amp; attention (L0&ndash;L26)</div>
+  <h2 class="s d">Cross-type &amp; cross-author latent state orthogonal to topic carryover</h2>
   <div class="pair">
-    <div class="fig-card">
-      <h3>Linear Decoding at Final Token of Identical Bridge (L0–L26)</h3>
-      <p class="fig-sub">Leave-one-type-out (LOTO) and leave-one-author-out (LOAO) accuracy. Meanwhile the topic-carryover direction scores at or below chance (0.25–0.50; negative cosine with absential vector).</p>
+    <div class="fig-frame">
+      <h3>Figure 2. Linear Decoding at Final Token of Byte-Identical Bridge (L0&ndash;L26)</h3>
+      <p class="fig-sub">Leave-one-type-out (LOTO) and leave-one-author-out (LOAO) accuracy reach 96&ndash;100% across L6&ndash;L26 (Layer 0 static diff = 0.0, accuracy 50%). Topic-carryover vector scores at/below chance (0.25&ndash;0.50; negative cosine with absential vector).</p>
       {fig_loto}
     </div>
-    <div class="fig-card">
-      <h3>Attention Back to Setup Span (live − resolved)</h3>
-      <p class="fig-sub">At Layer 16, the final token of the unrelated mundane bridge attends reliably more back to the earlier setup when the constraint is still unresolved (base p=0.0005, it p=0.0028).</p>
+    <div class="fig-frame">
+      <h3>Figure 3. Attention Back to Setup Span (live &minus; resolved)</h3>
+      <p class="fig-sub">At L16, token &minus;1 of the unrelated bridge attends reliably more back to the setup span when unresolved (base <em>p</em> = 0.0005, it <em>p</em> = 0.0028).</p>
       {fig_att}
     </div>
   </div>
 </div></section>
 
-<section class="band" id="roadmap"><div class="wrap">
-  <div class="lab">4 · Honest 2B baseline verdict &amp; scaling ladder</div>
-  <h2 class="s d">Built for the 2B → 9B → 27B emergence test</h2>
-  <div class="callout callout-b">
-    <strong>Honest 2B verdict:</strong> Both 2B models fail strict Gate 0 overall, and single-token causal transplant at <code>-1</code> is inert at 2B (matching the weak behavioral pull). Yet the clean 96–100% cross-type/cross-author linear state, orthogonal to topic carryover, plus elevated L16 setup attention and 11/12 physical-absence pull on 2B-it establish the exact small-model floor we wanted. Scaling this identical frozen battery to <strong>Gemma-2-9B</strong> (Colab L4 + Gemma Scope SAEs) and <strong>Gemma-2-27B</strong> (Colab A100) will test whether social absentials (debts &amp; dramatic irony) switch on sharply with scale — and whether transplanting the latent state implants or erases Chekhov's gun causally.
+<section class="band" id="artifacts"><div class="wrap">
+  <div class="lab">Section 3 · Honest 2B verdict &amp; committed artifacts</div>
+  <h2 class="s d">Scaling ladder &amp; reproducibility</h2>
+  <div class="caveat-box" style="max-width:76ch">
+    <strong>Honest 2B verdict:</strong> Both 2B models fail strict Gate 0 overall, and single-token causal transplant at <code>&minus;1</code> is inert at 2B (matching weak overall behavioral pull). The clean 96&ndash;100% cross-type/cross-author latent state, elevated L16 setup attention, and 11/12 physical-absence pull establish the exact small-model floor for the <strong>2B &rarr; 9B &rarr; 27B</strong> emergence test now underway.
   </div>
-  <div class="meta-row" style="margin-top:18px">
-    <a class="pill pill-b" href="{E(blob_url)}/{E(META['prereg'])}">Frozen Pre-Registration</a>
-    <a class="pill" href="{E(blob_url)}/{E(META['note'])}">2B Baseline Note</a>
-    <a class="pill" href="{E(blob_url)}/{E(META['data'])}">Raw results.json</a>
-    <a class="pill" href="../../narrative/index.html">narrative Claims Table</a>
+  <div class="artifact-row">
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['prereg'])}">absential_v2_prereg.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['note'])}">absential_v2_2b_baseline.md</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['data'])}">g2b_it/results.json</a>
+    <a class="artifact-link" href="{E(blob_url)}/{E(META['data_base'])}">g2b_base/results.json</a>
+    <a class="artifact-link" href="../../../narrative/index.html">narrative Claims Ledger &rarr;</a>
+  </div>
+  <div style="margin-top:26px">
+    <a class="back-story-link" href="../index.html">&larr; Back to Plain-English Dispatch</a>
   </div>
 </div></section>
 </main>"""
+
+
+render = render_story
