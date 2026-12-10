@@ -323,10 +323,10 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
         })
     fig_types = diverging_bar_chart(
         type_rows,
-        width=620,
-        min_val=-0.08,
+        width=660,
+        min_val=-0.10,
         max_val=0.40,
-        x_ticks=[-0.05, 0.0, 0.10, 0.20, 0.30, 0.40],
+        x_ticks=[-0.10, 0.0, 0.10, 0.20, 0.30, 0.40],
         x_fmt="{:+.2f}",
         aria_label="Behavioral absential pull by absence type across 2B-it, 9B-it, and 27B-it",
     )
@@ -572,7 +572,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       </div>
     </div>
     <div class="prose">
-      <table class="data-table" style="font-size:12.5px">
+      <div class="table-wrap">
+      <table style="font-size:12.5px">
         <thead>
           <tr><th>Model</th><th>&Delta;_abs</th><th>Pos</th><th>Exact p</th><th>&Delta;_topic</th><th>Ratio</th><th>Astra / Fable / Gemini</th><th>Gate 0</th></tr>
         </thead>
@@ -580,6 +581,7 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
           {"".join(s1_rows_html)}
         </tbody>
       </table>
+      </div>
       <p style="margin-top:12px"><strong>Key takeaway:</strong> Raw pretrained <code>gemma-2-9b</code> passes Gate 0 (<code>+0.0940</code>, 19/24, <em>p</em> = 0.0017), proving genuine absential tracking emerges from pretraining scale rather than chat tuning alone. Instruction tuning amplifies <code>&Delta;_abs</code> ~1.8&times; at 9B (<code>{ov_9i['delta_abs']['mean']:+.4f}</code>).</p>
     </div>
   </div>
@@ -617,8 +619,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       {fig_s3_9b}
     </div>
   </div>
-  <div style="margin-top:24px;overflow-x:auto">
-    <table class="data-table" style="font-size:12.5px">
+  <div class="table-wrap" style="margin-top:24px">
+    <table style="font-size:12.5px">
       <thead>
         <tr><th>Model &amp; Layer</th><th>Implant <code>tr</code> (rec%)</th><th>Implant <code>wi</code></th><th>Implant <code>rnd</code></th><th><code>tr&minus;wi</code> p</th><th><code>wi&minus;rnd</code> p</th><th>Erase <code>tr</code> / <code>wi</code> (<code>wi&minus;rnd</code> p)</th><th>Mechanistic role</th></tr>
       </thead>
@@ -633,8 +635,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
   <div class="lab">Section 4 · Wave 1 Follow-Up (PR #31 &amp; PR #32) — 16k SAE dissection &amp; 27B depth plateau</div>
   <h2 class="s d">16/16,384 L24 SAE features carry ~35% of cross-story transfer; 27B holds a flat {p27_50:.3f} late-depth plateau</h2>
   <p class="prose" style="max-width:78ch;margin-bottom:14px">Two Wave 1 follow-ups extended Absential v2 along sparse-feature and full-depth axes (full multi-experiment synthesis in <a href="../../narrative-scale/index.html">What Scale Unlocks in Story Structure</a> / <a href="../../narrative-scale/technical/index.html">Technical Deep-Cut &rarr;</a>):</p>
-  <div style="overflow-x:auto;margin-bottom:16px">
-    <table class="data-table" style="font-size:12px">
+  <div class="table-wrap" style="margin-bottom:16px">
+    <table style="font-size:12px">
       <thead>
         <tr><th>9B-it 16k SAE Layer</th><th>Recon <code>cos</code> / EV</th><th>Strict Shared (4/4&times;3/3)</th><th><code>dense_same</code></th><th><code>dense_wrong</code></th><th><code>shared16_only_wrong</code></th><th><code>ablate16_from_wrong</code> (drop, <code>p_lt</code>)</th><th><code>ablate16_from_same</code></th></tr>
       </thead>
