@@ -48,8 +48,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float16", "float32"])
     ap.add_argument("--quantization", default="none", choices=["none", "nf4"])
     ap.add_argument("--max-new-tokens", type=int, default=160)
+    ap.add_argument("--n-curve-random", type=int, default=3)
     ap.add_argument("--retries", type=int, default=4)
-    ap.add_argument("--timeout", type=float, default=5400.0)
+    ap.add_argument("--timeout", type=float, default=7200.0)
     args = ap.parse_args(argv)
 
     check_cli_installed()
@@ -70,6 +71,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dtype", args.dtype,
         "--quantization", args.quantization,
         "--max-new-tokens", str(args.max_new_tokens),
+        "--n-curve-random", str(args.n_curve_random),
     ]
 
     uploads = [
