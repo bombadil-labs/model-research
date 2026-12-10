@@ -106,11 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         script_args += ["--run-sae", "--sae-layer", str(args.sae_layer)]
 
     gpu_order = ["L4", "A100", "G4"] if args.gpu == "auto" else [args.gpu]
-    packages = []
-    if args.quantization != "none":
-        packages.append("bitsandbytes")
-    if args.run_sae:
-        packages.append("huggingface_hub")
+    packages = ("bitsandbytes",) if args.quantization != "none" else ()
     last_err: Exception | None = None
     res = None
     for gpu_choice in gpu_order:

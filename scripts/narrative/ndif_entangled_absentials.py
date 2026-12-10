@@ -125,7 +125,8 @@ def run_ndif_entangled(
         j_short = int(np.argmin([len(x) for x in full_ids[:score_batch_size]]))
         _s1, m1, _ = session.score_continuation_batch([full_ids[j_short]], [prompt_lens[j_short]], batch_size=1)
         beh_b1_err = float(abs(means[j_short] - m1[0]))
-        assert beh_b1_err < 0.05, f"Stage 1 continuation B=1 equivalence failed: err={beh_b1_err:.5f}"
+        # INSTRUMENTS.md §7: bf16 logit resolution is 0.125 nats/token
+        assert beh_b1_err < 0.125, f"Stage 1 continuation B=1 equivalence failed: err={beh_b1_err:.5f} (>= 0.125 bf16 ULP)"
 
         mean_lps_by_arm = {}
         idx = 0

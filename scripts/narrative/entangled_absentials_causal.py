@@ -961,6 +961,9 @@ def run_entangled_causal_suite(
     gen_summary[f"T3_R2_conflict_ent_a{gen_dose:g}"] = _run_gen_subset(
         f"T3_R2_conflict_ent_a{gen_dose:g}", "LL", ent_idxs, lambda a, c: _mk_r2_conf_gen(a, c, "r2_conflict_ent", +1.0, None)
     )
+    gen_summary[f"T3_R2_conflict_ent_neg_a{gen_dose:g}"] = _run_gen_subset(
+        f"T3_R2_conflict_ent_neg_a{gen_dose:g}", "LL", ww_idxs, lambda a, c: _mk_r2_conf_gen(a, c, "r2_conflict_ent", -1.0, None)
+    )
     gen_summary[f"T3_R2_conflict_ww_a{gen_dose:g}"] = _run_gen_subset(
         f"T3_R2_conflict_ww_a{gen_dose:g}", "LL", ww_idxs, lambda a, c: _mk_r2_conf_gen(a, c, "r2_conflict_ww", +1.0, None)
     )
@@ -1046,7 +1049,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ww_r4_doses = [float(x) for x in args.ww_r4_doses.split(",") if x.strip()]
 
     model, tok, model_meta = load_model(
-        args.model, device=args.device, dtype=args.dtype, quantization=args.quantization
+        args.model, device=args.device, dtype_name=args.dtype, quantization=args.quantization
     )
     res = run_entangled_causal_suite(
         model, tok, pathlib.Path(args.grid),
