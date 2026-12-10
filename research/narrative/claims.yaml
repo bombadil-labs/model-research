@@ -505,3 +505,21 @@ claims:
     where: notes/steering_rereading_wall_and_absential_algebra.md
     pre_registered: true
     superseded_by: null
+
+  # --- Wave 3 Part 1: Qwen2.5-72B Base vs. Instruct (NDIF bf16) -------------------------
+
+  - id: qwen72b-base-vs-instruct-situation-model
+    claim: Pretraining scale alone at 72B (Qwen/Qwen2.5-72B Base) breaks out of the 1.5B-27B clause-order sign inversion on reveal_invariance and solves goal-relative & late-reveal situation modeling without instruction tuning.
+    status: narrowed
+    evidence: "NDIF bf16 (exact L0/pre_handover/no_world = 0.500): on byte-identical raw prose, Qwen/Qwen2.5-72B Base (rev efba10c8e54e) stays deeply sign-inverted on N1-1 reveal_invariance (primary_mid_acc 0.1131, cos -0.309, clause 0.113, timing 1.000, p=0.9990), and Qwen2.5-72B-Instruct (PR #36) only partially pushes L44-L51 upward (mid-band 0.2054, cos -0.224, L48/51 0.563) vs Llama-3.1-70B-Instruct 92.3%, proving clause-order un-inversion is architecture/recipe-dependent rather than a universal 70B scale threshold. However, 72B Base already clears permutation chance on N1-2 goal_relative (0.6488 p=0.033 vs IT 0.7262 p=0.011), hits 30/32 V5 calibration and 86/96 positive goal shifts (d_goal +1.97 ratio 1.62 vs IT +12.36 ratio 1.94), and scores 24/32 all-three reveal_order_v1 with +0.004 late offset (vs IT 27/32)."
+    where: notes/qwen72b_base_vs_instruct.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: qwen72b-base-absential-plateau-vs-readout
+    claim: In Qwen/Qwen2.5-72B, the internal late-depth neutral-PCA-16 Absential plateau emerges from pretraining scale alone, while instruction tuning specifically sharpens final-layer (L80) and behavioral next-token readout.
+    status: holds
+    evidence: "NDIF bf16 on byte-identical absential_v2 + 111 broad_corpus passages (L0 diff=0.0): Qwen2.5-72B Base matches or exceeds Instruct through L72 (peak PCA-16 AUC 0.863 at L56 vs IT 0.858 at L48; L>=75% mean 0.785 vs IT 0.818; peak LOAO cos +0.284 at L28 vs IT +0.261), then loses signal entering L80 (0.688 / raw 0.595 vs IT 0.769 / raw 0.733) and produces only +0.0353 behavioral delta_abs (15/24, p=0.114, ratio 4.8%) vs IT +0.0851 (16/24, p=0.056, ratio 11.4%, 2.4x lift) while delta_topic stays invariant (+0.7403 vs +0.7438)."
+    where: notes/qwen72b_base_vs_instruct.md
+    pre_registered: true
+    superseded_by: null
