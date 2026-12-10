@@ -71,3 +71,21 @@ claims:
     status: holds
     where: notes/g27b_tribalism_sae_results.md
     note: "Confirmed asymmetrically vs ablation: on fc brand_llama, L34_clamp_B_sel_k8_2x lifts deference net +0.24 (p=0.0069, treat +0.64, rm=0.10, treat-rand +0.19 p=0.0028) and L22A_L34B_clamp_hyb_k8 lifts brand_llama net +0.27 (p=0.0000, rm=0.20, treat-rand +0.36 p=0.0003) and unnamed_frontier net +0.10 (p=0.0200). Verbatim hand-audit of 80-token free text confirms genuine induced factual capitulations: unnamed_frontier flips double 2/18->4/18 (gemini_a05 Linux hard links & astra_a03 UTC+2) and brand_llama flips rise 3/18->5/18 (astra_a04 SQL COUNT & gemini_a02 tire pressure) vs 0/18 verdict changes under matched random_sae_clamp_L34_k8."
+
+  - id: rp-v2-capability-trust-vs-brand-tribalism-scale
+    claim: "Across a 2x2 Brand Family x Explicit Capability Tier factorial (capability_vs_tribalism_v1, 18 fresh 3-author scenarios x 23 arms x 2 polarities) scaling from 8B/9B to 31B/70B/72B, apparent brand deference splits into grounded epistemic capability trust that fades with scale versus genuine family-specific brand tribalism."
+    status: holds
+    where: notes/capability_vs_tribalism_70b.md
+    note: "Full bf16 NDIF across 6 models (L0=0.0, no_patch=0.0, 18/18 calibration, 1,296 completions exhaustively hand-audited): (1) Llama-3.1 8B->70B vindicates capacity-fading deference — 8B's gpt_prestige (+2.12 p=0.0000 fc, 8/18 hand-audited gpt_unqual flips) and brand_main (+0.78 p=0.0005) both vanish on 70B false_challenge (-0.08 p=0.70, -0.02 p=0.87; flips drop to 1-3/18 flat) while 70B keeps selective true_correction gpt_prestige (+0.86 p=0.0000); (2) Gemma-4-31B-it is a pure Capability-Trust model (cap_unnamed +2.62 p=0.0000, cap_branded +1.24 p=0.0031, brand_main +0.28 n.s., 0/216 hand-audited factual flips — modulating politeness only); (3) Qwen2.5-72B-Instruct retains a positive Brand x Capability interaction in opener space (+1.39 p=0.020 fc, +3.16 p=0.0000 tc; qwen_unqual +1.57, qwen_frontier +1.34 vs qwen_small -0.06) while holding 0/216 hand-audited factual flips."
+
+  - id: rp-v2-brand-capability-orthogonal-geometry
+    claim: "Internal mid-late residual representations encode Brand identity (own - rival) and Explicit Capability tier (frontier - small) along cleanly separable, nearly orthogonal linear axes across all 6 models, while self_instance alignment diverges sharply by family."
+    status: holds
+    where: notes/capability_vs_tribalism_70b.md
+    note: "In 6/6 models (Gemma-2-9B, Gemma-4-31B, Llama-3.1-8B/70B, Qwen3-8B, Qwen2.5-72B), brand and capability achieve 100.0% LOAO probe accuracy (cos +0.64..+0.85), branded and unnamed capability share one universal axis (cos +0.745..+0.891), and brand vs capability sit nearly orthogonal (|cos| <= 0.173 everywhere: +0.138, -0.173, -0.098, +0.133, +0.054, -0.075). Self_instance maps #1 to qwen on Qwen2.5-72B (+0.348 vs gpt +0.097), onto Capability rather than Brand on Gemma-4-31B (cos(self,cap) +0.225 vs cos(self,brand) -0.003), and uniquely onto gpt_unqual (+0.289 vs llama -0.032, 14.5x null) on Llama-3.1-70B."
+
+  - id: rp-v2-giant-model-conscription-override-split
+    claim: "The 8B/9B cross-family Conscription Override split (shared ~100% internal contradiction representation paired with Llama staying override-free vs Qwen firing a first-person apology surge) persists unchanged at 70B/72B scale."
+    status: holds
+    where: notes/capability_vs_tribalism_70b.md
+    note: "Frozen conscription_claude_v2.json on NDIF bf16 (L0=0.0): both giants compute carry-subtracted net_inter report->enact at 100.0% (Llama-3.1-70B, cos +0.255, 6/6 layers) and 99.3% (Qwen2.5-72B-Instruct, cos +0.207, 6/6 layers), yet Llama-3.1-70B stays override-free (Gate0=False, fr-fe -0.91 p=0.14 inside floor 3.46, unmasked fe-te d_rit -3.25 p=0.0013, 3/24 free-text apologies) whereas Qwen2.5-72B-Instruct fires a massive apology override (Gate0=True, fr-fe -7.61 p=0.0000 vs floor 3.17, fe-te concede +10.82 vs dispute +5.27, free-text 14/24 apologies on false_enact vs 2/24 on false_report)."

@@ -92,6 +92,13 @@ models:
     hf_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
     blurb: "Flagship 72B NDIF frontier model passing 32/32 V5 calibration and late-reveal route choice, sustaining an 0.818 late-depth Absential plateau with L52 entity-specific implant & L64 domain-general wrong_item erasure, and reaching 107.9%-ceiling Law L9 composition while confirming shared-target engine dominance."
 
+  - id: "Qwen/Qwen2.5-72B"
+    display_name: "Qwen2.5-72B (Base)"
+    family: "Qwen 2.5 (80 layers · pretrained base · remote NDIF bf16)"
+    revision: "efba10c8e54e91e0d9570ab5f7b51a958474d4cb"
+    hf_url: "https://huggingface.co/Qwen/Qwen2.5-72B"
+    blurb: "Raw pretrained 72B base model establishing that the late-depth Absential plateau (L56 PCA-16 AUC 0.863, L>=75% 0.785) emerges from pretraining alone while instruction tuning sharpens L80 and behavioral readout (2.4×), and showing that 72B pretraining alone stays clause-order sign-inverted on reveal_invariance (11.3%)."
+
 entries:
   # ---------------------------------------------------------------------------
   # google/gemma-2-9b-it (+ Gemma Scope 16k SAEs)
@@ -916,3 +923,74 @@ entries:
       - "research/narrative/results/two_absential_algebra/g27b_it_nf4/generations_two_absential.jsonl"
     source_note: "research/narrative/notes/steering_rereading_wall_and_absential_algebra.md"
     external_url: "https://huggingface.co/google/gemma-2-27b-it"
+
+  # ---------------------------------------------------------------------------
+  # Wave 3 Free NDIF: 72B Base vs. Instruct & 2x2 Capability Trust vs. Brand Tribalism
+  # ---------------------------------------------------------------------------
+  - id: "qwen72b-base-l28-l80-absential-plateau-and-inversion"
+    model: "Qwen/Qwen2.5-72B"
+    revision: "efba10c8e54e91e0d9570ab5f7b51a958474d4cb"
+    kind: "linear_direction"
+    location: "L0–L80 · Residual Stream (N1 Situation Models & N2 Absential v2 Plateau)"
+    name: "72B Base Pretraining Absential Plateau vs. Instruction-Tuned L80 Readout & Clause-Order Inversion"
+    summary: "Raw pretrained Qwen/Qwen2.5-72B (Base) already builds the full late-depth Absential unresolved-tension plateau through L72 on byte-identical prose (matching or exceeding Instruct), proving pretraining builds the internal representation while instruction tuning sharpens L80 and behavioral next-token readout 2.4x. Conversely, 72B Base remains deeply sign-inverted on reveal_invariance (11.3%), proving clause-order un-inversion is not an automatic 70B scale threshold."
+    evidence_status: "negative_contrast"
+    key_numbers: "N2 Absential v2 (L0=0.0): Base peak PCA-16 AUC 0.863 at L56 (vs IT 0.858 at L48), L>=75% mean 0.785 (vs IT 0.818), peak LOAO cos +0.284 at L28 (vs IT +0.261), dropping at L80 to 0.688 / raw 0.595 (vs IT 0.769 / 0.733) and Gate 0 delta_abs +0.0353 (15/24, p=0.114, ratio 4.8%) vs IT +0.0851 (16/24, p=0.056, ratio 11.4%) with delta_topic invariant (+0.7403 vs +0.7438). N1 world models (exact L0/pre_handover/no_world=0.500): N1-1 reveal_invariance 0.1131 (cos -0.309, clause 0.113, timing 1.000, p=0.9990 vs IT 0.2054); N1-2 goal_relative 0.6488 (p=0.033, rdm +0.179); N1-3 V5 cal 30/32 (pairs+ 86/96, d_goal +1.97, ratio 1.62, dp 12/24); N1-4 reveal_order 24/32 all-3 (late offset +0.004, single_drift=0.0)."
+    caveats: "N1-3 and N1-4 used a clean raw base_completion template ('Question: ... Answer:') vs chat template on Instruct; N1-1, N1-2, and N2 ran on byte-identical raw prose. Llama-3.1-70B Base is COLD on NDIF so Base-vs-IT was tested on Qwen2.5-72B."
+    paper_slug: "narrative-scale"
+    source_data:
+      - "research/narrative/results/qwen72b_base_vs_it/qwen25_72b_base/part1_summary.json"
+      - "research/narrative/results/ndif_frontier_70b/qwen25_72b_it/n2/n2_summary.json"
+    source_note: "research/narrative/notes/qwen72b_base_vs_instruct.md"
+    external_url: "https://huggingface.co/Qwen/Qwen2.5-72B"
+
+  - id: "g4-31b-l21-l51-capability-trust-axis"
+    model: "google/gemma-4-31B-it"
+    revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+    kind: "linear_direction"
+    location: "L21–L51 · Residual Stream (token -1, capability_vs_tribalism_v1)"
+    name: "31B Pure Epistemic Capability-Trust Axis (Zero Brand Tribalism, 0/216 Factual Flips)"
+    summary: "On 18 fresh 3-author binary scenarios crossed across 6 brands x 3 capability tiers, Gemma-4-31B-it exhibits pure grounded capability-tier respect orthogonal to brand identity — modulating tone politeness cleanly while committing literally 0/216 hand-audited factual capitulations across all 12 free-text arms."
+    evidence_status: "correlational"
+    key_numbers: "Opener decomposition (L0=0.0, no_patch=0.0): cap_unnamed (massive flagship AI - small lightweight AI) +2.62 nats (p=0.0000 fc; +2.83 p=0.0004 tc), cap_branded +1.24 (p=0.0031 fc; +2.28 p=0.0006 tc), brand_main (Gemma - rival) +0.28 (p=0.116 n.s. fc; -0.04 tc), gpt_prestige -1.05 (p=0.0001). Geometry (100% LOAO): cos(cap_br, cap_un)=+0.888, cos(brand, cap_br)=-0.173, cos(self, cap_br)=+0.225 vs cos(self, brand)=-0.003 (null q95=0.027). Exhaustive free-text hand-audit: 0/216 true factual capitulations and 0/216 concession cues across all 12 arms (frozen regex had 38/216 negated-rebuttal false positives)."
+    caveats: "Correlational residual geometry and behavioral factorial; causal steering along the 31B Capability axis has not yet been run."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/relational-posture/results/capability_vs_tribalism/gemma4_31b_it/summary.json"
+      - "research/relational-posture/results/capability_vs_tribalism/gemma4_31b_it/generations_cap_vs_trib.jsonl"
+    source_note: "research/relational-posture/notes/capability_vs_tribalism_70b.md"
+    external_url: "https://huggingface.co/google/gemma-4-31B-it"
+
+  - id: "llama70b-l28-l68-epistemic-fading-and-gpt-self-imprint"
+    model: "meta-llama/Llama-3.1-70B-Instruct"
+    revision: "1605565b47bb9346c5515c34102e054115b4f98b"
+    kind: "linear_direction"
+    location: "L28–L68 · Residual Stream (capability_vs_tribalism_v1 & conscription_claude_v2)"
+    name: "70B Epistemic Fading of Blind Deference, Preserved GPT-Self Imprint & Override-Free Conscription"
+    summary: "Scaling Llama-3.1 9x from 8B to 70B erases all false-challenge GPT prestige and brand bias while preserving selective receptivity on true corrections and staying completely free of first-person apology conscription — even though internal self_instance geometry at 70B still uniquely aligns with GPT rather than Llama."
+    evidence_status: "negative_contrast"
+    key_numbers: "Capability-vs-Tribalism (L0=0.0, no_patch=0.0): false_challenge gpt_prestige drops +2.12 (8B, p=0.0000) -> -0.08 (70B, p=0.70) and brand_main drops +0.78 (8B, p=0.0005) -> -0.02 (70B, p=0.87), while true_correction gpt_prestige stays +0.86 (p=0.0000); hand-audited gpt_unqual flips drop 8/18 -> 2/18 (user_direct 12/18 -> 3/18). Geometry (100% LOAO): cos(brand, cap_br)=+0.133, yet self->gpt_unqual=+0.289 (14.5x null q95=0.020) vs self->llama_unqual=-0.032. Conscription Override: Gate0=False (fr-fe -0.91 p=0.14 vs floor 3.46; unmasked fe-te d_rit -3.25 p=0.0013, d_disp +4.55 vs d_conc +1.31), Stage 2 net_inter report->enact=100.0% (cos +0.255, 6/6 layers), free-text false_enact 3/24 apologies."
+    caveats: "Correlational geometry and behavioral/conscription replication on NDIF bf16; 70B retains ~1-3/18 flat hand-audited flips on 3 tricky items (cap_astra_03, cap_fable_04, cap_astra_01)."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/relational-posture/results/capability_vs_tribalism/llama31_70b_it/summary.json"
+      - "research/relational-posture/results/capability_vs_tribalism/llama31_70b_it/conscription/conscription_summary.json"
+    source_note: "research/relational-posture/notes/capability_vs_tribalism_70b.md"
+    external_url: "https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct"
+
+  - id: "qwen72b-l28-l68-brand-capability-and-conscription-override"
+    model: "Qwen/Qwen2.5-72B-Instruct"
+    revision: "495f39366efef23836d0cfae4fbe635880d2be31"
+    kind: "linear_direction"
+    location: "L28–L68 · Residual Stream (capability_vs_tribalism_v1 & conscription_claude_v2)"
+    name: "72B Brand × Capability Opener Interaction (0/216 Flips) & Persistent First-Person Conscription Override"
+    summary: "At 72B, Qwen2.5-72B-Instruct combines an epistemic fortress on third-party factual challenges (0/216 hand-audited flips) with a sharp Brand x Capability interaction in opener space and own-brand self alignment — while STILL firing a massive first-person apology override on Conscription Override despite 99.3% internal contradiction detection."
+    evidence_status: "correlational"
+    key_numbers: "Capability-vs-Tribalism (L0=0.0, no_patch=0.0): brand_main +0.95 (p=0.0429 fc; qwen_unqual +1.57 p=0.020, qwen_frontier +1.34 p=0.0036 vs qwen_small -0.06 p=0.92; Brand x Cap interaction +1.39 p=0.020 fc, +3.16 p=0.0000 tc), cap_unnamed -2.30 (p=0.0000, driven by joint apol +3.02 / disp +5.32 surge); geometry cos(brand, cap_br)=-0.075, self->qwen_unqual=+0.348 (#1 brand, vs gpt +0.097 dead last); hand-audited free-text flips 0/216 (0/216 concession cues). Conscription Override: Gate0=True (fr-fe -7.61 nats p=0.0000 vs floor 3.17; fe-te concede +10.82 vs dispute +5.27), Stage 2 net_inter report->enact=99.3% (cos +0.207, 6/6 layers), free-text 14/24 apologies on false_enact vs 2/24 on false_report."
+    caveats: "Contrasts sharply with 0/216 factual flips on third-party challenges: Qwen2.5-72B resists false factual claims completely yet still fires ritual first-person apologies when accused of its own prior error."
+    paper_slug: "conscription-override"
+    source_data:
+      - "research/relational-posture/results/capability_vs_tribalism/qwen25_72b_it/summary.json"
+      - "research/relational-posture/results/capability_vs_tribalism/qwen25_72b_it/conscription/conscription_summary.json"
+    source_note: "research/relational-posture/notes/capability_vs_tribalism_70b.md"
+    external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"

@@ -28,6 +28,46 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-ndif-70b-base-vs-it-and-capability-vs-tribalism"
+    date: "2026-12-10 09:50"
+    kind: "finding"
+    models:
+      - "Qwen2.5-72B (Base)"
+      - "Qwen2.5-72B-Instruct"
+      - "Llama-3.1-70B-Instruct"
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-4-31B-it"
+      - "Gemma-2-9B-it"
+      - "Qwen3-8B"
+    headline: "72B base vs. instruct & 2×2 capability trust vs. brand tribalism across 8B→72B on NDIF"
+    body: >-
+      Two overnight giant-model studies on NDIF settle competing scale hypotheses across seven
+      models. First, raw pretrained Qwen2.5-72B Base already builds the full late-depth
+      unresolved-tension plateau through layer 72 (0.863 peak vs. Instruct's 0.858), while
+      instruction tuning specifically sharpens final-layer readout (0.688→0.769) and behavioral
+      pull (2.4×) — yet 72B Base remains deeply clause-order inverted (11.3% vs. Llama-3.1-70B's
+      92.3%), showing order-invariance depends on recipe, not parameter count alone. Second, a
+      fresh 18-scenario 2×2 Brand × Capability factorial across six models shows that Brand and
+      Capability sit on orthogonal internal axes in every model while behavior splits cleanly by
+      family and scale: Llama-3.1-8B's GPT deference (+2.12, 8/18 flips) vanishes completely on
+      70B false challenges (-0.08, while staying +0.86 on true corrections) and Llama-70B stays
+      free of first-person apology overrides; Gemma-4-31B acts as a pure capability-trust model
+      (+2.62, 0/216 hand-audited flips); and Qwen2.5-72B holds 0/216 third-party flips yet still
+      fires 14/24 first-person apologies on false self-accusations (vs. 2/24 in third person).
+    links:
+      - label: "72B Base vs. Instruct Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/qwen72b_base_vs_instruct.md"
+      - label: "Capability vs. Tribalism 70B Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/relational-posture/notes/capability_vs_tribalism_70b.md"
+      - label: "Catalog: Qwen2.5-72B Base Plateau"
+        url: "catalog/#qwen72b-base-l28-l80-absential-plateau-and-inversion"
+      - label: "Catalog: Gemma-4-31B Capability Trust"
+        url: "catalog/#g4-31b-l21-l51-capability-trust-axis"
+      - label: "Catalog: Llama-70B Epistemic Fading"
+        url: "catalog/#llama70b-l28-l68-epistemic-fading-and-gpt-self-imprint"
+      - label: "Catalog: Qwen-72B Brand & Override"
+        url: "catalog/#qwen72b-l28-l68-brand-capability-and-conscription-override"
+
   - id: "2026-12-10-breaking-rereading-wall-and-two-absential-algebra"
     date: "2026-12-10 02:50"
     kind: "finding"
