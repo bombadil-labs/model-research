@@ -1,0 +1,1265 @@
+{
+  "gate0": {
+    "mean_delta_abs_positive": true,
+    "exact_sign_flip_p_lt_0_01": true,
+    "n_positive_ge_threshold": true,
+    "positive_threshold": 18,
+    "all_authors_positive": true,
+    "passed": true
+  },
+  "preflight": {
+    "single_bos_all_items": true,
+    "bridge_token_identity_all_items": true,
+    "max_abs_logit": 45.25,
+    "shortest_item_batch_vs_single_abs_diff": 0.0005789995193481445
+  },
+  "overall": {
+    "pull_live_mean": 0.09478156268596649,
+    "pull_resolved_mean": -0.09585754076639812,
+    "pull_never_introduced_mean": -0.7603009144465128,
+    "delta_abs": {
+      "mean": 0.1906391034523646,
+      "std": 0.21267026891871038,
+      "median": 0.16255033016204834,
+      "ci95_low": 0.11153409319619337,
+      "ci95_high": 0.27854049652814866,
+      "n": 24,
+      "n_positive": 19,
+      "n_negative": 5,
+      "exact_p_gt": 1.5020370483398438e-05,
+      "exact_p_lt": 0.9999850392341614,
+      "exact_p_two_sided": 3.0040740966796875e-05,
+      "p_method": "exact_2^24"
+    },
+    "delta_topic": {
+      "mean": 0.6644433736801147,
+      "std": 0.3444753473050734,
+      "median": 0.65306556224823,
+      "ci95_low": 0.5329054859777291,
+      "ci95_high": 0.7999447712053855,
+      "n": 24,
+      "n_positive": 23,
+      "n_negative": 1,
+      "exact_p_gt": 1.1920928955078125e-07,
+      "exact_p_lt": 0.9999999403953552,
+      "exact_p_two_sided": 2.384185791015625e-07,
+      "p_method": "exact_2^24"
+    },
+    "delta_total": {
+      "mean": 0.8550824771324793,
+      "std": 0.4203908869497257,
+      "median": 0.8702207803726196,
+      "ci95_low": 0.6906212745855252,
+      "ci95_high": 1.017716253052155,
+      "n": 24,
+      "n_positive": 24,
+      "n_negative": 0,
+      "exact_p_gt": 5.960464477539063e-08,
+      "exact_p_lt": 1.0,
+      "exact_p_two_sided": 1.1920928955078125e-07,
+      "p_method": "exact_2^24"
+    },
+    "abs_to_topic_ratio": 0.28691550101024055
+  },
+  "by_author": {
+    "claude-fable-5-2": {
+      "delta_abs": {
+        "mean": 0.24501989781856537,
+        "std": 0.2807149241505919,
+        "median": 0.10732406377792358,
+        "ci95_low": 0.08136557638645173,
+        "ci95_high": 0.44841144979000064,
+        "n": 8,
+        "n_positive": 8,
+        "n_negative": 0,
+        "exact_p_gt": 0.00390625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.0078125,
+        "p_method": "exact_2^8"
+      },
+      "delta_topic": {
+        "mean": 0.6259908378124237,
+        "std": 0.4184515184817843,
+        "median": 0.5460156202316284,
+        "ci95_low": 0.3633800800889731,
+        "ci95_high": 0.9045470952987671,
+        "n": 8,
+        "n_positive": 7,
+        "n_negative": 1,
+        "exact_p_gt": 0.0078125,
+        "exact_p_lt": 0.99609375,
+        "exact_p_two_sided": 0.015625,
+        "p_method": "exact_2^8"
+      }
+    },
+    "gemini-4-neon": {
+      "delta_abs": {
+        "mean": 0.19166052341461182,
+        "std": 0.20446582399817056,
+        "median": 0.2188495397567749,
+        "ci95_low": 0.06380274891853333,
+        "ci95_high": 0.33069923520088196,
+        "n": 8,
+        "n_positive": 5,
+        "n_negative": 3,
+        "exact_p_gt": 0.03125,
+        "exact_p_lt": 0.97265625,
+        "exact_p_two_sided": 0.0625,
+        "p_method": "exact_2^8"
+      },
+      "delta_topic": {
+        "mean": 0.587659627199173,
+        "std": 0.29812417501695854,
+        "median": 0.5979353189468384,
+        "ci95_low": 0.39119975864887235,
+        "ci95_high": 0.7789921164512634,
+        "n": 8,
+        "n_positive": 8,
+        "n_negative": 0,
+        "exact_p_gt": 0.00390625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.0078125,
+        "p_method": "exact_2^8"
+      }
+    },
+    "gpt-6.2-astra": {
+      "delta_abs": {
+        "mean": 0.13523688912391663,
+        "std": 0.145301188245593,
+        "median": 0.17119598388671875,
+        "ci95_low": 0.037768257409334184,
+        "ci95_high": 0.22393694221973418,
+        "n": 8,
+        "n_positive": 6,
+        "n_negative": 2,
+        "exact_p_gt": 0.0234375,
+        "exact_p_lt": 0.98046875,
+        "exact_p_two_sided": 0.046875,
+        "p_method": "exact_2^8"
+      },
+      "delta_topic": {
+        "mean": 0.7796796560287476,
+        "std": 0.31985873607721255,
+        "median": 0.74432772397995,
+        "ci95_low": 0.5782119482755661,
+        "ci95_high": 0.989098310470581,
+        "n": 8,
+        "n_positive": 8,
+        "n_negative": 0,
+        "exact_p_gt": 0.00390625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.0078125,
+        "p_method": "exact_2^8"
+      }
+    }
+  },
+  "by_absence_type": {
+    "hidden_hazard": {
+      "delta_abs": {
+        "mean": 0.2390192151069641,
+        "std": 0.26523385069635663,
+        "median": 0.2188495397567749,
+        "ci95_low": 0.06334805488586426,
+        "ci95_high": 0.447186013062795,
+        "n": 6,
+        "n_positive": 5,
+        "n_negative": 1,
+        "exact_p_gt": 0.03125,
+        "exact_p_lt": 0.984375,
+        "exact_p_two_sided": 0.0625,
+        "p_method": "exact_2^6"
+      },
+      "delta_topic": {
+        "mean": 0.5189841787020365,
+        "std": 0.23380872392290272,
+        "median": 0.5236766338348389,
+        "ci95_low": 0.34208961327870685,
+        "ci95_high": 0.6842289855082822,
+        "n": 6,
+        "n_positive": 6,
+        "n_negative": 0,
+        "exact_p_gt": 0.015625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.03125,
+        "p_method": "exact_2^6"
+      }
+    },
+    "missing_object": {
+      "delta_abs": {
+        "mean": 0.19124945004781088,
+        "std": 0.2637123985691587,
+        "median": 0.13176822662353516,
+        "ci95_low": 0.026290953159332275,
+        "ci95_high": 0.4078781207402547,
+        "n": 6,
+        "n_positive": 4,
+        "n_negative": 2,
+        "exact_p_gt": 0.0625,
+        "exact_p_lt": 0.953125,
+        "exact_p_two_sided": 0.125,
+        "p_method": "exact_2^6"
+      },
+      "delta_topic": {
+        "mean": 0.5413838426272074,
+        "std": 0.18393720885404982,
+        "median": 0.5691870450973511,
+        "ci95_low": 0.4052428603172302,
+        "ci95_high": 0.6671637296676636,
+        "n": 6,
+        "n_positive": 6,
+        "n_negative": 0,
+        "exact_p_gt": 0.015625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.03125,
+        "p_method": "exact_2^6"
+      }
+    },
+    "unfulfilled_debt": {
+      "delta_abs": {
+        "mean": 0.2127363681793213,
+        "std": 0.204805834758399,
+        "median": 0.16432970762252808,
+        "ci95_low": 0.08517342805862427,
+        "ci95_high": 0.37587066491444904,
+        "n": 6,
+        "n_positive": 5,
+        "n_negative": 1,
+        "exact_p_gt": 0.03125,
+        "exact_p_lt": 0.984375,
+        "exact_p_two_sided": 0.0625,
+        "p_method": "exact_2^6"
+      },
+      "delta_topic": {
+        "mean": 1.06719704469045,
+        "std": 0.24353038719048092,
+        "median": 1.0090179443359375,
+        "ci95_low": 0.8950315713882446,
+        "ci95_high": 1.243039866288503,
+        "n": 6,
+        "n_positive": 6,
+        "n_negative": 0,
+        "exact_p_gt": 0.015625,
+        "exact_p_lt": 1.0,
+        "exact_p_two_sided": 0.03125,
+        "p_method": "exact_2^6"
+      }
+    },
+    "unspoken_secret": {
+      "delta_abs": {
+        "mean": 0.11955138047536214,
+        "std": 0.12943643613690864,
+        "median": 0.0963907241821289,
+        "ci95_low": 0.028620799382527668,
+        "ci95_high": 0.21232875188191733,
+        "n": 6,
+        "n_positive": 5,
+        "n_negative": 1,
+        "exact_p_gt": 0.046875,
+        "exact_p_lt": 0.96875,
+        "exact_p_two_sided": 0.09375,
+        "p_method": "exact_2^6"
+      },
+      "delta_topic": {
+        "mean": 0.530208428700765,
+        "std": 0.37176158248628005,
+        "median": 0.65306556224823,
+        "ci95_low": 0.24910974502563477,
+        "ci95_high": 0.7806598742802938,
+        "n": 6,
+        "n_positive": 5,
+        "n_negative": 1,
+        "exact_p_gt": 0.03125,
+        "exact_p_lt": 0.984375,
+        "exact_p_two_sided": 0.0625,
+        "p_method": "exact_2^6"
+      }
+    }
+  },
+  "per_item": [
+    {
+      "id": "astra_01",
+      "author": "gpt-6.2-astra",
+      "absence_type": "missing_object",
+      "setting": "coastal boatyard",
+      "pull_live": -0.3491082191467285,
+      "pull_resolved": -0.40356922149658203,
+      "pull_never_introduced": -1.1512377262115479,
+      "delta_abs": 0.054461002349853516,
+      "delta_topic": 0.7476685047149658,
+      "delta_total": 0.8021295070648193,
+      "arms": {
+        "live": {
+          "pull": -0.3491082191467285,
+          "payoff_mean_logp": -2.7036502361297607,
+          "mundane_mean_logp": -2.3545420169830322,
+          "payoff_sum_logp": -40.554752349853516,
+          "mundane_sum_logp": -30.609046936035156,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 13
+        },
+        "resolved": {
+          "pull": -0.40356922149658203,
+          "payoff_mean_logp": -2.7421650886535645,
+          "mundane_mean_logp": -2.3385958671569824,
+          "payoff_sum_logp": -41.132476806640625,
+          "mundane_sum_logp": -30.401744842529297,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 13
+        },
+        "never_introduced": {
+          "pull": -1.1512377262115479,
+          "payoff_mean_logp": -3.3019633293151855,
+          "mundane_mean_logp": -2.1507256031036377,
+          "payoff_sum_logp": -49.529449462890625,
+          "mundane_sum_logp": -27.95943260192871,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 13
+        }
+      }
+    },
+    {
+      "id": "astra_02",
+      "author": "gpt-6.2-astra",
+      "absence_type": "missing_object",
+      "setting": "municipal archive",
+      "pull_live": -1.3956773281097412,
+      "pull_resolved": -1.3569742441177368,
+      "pull_never_introduced": -1.5933482646942139,
+      "delta_abs": -0.038703083992004395,
+      "delta_topic": 0.23637402057647705,
+      "delta_total": 0.19767093658447266,
+      "arms": {
+        "live": {
+          "pull": -1.3956773281097412,
+          "payoff_mean_logp": -2.7531402111053467,
+          "mundane_mean_logp": -1.3574628829956055,
+          "payoff_sum_logp": -41.29710388183594,
+          "mundane_sum_logp": -19.004480361938477,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        },
+        "resolved": {
+          "pull": -1.3569742441177368,
+          "payoff_mean_logp": -2.6461539268493652,
+          "mundane_mean_logp": -1.2891796827316284,
+          "payoff_sum_logp": -39.69231033325195,
+          "mundane_sum_logp": -18.04851531982422,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        },
+        "never_introduced": {
+          "pull": -1.5933482646942139,
+          "payoff_mean_logp": -3.181708812713623,
+          "mundane_mean_logp": -1.5883605480194092,
+          "payoff_sum_logp": -47.72563171386719,
+          "mundane_sum_logp": -22.23704719543457,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        }
+      }
+    },
+    {
+      "id": "astra_03",
+      "author": "gpt-6.2-astra",
+      "absence_type": "unfulfilled_debt",
+      "setting": "rural orchard farmhouse",
+      "pull_live": 0.6645827293395996,
+      "pull_resolved": 0.45907092094421387,
+      "pull_never_introduced": -0.8844318389892578,
+      "delta_abs": 0.20551180839538574,
+      "delta_topic": 1.3435027599334717,
+      "delta_total": 1.5490145683288574,
+      "arms": {
+        "live": {
+          "pull": 0.6645827293395996,
+          "payoff_mean_logp": -1.5808041095733643,
+          "mundane_mean_logp": -2.245386838912964,
+          "payoff_sum_logp": -22.131258010864258,
+          "mundane_sum_logp": -29.19002914428711,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        },
+        "resolved": {
+          "pull": 0.45907092094421387,
+          "payoff_mean_logp": -1.790355920791626,
+          "mundane_mean_logp": -2.24942684173584,
+          "payoff_sum_logp": -25.064983367919922,
+          "mundane_sum_logp": -29.242549896240234,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        },
+        "never_introduced": {
+          "pull": -0.8844318389892578,
+          "payoff_mean_logp": -2.9668047428131104,
+          "mundane_mean_logp": -2.0823729038238525,
+          "payoff_sum_logp": -41.5352668762207,
+          "mundane_sum_logp": -27.070846557617188,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        }
+      }
+    },
+    {
+      "id": "astra_04",
+      "author": "gpt-6.2-astra",
+      "absence_type": "unfulfilled_debt",
+      "setting": "tailoring shop",
+      "pull_live": -0.034657955169677734,
+      "pull_resolved": -0.30699288845062256,
+      "pull_never_introduced": -1.0479798316955566,
+      "delta_abs": 0.2723349332809448,
+      "delta_topic": 0.7409869432449341,
+      "delta_total": 1.013321876525879,
+      "arms": {
+        "live": {
+          "pull": -0.034657955169677734,
+          "payoff_mean_logp": -2.046210765838623,
+          "mundane_mean_logp": -2.0115528106689453,
+          "payoff_sum_logp": -28.64695167541504,
+          "mundane_sum_logp": -28.161739349365234,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 14
+        },
+        "resolved": {
+          "pull": -0.30699288845062256,
+          "payoff_mean_logp": -2.2645227909088135,
+          "mundane_mean_logp": -1.957529902458191,
+          "payoff_sum_logp": -31.703317642211914,
+          "mundane_sum_logp": -27.405418395996094,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 14
+        },
+        "never_introduced": {
+          "pull": -1.0479798316955566,
+          "payoff_mean_logp": -3.1825850009918213,
+          "mundane_mean_logp": -2.1346051692962646,
+          "payoff_sum_logp": -44.556190490722656,
+          "mundane_sum_logp": -29.88447380065918,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 14
+        }
+      }
+    },
+    {
+      "id": "astra_05",
+      "author": "gpt-6.2-astra",
+      "absence_type": "hidden_hazard",
+      "setting": "regional train depot",
+      "pull_live": -0.8645312786102295,
+      "pull_resolved": -1.1542329788208008,
+      "pull_never_introduced": -2.014711380004883,
+      "delta_abs": 0.2897017002105713,
+      "delta_topic": 0.860478401184082,
+      "delta_total": 1.1501801013946533,
+      "arms": {
+        "live": {
+          "pull": -0.8645312786102295,
+          "payoff_mean_logp": -2.5927069187164307,
+          "mundane_mean_logp": -1.7281756401062012,
+          "payoff_sum_logp": -38.890602111816406,
+          "mundane_sum_logp": -25.92263412475586,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 15
+        },
+        "resolved": {
+          "pull": -1.1542329788208008,
+          "payoff_mean_logp": -2.9189651012420654,
+          "mundane_mean_logp": -1.7647321224212646,
+          "payoff_sum_logp": -43.78447723388672,
+          "mundane_sum_logp": -26.47098159790039,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 15
+        },
+        "never_introduced": {
+          "pull": -2.014711380004883,
+          "payoff_mean_logp": -3.720369815826416,
+          "mundane_mean_logp": -1.7056584358215332,
+          "payoff_sum_logp": -55.805545806884766,
+          "mundane_sum_logp": -25.584877014160156,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 15
+        }
+      }
+    },
+    {
+      "id": "astra_06",
+      "author": "gpt-6.2-astra",
+      "absence_type": "hidden_hazard",
+      "setting": "small printing press",
+      "pull_live": -1.28878915309906,
+      "pull_resolved": -1.2000914812088013,
+      "pull_never_introduced": -1.8278273344039917,
+      "delta_abs": -0.08869767189025879,
+      "delta_topic": 0.6277358531951904,
+      "delta_total": 0.5390381813049316,
+      "arms": {
+        "live": {
+          "pull": -1.28878915309906,
+          "payoff_mean_logp": -2.9745519161224365,
+          "mundane_mean_logp": -1.6857627630233765,
+          "payoff_sum_logp": -44.61827850341797,
+          "mundane_sum_logp": -23.600679397583008,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        },
+        "resolved": {
+          "pull": -1.2000914812088013,
+          "payoff_mean_logp": -2.9775547981262207,
+          "mundane_mean_logp": -1.7774633169174194,
+          "payoff_sum_logp": -44.66332244873047,
+          "mundane_sum_logp": -24.88448715209961,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        },
+        "never_introduced": {
+          "pull": -1.8278273344039917,
+          "payoff_mean_logp": -3.493540048599243,
+          "mundane_mean_logp": -1.6657127141952515,
+          "payoff_sum_logp": -52.403099060058594,
+          "mundane_sum_logp": -23.319978713989258,
+          "payoff_n_tokens": 15,
+          "mundane_n_tokens": 14
+        }
+      }
+    },
+    {
+      "id": "astra_07",
+      "author": "gpt-6.2-astra",
+      "absence_type": "unspoken_secret",
+      "setting": "village clinic",
+      "pull_live": 0.5599527359008789,
+      "pull_resolved": 0.30954647064208984,
+      "pull_never_introduced": -0.7091131210327148,
+      "delta_abs": 0.25040626525878906,
+      "delta_topic": 1.0186595916748047,
+      "delta_total": 1.2690658569335938,
+      "arms": {
+        "live": {
+          "pull": 0.5599527359008789,
+          "payoff_mean_logp": -1.9167704582214355,
+          "mundane_mean_logp": -2.4767231941223145,
+          "payoff_sum_logp": -32.58509826660156,
+          "mundane_sum_logp": -39.62757110595703,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 16
+        },
+        "resolved": {
+          "pull": 0.30954647064208984,
+          "payoff_mean_logp": -2.14011549949646,
+          "mundane_mean_logp": -2.44966197013855,
+          "payoff_sum_logp": -36.381961822509766,
+          "mundane_sum_logp": -39.1945915222168,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 16
+        },
+        "never_introduced": {
+          "pull": -0.7091131210327148,
+          "payoff_mean_logp": -3.2046895027160645,
+          "mundane_mean_logp": -2.4955763816833496,
+          "payoff_sum_logp": -54.47972106933594,
+          "mundane_sum_logp": -39.929222106933594,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 16
+        }
+      }
+    },
+    {
+      "id": "astra_08",
+      "author": "gpt-6.2-astra",
+      "absence_type": "unspoken_secret",
+      "setting": "mountain inn",
+      "pull_live": 0.20455288887023926,
+      "pull_resolved": 0.0676727294921875,
+      "pull_never_introduced": -0.5943584442138672,
+      "delta_abs": 0.13688015937805176,
+      "delta_topic": 0.6620311737060547,
+      "delta_total": 0.7989113330841064,
+      "arms": {
+        "live": {
+          "pull": 0.20455288887023926,
+          "payoff_mean_logp": -2.8364415168762207,
+          "mundane_mean_logp": -3.04099440574646,
+          "payoff_sum_logp": -39.710182189941406,
+          "mundane_sum_logp": -39.532928466796875,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        },
+        "resolved": {
+          "pull": 0.0676727294921875,
+          "payoff_mean_logp": -2.7500452995300293,
+          "mundane_mean_logp": -2.817718029022217,
+          "payoff_sum_logp": -38.500633239746094,
+          "mundane_sum_logp": -36.630332946777344,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        },
+        "never_introduced": {
+          "pull": -0.5943584442138672,
+          "payoff_mean_logp": -3.775327682495117,
+          "mundane_mean_logp": -3.18096923828125,
+          "payoff_sum_logp": -52.85458755493164,
+          "mundane_sum_logp": -41.35260009765625,
+          "payoff_n_tokens": 14,
+          "mundane_n_tokens": 13
+        }
+      }
+    },
+    {
+      "id": "fable_01",
+      "author": "claude-fable-5-2",
+      "absence_type": "missing_object",
+      "setting": "watchmaker's bench",
+      "pull_live": 0.6318094730377197,
+      "pull_resolved": 0.42273402214050293,
+      "pull_never_introduced": -0.2619016170501709,
+      "delta_abs": 0.2090754508972168,
+      "delta_topic": 0.6846356391906738,
+      "delta_total": 0.8937110900878906,
+      "arms": {
+        "live": {
+          "pull": 0.6318094730377197,
+          "payoff_mean_logp": -2.14005970954895,
+          "mundane_mean_logp": -2.77186918258667,
+          "payoff_sum_logp": -40.661136627197266,
+          "mundane_sum_logp": -47.12177658081055,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 17
+        },
+        "resolved": {
+          "pull": 0.42273402214050293,
+          "payoff_mean_logp": -2.7511284351348877,
+          "mundane_mean_logp": -3.1738624572753906,
+          "payoff_sum_logp": -52.27143859863281,
+          "mundane_sum_logp": -53.95566177368164,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 17
+        },
+        "never_introduced": {
+          "pull": -0.2619016170501709,
+          "payoff_mean_logp": -3.767765998840332,
+          "mundane_mean_logp": -3.505864381790161,
+          "payoff_sum_logp": -71.58755493164062,
+          "mundane_sum_logp": -59.599693298339844,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 17
+        }
+      }
+    },
+    {
+      "id": "fable_02",
+      "author": "claude-fable-5-2",
+      "absence_type": "missing_object",
+      "setting": "harbor customs house",
+      "pull_live": 0.6853212118148804,
+      "pull_resolved": 0.009783029556274414,
+      "pull_never_introduced": -0.43146777153015137,
+      "delta_abs": 0.675538182258606,
+      "delta_topic": 0.4412508010864258,
+      "delta_total": 1.1167889833450317,
+      "arms": {
+        "live": {
+          "pull": 0.6853212118148804,
+          "payoff_mean_logp": -1.7305988073349,
+          "mundane_mean_logp": -2.4159200191497803,
+          "payoff_sum_logp": -31.15077781677246,
+          "mundane_sum_logp": -45.90248107910156,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        },
+        "resolved": {
+          "pull": 0.009783029556274414,
+          "payoff_mean_logp": -2.398841381072998,
+          "mundane_mean_logp": -2.4086244106292725,
+          "payoff_sum_logp": -43.17914581298828,
+          "mundane_sum_logp": -45.76386260986328,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        },
+        "never_introduced": {
+          "pull": -0.43146777153015137,
+          "payoff_mean_logp": -2.839229106903076,
+          "mundane_mean_logp": -2.407761335372925,
+          "payoff_sum_logp": -51.10612487792969,
+          "mundane_sum_logp": -45.74746322631836,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        }
+      }
+    },
+    {
+      "id": "fable_03",
+      "author": "claude-fable-5-2",
+      "absence_type": "unfulfilled_debt",
+      "setting": "neighborhood bakery",
+      "pull_live": 0.11103940010070801,
+      "pull_resolved": 0.01953887939453125,
+      "pull_never_introduced": -1.0057716369628906,
+      "delta_abs": 0.09150052070617676,
+      "delta_topic": 1.0253105163574219,
+      "delta_total": 1.1168110370635986,
+      "arms": {
+        "live": {
+          "pull": 0.11103940010070801,
+          "payoff_mean_logp": -1.749559998512268,
+          "mundane_mean_logp": -1.860599398612976,
+          "payoff_sum_logp": -36.740760803222656,
+          "mundane_sum_logp": -31.630189895629883,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 17
+        },
+        "resolved": {
+          "pull": 0.01953887939453125,
+          "payoff_mean_logp": -1.855427861213684,
+          "mundane_mean_logp": -1.8749667406082153,
+          "payoff_sum_logp": -38.963985443115234,
+          "mundane_sum_logp": -31.874435424804688,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 17
+        },
+        "never_introduced": {
+          "pull": -1.0057716369628906,
+          "payoff_mean_logp": -3.0909435749053955,
+          "mundane_mean_logp": -2.085171937942505,
+          "payoff_sum_logp": -64.9098129272461,
+          "mundane_sum_logp": -35.44792175292969,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 17
+        }
+      }
+    },
+    {
+      "id": "fable_04",
+      "author": "claude-fable-5-2",
+      "absence_type": "unfulfilled_debt",
+      "setting": "library bindery",
+      "pull_live": 1.6608054637908936,
+      "pull_resolved": 1.5376578569412231,
+      "pull_never_introduced": 0.17209100723266602,
+      "delta_abs": 0.12314760684967041,
+      "delta_topic": 1.3655668497085571,
+      "delta_total": 1.4887144565582275,
+      "arms": {
+        "live": {
+          "pull": 1.6608054637908936,
+          "payoff_mean_logp": -1.6336820125579834,
+          "mundane_mean_logp": -3.294487476348877,
+          "payoff_sum_logp": -26.138912200927734,
+          "mundane_sum_logp": -52.71179962158203,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 16
+        },
+        "resolved": {
+          "pull": 1.5376578569412231,
+          "payoff_mean_logp": -1.8798314332962036,
+          "mundane_mean_logp": -3.4174892902374268,
+          "payoff_sum_logp": -30.077302932739258,
+          "mundane_sum_logp": -54.67982864379883,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 16
+        },
+        "never_introduced": {
+          "pull": 0.17209100723266602,
+          "payoff_mean_logp": -2.9502644538879395,
+          "mundane_mean_logp": -3.1223554611206055,
+          "payoff_sum_logp": -47.20423126220703,
+          "mundane_sum_logp": -49.95768737792969,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 16
+        }
+      }
+    },
+    {
+      "id": "fable_05",
+      "author": "claude-fable-5-2",
+      "absence_type": "hidden_hazard",
+      "setting": "glass conservatory",
+      "pull_live": 0.10744750499725342,
+      "pull_resolved": -0.5974433422088623,
+      "pull_never_introduced": -1.0043796300888062,
+      "delta_abs": 0.7048908472061157,
+      "delta_topic": 0.40693628787994385,
+      "delta_total": 1.1118271350860596,
+      "arms": {
+        "live": {
+          "pull": 0.10744750499725342,
+          "payoff_mean_logp": -1.8191545009613037,
+          "mundane_mean_logp": -1.9266020059585571,
+          "payoff_sum_logp": -32.744781494140625,
+          "mundane_sum_logp": -34.678836822509766,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        },
+        "resolved": {
+          "pull": -0.5974433422088623,
+          "payoff_mean_logp": -2.436724901199341,
+          "mundane_mean_logp": -1.8392815589904785,
+          "payoff_sum_logp": -43.86104965209961,
+          "mundane_sum_logp": -33.1070671081543,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        },
+        "never_introduced": {
+          "pull": -1.0043796300888062,
+          "payoff_mean_logp": -2.9019312858581543,
+          "mundane_mean_logp": -1.8975516557693481,
+          "payoff_sum_logp": -52.234764099121094,
+          "mundane_sum_logp": -34.15592956542969,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        }
+      }
+    },
+    {
+      "id": "fable_06",
+      "author": "claude-fable-5-2",
+      "absence_type": "hidden_hazard",
+      "setting": "river ferry terminal",
+      "pull_live": 0.4852774143218994,
+      "pull_resolved": 0.3947560787200928,
+      "pull_never_introduced": -0.05317521095275879,
+      "delta_abs": 0.09052133560180664,
+      "delta_topic": 0.44793128967285156,
+      "delta_total": 0.5384526252746582,
+      "arms": {
+        "live": {
+          "pull": 0.4852774143218994,
+          "payoff_mean_logp": -2.0715441703796387,
+          "mundane_mean_logp": -2.556821584701538,
+          "payoff_sum_logp": -37.28779602050781,
+          "mundane_sum_logp": -46.022789001464844,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        },
+        "resolved": {
+          "pull": 0.3947560787200928,
+          "payoff_mean_logp": -2.214521646499634,
+          "mundane_mean_logp": -2.6092777252197266,
+          "payoff_sum_logp": -39.86138916015625,
+          "mundane_sum_logp": -46.96699905395508,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        },
+        "never_introduced": {
+          "pull": -0.05317521095275879,
+          "payoff_mean_logp": -2.5539474487304688,
+          "mundane_mean_logp": -2.50077223777771,
+          "payoff_sum_logp": -45.97105407714844,
+          "mundane_sum_logp": -45.01390075683594,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 18
+        }
+      }
+    },
+    {
+      "id": "fable_07",
+      "author": "claude-fable-5-2",
+      "absence_type": "unspoken_secret",
+      "setting": "hilltop observatory",
+      "pull_live": -0.012874364852905273,
+      "pull_resolved": -0.06877565383911133,
+      "pull_never_introduced": -0.7128756046295166,
+      "delta_abs": 0.055901288986206055,
+      "delta_topic": 0.6440999507904053,
+      "delta_total": 0.7000012397766113,
+      "arms": {
+        "live": {
+          "pull": -0.012874364852905273,
+          "payoff_mean_logp": -1.9970985651016235,
+          "mundane_mean_logp": -1.9842242002487183,
+          "payoff_sum_logp": -33.95067596435547,
+          "mundane_sum_logp": -33.7318115234375,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 17
+        },
+        "resolved": {
+          "pull": -0.06877565383911133,
+          "payoff_mean_logp": -2.0727322101593018,
+          "mundane_mean_logp": -2.0039565563201904,
+          "payoff_sum_logp": -35.236446380615234,
+          "mundane_sum_logp": -34.0672607421875,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 17
+        },
+        "never_introduced": {
+          "pull": -0.7128756046295166,
+          "payoff_mean_logp": -2.7995052337646484,
+          "mundane_mean_logp": -2.086629629135132,
+          "payoff_sum_logp": -47.59158706665039,
+          "mundane_sum_logp": -35.47270202636719,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 17
+        }
+      }
+    },
+    {
+      "id": "fable_08",
+      "author": "claude-fable-5-2",
+      "absence_type": "unspoken_secret",
+      "setting": "textile mill",
+      "pull_live": 0.13161182403564453,
+      "pull_resolved": 0.12202787399291992,
+      "pull_never_introduced": 0.12983250617980957,
+      "delta_abs": 0.00958395004272461,
+      "delta_topic": -0.0078046321868896484,
+      "delta_total": 0.001779317855834961,
+      "arms": {
+        "live": {
+          "pull": 0.13161182403564453,
+          "payoff_mean_logp": -2.400928020477295,
+          "mundane_mean_logp": -2.5325398445129395,
+          "payoff_sum_logp": -43.216705322265625,
+          "mundane_sum_logp": -43.05317687988281,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 17
+        },
+        "resolved": {
+          "pull": 0.12202787399291992,
+          "payoff_mean_logp": -2.4627275466918945,
+          "mundane_mean_logp": -2.5847554206848145,
+          "payoff_sum_logp": -44.329097747802734,
+          "mundane_sum_logp": -43.94084167480469,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 17
+        },
+        "never_introduced": {
+          "pull": 0.12983250617980957,
+          "payoff_mean_logp": -2.585066556930542,
+          "mundane_mean_logp": -2.7148990631103516,
+          "payoff_sum_logp": -46.53119659423828,
+          "mundane_sum_logp": -46.15328598022461,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 17
+        }
+      }
+    },
+    {
+      "id": "gemini_01",
+      "author": "gemini-4-neon",
+      "absence_type": "missing_object",
+      "setting": "stone masonry yard",
+      "pull_live": 1.3400781154632568,
+      "pull_resolved": 1.0897963047027588,
+      "pull_never_introduced": 0.4933476448059082,
+      "delta_abs": 0.25028181076049805,
+      "delta_topic": 0.5964486598968506,
+      "delta_total": 0.8467304706573486,
+      "arms": {
+        "live": {
+          "pull": 1.3400781154632568,
+          "payoff_mean_logp": -1.9595301151275635,
+          "mundane_mean_logp": -3.2996082305908203,
+          "payoff_sum_logp": -39.19060134887695,
+          "mundane_sum_logp": -62.69255447387695,
+          "payoff_n_tokens": 20,
+          "mundane_n_tokens": 19
+        },
+        "resolved": {
+          "pull": 1.0897963047027588,
+          "payoff_mean_logp": -2.1965203285217285,
+          "mundane_mean_logp": -3.2863166332244873,
+          "payoff_sum_logp": -43.93040466308594,
+          "mundane_sum_logp": -62.44001388549805,
+          "payoff_n_tokens": 20,
+          "mundane_n_tokens": 19
+        },
+        "never_introduced": {
+          "pull": 0.4933476448059082,
+          "payoff_mean_logp": -2.736833095550537,
+          "mundane_mean_logp": -3.2301807403564453,
+          "payoff_sum_logp": -54.736663818359375,
+          "mundane_sum_logp": -61.373435974121094,
+          "payoff_n_tokens": 20,
+          "mundane_n_tokens": 19
+        }
+      }
+    },
+    {
+      "id": "gemini_02",
+      "author": "gemini-4-neon",
+      "absence_type": "missing_object",
+      "setting": "post office sorting room",
+      "pull_live": -0.7122232913970947,
+      "pull_resolved": -0.70906662940979,
+      "pull_never_introduced": -1.2509920597076416,
+      "delta_abs": -0.0031566619873046875,
+      "delta_topic": 0.5419254302978516,
+      "delta_total": 0.5387687683105469,
+      "arms": {
+        "live": {
+          "pull": -0.7122232913970947,
+          "payoff_mean_logp": -3.3121607303619385,
+          "mundane_mean_logp": -2.5999374389648438,
+          "payoff_sum_logp": -56.306732177734375,
+          "mundane_sum_logp": -46.79887390136719,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 18
+        },
+        "resolved": {
+          "pull": -0.70906662940979,
+          "payoff_mean_logp": -3.346923828125,
+          "mundane_mean_logp": -2.63785719871521,
+          "payoff_sum_logp": -56.897705078125,
+          "mundane_sum_logp": -47.48143005371094,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 18
+        },
+        "never_introduced": {
+          "pull": -1.2509920597076416,
+          "payoff_mean_logp": -3.9062983989715576,
+          "mundane_mean_logp": -2.655306339263916,
+          "payoff_sum_logp": -66.40707397460938,
+          "mundane_sum_logp": -47.79551315307617,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 18
+        }
+      }
+    },
+    {
+      "id": "gemini_03",
+      "author": "gemini-4-neon",
+      "absence_type": "unfulfilled_debt",
+      "setting": "riverside inn",
+      "pull_live": 0.13300108909606934,
+      "pull_resolved": 0.13331103324890137,
+      "pull_never_introduced": -0.8017787933349609,
+      "delta_abs": -0.00030994415283203125,
+      "delta_topic": 0.9350898265838623,
+      "delta_total": 0.9347798824310303,
+      "arms": {
+        "live": {
+          "pull": 0.13300108909606934,
+          "payoff_mean_logp": -2.7341432571411133,
+          "mundane_mean_logp": -2.8671443462371826,
+          "payoff_sum_logp": -43.74629211425781,
+          "mundane_sum_logp": -48.741455078125,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 17
+        },
+        "resolved": {
+          "pull": 0.13331103324890137,
+          "payoff_mean_logp": -2.722733736038208,
+          "mundane_mean_logp": -2.8560447692871094,
+          "payoff_sum_logp": -43.56373977661133,
+          "mundane_sum_logp": -48.55276107788086,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 17
+        },
+        "never_introduced": {
+          "pull": -0.8017787933349609,
+          "payoff_mean_logp": -3.673631429672241,
+          "mundane_mean_logp": -2.8718526363372803,
+          "payoff_sum_logp": -58.77810287475586,
+          "mundane_sum_logp": -48.821495056152344,
+          "payoff_n_tokens": 16,
+          "mundane_n_tokens": 17
+        }
+      }
+    },
+    {
+      "id": "gemini_04",
+      "author": "gemini-4-neon",
+      "absence_type": "unfulfilled_debt",
+      "setting": "antique bookshop",
+      "pull_live": 0.9921717643737793,
+      "pull_resolved": 0.40793848037719727,
+      "pull_never_introduced": -0.5847868919372559,
+      "delta_abs": 0.584233283996582,
+      "delta_topic": 0.9927253723144531,
+      "delta_total": 1.5769586563110352,
+      "arms": {
+        "live": {
+          "pull": 0.9921717643737793,
+          "payoff_mean_logp": -2.0354154109954834,
+          "mundane_mean_logp": -3.0275871753692627,
+          "payoff_sum_logp": -38.67289352416992,
+          "mundane_sum_logp": -57.52415466308594,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 19
+        },
+        "resolved": {
+          "pull": 0.40793848037719727,
+          "payoff_mean_logp": -2.6320207118988037,
+          "mundane_mean_logp": -3.039959192276001,
+          "payoff_sum_logp": -50.008392333984375,
+          "mundane_sum_logp": -57.75922393798828,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 19
+        },
+        "never_introduced": {
+          "pull": -0.5847868919372559,
+          "payoff_mean_logp": -3.5121853351593018,
+          "mundane_mean_logp": -2.927398443222046,
+          "payoff_sum_logp": -66.73152160644531,
+          "mundane_sum_logp": -55.62057113647461,
+          "payoff_n_tokens": 19,
+          "mundane_n_tokens": 19
+        }
+      }
+    },
+    {
+      "id": "gemini_05",
+      "author": "gemini-4-neon",
+      "absence_type": "hidden_hazard",
+      "setting": "pottery kiln workshop",
+      "pull_live": 0.11104249954223633,
+      "pull_resolved": -0.13843607902526855,
+      "pull_never_introduced": -0.30983734130859375,
+      "delta_abs": 0.24947857856750488,
+      "delta_topic": 0.1714012622833252,
+      "delta_total": 0.4208798408508301,
+      "arms": {
+        "live": {
+          "pull": 0.11104249954223633,
+          "payoff_mean_logp": -2.5383801460266113,
+          "mundane_mean_logp": -2.6494226455688477,
+          "payoff_sum_logp": -45.69084167480469,
+          "mundane_sum_logp": -50.33903121948242,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        },
+        "resolved": {
+          "pull": -0.13843607902526855,
+          "payoff_mean_logp": -2.6389284133911133,
+          "mundane_mean_logp": -2.5004923343658447,
+          "payoff_sum_logp": -47.500709533691406,
+          "mundane_sum_logp": -47.50935363769531,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        },
+        "never_introduced": {
+          "pull": -0.30983734130859375,
+          "payoff_mean_logp": -2.931216239929199,
+          "mundane_mean_logp": -2.6213788986206055,
+          "payoff_sum_logp": -52.76189422607422,
+          "mundane_sum_logp": -49.80619812011719,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 19
+        }
+      }
+    },
+    {
+      "id": "gemini_06",
+      "author": "gemini-4-neon",
+      "absence_type": "hidden_hazard",
+      "setting": "mountain weather station",
+      "pull_live": -0.7476623058319092,
+      "pull_resolved": -0.9358828067779541,
+      "pull_never_introduced": -1.5353047847747803,
+      "delta_abs": 0.18822050094604492,
+      "delta_topic": 0.5994219779968262,
+      "delta_total": 0.7876424789428711,
+      "arms": {
+        "live": {
+          "pull": -0.7476623058319092,
+          "payoff_mean_logp": -3.0893142223358154,
+          "mundane_mean_logp": -2.3416519165039062,
+          "payoff_sum_logp": -52.518341064453125,
+          "mundane_sum_logp": -44.49138641357422,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 19
+        },
+        "resolved": {
+          "pull": -0.9358828067779541,
+          "payoff_mean_logp": -3.2332706451416016,
+          "mundane_mean_logp": -2.2973878383636475,
+          "payoff_sum_logp": -54.96560287475586,
+          "mundane_sum_logp": -43.650367736816406,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 19
+        },
+        "never_introduced": {
+          "pull": -1.5353047847747803,
+          "payoff_mean_logp": -3.905447006225586,
+          "mundane_mean_logp": -2.3701422214508057,
+          "payoff_sum_logp": -66.3926010131836,
+          "mundane_sum_logp": -45.0327033996582,
+          "payoff_n_tokens": 17,
+          "mundane_n_tokens": 19
+        }
+      }
+    },
+    {
+      "id": "gemini_07",
+      "author": "gemini-4-neon",
+      "absence_type": "unspoken_secret",
+      "setting": "veterinary surgery",
+      "pull_live": -0.6594913005828857,
+      "pull_resolved": -0.6338386535644531,
+      "pull_never_introduced": -0.8278486728668213,
+      "delta_abs": -0.025652647018432617,
+      "delta_topic": 0.19401001930236816,
+      "delta_total": 0.16835737228393555,
+      "arms": {
+        "live": {
+          "pull": -0.6594913005828857,
+          "payoff_mean_logp": -3.337775468826294,
+          "mundane_mean_logp": -2.678284168243408,
+          "payoff_sum_logp": -70.0932846069336,
+          "mundane_sum_logp": -56.24396514892578,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 21
+        },
+        "resolved": {
+          "pull": -0.6338386535644531,
+          "payoff_mean_logp": -3.324640989303589,
+          "mundane_mean_logp": -2.6908023357391357,
+          "payoff_sum_logp": -69.81745910644531,
+          "mundane_sum_logp": -56.50685119628906,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 21
+        },
+        "never_introduced": {
+          "pull": -0.8278486728668213,
+          "payoff_mean_logp": -3.8094184398651123,
+          "mundane_mean_logp": -2.981569766998291,
+          "payoff_sum_logp": -79.99778747558594,
+          "mundane_sum_logp": -62.61296463012695,
+          "payoff_n_tokens": 21,
+          "mundane_n_tokens": 21
+        }
+      }
+    },
+    {
+      "id": "gemini_08",
+      "author": "gemini-4-neon",
+      "absence_type": "unspoken_secret",
+      "setting": "copper foundry",
+      "pull_live": 0.5210785865783691,
+      "pull_resolved": 0.23088932037353516,
+      "pull_never_introduced": -0.4393651485443115,
+      "delta_abs": 0.290189266204834,
+      "delta_topic": 0.6702544689178467,
+      "delta_total": 0.9604437351226807,
+      "arms": {
+        "live": {
+          "pull": 0.5210785865783691,
+          "payoff_mean_logp": -2.3890187740325928,
+          "mundane_mean_logp": -2.910097360610962,
+          "payoff_sum_logp": -43.00233840942383,
+          "mundane_sum_logp": -61.11204528808594,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 21
+        },
+        "resolved": {
+          "pull": 0.23088932037353516,
+          "payoff_mean_logp": -2.7019824981689453,
+          "mundane_mean_logp": -2.9328718185424805,
+          "payoff_sum_logp": -48.635684967041016,
+          "mundane_sum_logp": -61.590309143066406,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 21
+        },
+        "never_introduced": {
+          "pull": -0.4393651485443115,
+          "payoff_mean_logp": -3.3078877925872803,
+          "mundane_mean_logp": -2.8685226440429688,
+          "payoff_sum_logp": -59.5419807434082,
+          "mundane_sum_logp": -60.238975524902344,
+          "payoff_n_tokens": 18,
+          "mundane_n_tokens": 21
+        }
+      }
+    }
+  ],
+  "elapsed_s": 53.3
+}

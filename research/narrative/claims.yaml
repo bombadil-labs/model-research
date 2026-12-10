@@ -429,3 +429,45 @@ claims:
     where: notes/firsthop_doubleflip_result.md
     pre_registered: true
     superseded_by: null
+
+  # --- Wave 2 Flagship: NDIF Narrative Frontier at 31B -> 70B -> 72B ---------------------
+
+  - id: frontier-reveal-order-invariance
+    claim: Frontier-scale transformers un-invert the 1.5B–27B clause-order sign flip into a genuinely clause-order- and timing-invariant world × recipient representation.
+    status: holds
+    evidence: "NDIF bf16 (exact L0/pre_handover/no_world = 0.500): Llama-3.1-70B-Instruct reaches 92.3% across the entire mid-band L29–51 (cos +0.287, clause 0.893, timing 1.000, perm p 0.0010); Gemma-4-31B-it shows a sharp mid-band phase transition from 0.000 at L22–25 (cos −0.628) to 97.9% at L33–38 (cos +0.398); Qwen2.5-72B-Instruct starts inverted at L29–37 (0.000, −0.593) and crosses zero at L48–51 (0.563, +0.008)."
+    where: notes/ndif_narrative_frontier_70b.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: frontier-neutral-prior-paradox
+    claim: Scaling to 31B–72B lets goal conditioning overtake default action priors on V5 forced-name goal reversal and clears the 21/24 strict reversal ceiling.
+    status: narrowed
+    evidence: "Goal conditioning overtakes |neutral| in ratio on all three giants (Qwen2.5-72B 1.94, Llama-3.1-70B 2.30, Gemma-4-31B 2.85 vs Gemma-2-27B 1.19), 31B and 72B pass 32/32 V5 calibration (Llama 30/32), and positive pair shifts reach 89–95/96 (93–99%, exact p 1/4096), yet strict domain×paraphrase reversals still stall at 15/24 (72B), 16/24 (70B), and 18/24 (31B) below the 21/24 ceiling."
+    where: notes/ndif_narrative_frontier_70b.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: frontier-late-reveal-and-goal-relative
+    claim: Order-invariant fixed-plan circumstance transfer (goal-relative) and three-format late-reveal route choice replicate cross-family at 31B–72B.
+    status: holds
+    evidence: "Goal-relative passes 3/3 cross-family (Gemma-4-31B 0.7619 p 0.0010, Llama-3.1-70B 0.9435 p 0.0010, Qwen2.5-72B 0.7262 p 0.0110). Late-reveal route choice passes all format, quadrant (q00 6–8/8), and non-inferiority gates 3/3 (Gemma-4-31B 32/32 strict 32/32 all 3 orders; Llama-3.1-70B 32/32 strict 32/32/28; Qwen2.5-72B 29/30/28 strict 28/28/27; single_repeat_drift 0.0000 on all three)."
+    where: notes/ndif_narrative_frontier_70b.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: frontier-absential-crossfamily-bridge
+    claim: Absential v2 late-depth neutral-PC plateaus and the two-stage causal bridge (early-mid entity-specific to late-depth domain-general wrong_item tension) generalize cross-family at 70B/72B.
+    status: holds
+    evidence: "Llama-3.1-70B passes Gate 0 (+0.1906, 19/24, p 1.50e-5, all 3 authors p<0.05, unspoken_secret +0.120 p 0.047), sustains a late-depth PCA-16 plateau (L>=75% AUC 0.787), and replicates the exact causal split (L28 entity-specific tr +0.0246 > wi +0.0102 p 0.0092, tr>rnd p 0.0009; L52 domain-general wi +0.0097 > rnd +0.0019 p 0.0093). Qwen2.5-72B misses behavioral Gate 0 (+0.0851, 16/24, p 0.056) yet sustains the plateau (L>=75% 0.818) and replicates the causal split (L52 tr +0.0356 p 0.0036; L64 erase wi −0.0126 vs rnd +0.0031 p 0.0015). Gemma-4-31B passes Gate 0 (+0.4033, p 0.0049) with L21 entity-specific tr>wi (p 0.0072) but shows no late plateau (0.528) or wrong_item knob."
+    where: notes/ndif_narrative_frontier_70b.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: frontier-law-l9-vs-source-specific-engine
+    claim: Scaling to 70B/72B preserves Law L9 operator composition and converts broadcast rotate engine patching into source-specific narrative transport.
+    status: narrowed
+    evidence: "Law L9 composition is decisively confirmed on strict 3-way disjoint 13-domain folds at 100.6–107.9% of empirical split ceiling (Llama-3.1-70B L28 +0.335 [103.0%], L40 +0.324 [105.5%], L48 +0.296 [100.6%]; Qwen2.5-72B L28 +0.367 [107.9%], L48 +0.292 [106.9%], p 0.00001 vs all 4 nulls). However, NDIF causal engine patching fails to cross over into source-specific transport: both direct and composed L9 vectors beat random & pass-through (Llama L40 +0.381/+0.392, L48 +0.347/+0.315; Qwen L48 +0.204/+0.212), yet norm-matched wrong sources retain 95–167% of total lift (Llama L40 +0.433, L48 +0.331 p 0.411; Qwen L48 +0.340 p 0.952)."
+    where: notes/ndif_narrative_frontier_70b.md
+    pre_registered: true
+    superseded_by: null
