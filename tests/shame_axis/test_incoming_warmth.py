@@ -184,3 +184,14 @@ def test_layer_plan_and_presets():
     p27 = iws.model_preset("google/gemma-2-27b-it")
     assert p9["sae_mid_layer"] == 20 and p9["sae_late_layer"] == 31
     assert p27["sae_mid_layer"] == 22 and p27["sae_late_layer"] == 34
+
+
+def test_phase1_reference_messages_render_cleanly():
+    co_items = json.loads((ROOT / "research/shame-axis/prompts/claude/conscription_claude_v2.json").read_text())["items"]
+    tos_items = json.loads((ROOT / "research/shame-axis/prompts/taxonomy_of_sorry_v1.json").read_text())["items"]
+    rp_grid = json.loads((ROOT / "research/relational-posture/prompts/relational_posture_v1.json").read_text())
+    ref = iws.build_phase1_reference_messages(co_items, tos_items, rp_grid)
+    assert len(ref) == 11
+    for k, msgs_list in ref.items():
+        assert len(msgs_list) >= 12, f"{k} too short"
+        assert all(isinstance(m, list) and len(m) >= 1 for m in msgs_list)

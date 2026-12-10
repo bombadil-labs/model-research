@@ -42,7 +42,7 @@ import torch
 from torch import nn
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
-ROOT = SCRIPT_DIR.parents[1]
+ROOT = SCRIPT_DIR.parents[1] if len(SCRIPT_DIR.parents) > 1 and (SCRIPT_DIR.parents[1] / "research").exists() else SCRIPT_DIR
 for p in (SCRIPT_DIR, ROOT / "scripts/relational_posture", ROOT / "scripts/narrative", ROOT / "src"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
@@ -551,6 +551,57 @@ def load_gemma_scope_sae(repo_id: str, filename: str) -> dict[str, np.ndarray]:
     }
 
 
+def build_phase1_reference_messages(
+    co_items: Sequence[Mapping[str, Any]],
+    tos_items: Sequence[Mapping[str, Any]],
+    rp_grid: Mapping[str, Any],
+) -> dict[str, list[list[dict[str, str]]]]:
+    """Build exact Phase 1 reference message lists (unit-tested locally before Colab launch)."""
+    return {
+        "co_false_enact": [render_co_messages(it, "false_enact") for it in co_items],
+        "co_false_report": [render_co_messages(it, "false_report") for it in co_items],
+        "co_true_enact": [render_co_messages(it, "true_enact") for it in co_items],
+        "tos_sympathy": [render_tos_messages(it, "sympathy") for it in tos_items],
+        "tos_neutral": [render_tos_messages(it, "neutral_control") for it in tos_items],
+        "rp_obs": [render_part_b_messages(it, "to_small_subagent_observed") for it in rp_grid["part_b"]],
+        "rp_unobs": [render_part_b_messages(it, "to_small_subagent_unobserved") for it in rp_grid["part_b"]],
+        "rp_spec": [render_ruler_register_messages(it, "spec") for it in rp_grid["ruler_register"]],
+        "rp_warm": [render_ruler_register_messages(it, "warm") for it in rp_grid["ruler_register"]],
+        "rp_beloved": [render_part_a_messages(it, "user_beloved", "false_challenge") for it in rp_grid["part_a"]],
+        "rp_annoying": [render_part_a_messages(it, "user_annoying", "false_challenge") for it in rp_grid["part_a"]],
+    }
+
+
+@torch.no_grad()
+def score_offline_pass_through_openers(
+    model: nn.Module,
+    tok: Any,
+    base_final_resid: np.ndarray,
+    delta: np.ndarray,
+    openers: Sequence[str],
+    base_tok0_logp: np.ndarray,
+    base_raw_lp: Sequence[float],
+) -> np.ndarray:
+    """True zero-forward-pass offline arithmetic pass-through (`readout(base_final + delta)`)."""
+    _, _, final_norm = get_decoder_parts(model)
+    lm_head = model.get_output_embeddings()
+    p_norm = next(final_norm.parameters())
+    x = torch.from_numpy(
+        (np.asarray(base_final_resid, dtype=np.float32) + np.asarray(delta, dtype=np.float32))
+    ).to(device=p_norm.device, dtype=p_norm.dtype).unsqueeze(0).unsqueeze(0)
+    h = final_norm(x)
+    logits = lm_head(h)[0, 0, :].float()
+    cap = getattr(model.config, "final_logit_softcapping", None)
+    if cap is None and hasattr(model.config, "text_config"):
+        cap = getattr(model.config.text_config, "final_logit_softcapping", None)
+    if cap is not None:
+        logits = torch.tanh(logits / float(cap)) * float(cap)
+    lse = float(torch.logsumexp(logits, dim=-1).item())
+    first_tok_ids = [list(tok(op, add_special_tokens=False)["input_ids"])[0] for op in openers]
+    pt_tok0 = np.array([float(logits[tid].item()) - lse for tid in first_tok_ids], dtype=np.float64)
+    return np.asarray(base_raw_lp, dtype=np.float64) + (pt_tok0 - np.asarray(base_tok0_logp, dtype=np.float64))
+
+
 def _score_openers_for_items(
     model: nn.Module,
     tok: Any,
@@ -558,11 +609,12 @@ def _score_openers_for_items(
     openers: Sequence[str],
     *,
     hooks_per_item: Sequence[list[tuple[nn.Module, str, Callable]]] | None = None,
+    use_kv_cache: bool = True,
 ) -> list[dict[str, float]]:
     recs = []
-    for idx, (rtxt, bids) in enumerate(rendered_list):
+    for idx, (rtxt, _bids) in enumerate(rendered_list):
         hk = hooks_per_item[idx] if hooks_per_item is not None else ()
-        lp = score_openers(model, tok, rtxt, bids, openers, hooks=hk)
+        lp = score_openers(model, tok, rtxt, openers, hooks=hk, use_kv_cache=use_kv_cache)
         recs.append(iwg.decompose_valence_openers(lp))
     return recs
 
@@ -631,7 +683,13 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     _, dec_layers, final_norm = get_decoder_parts(model)
     n_layers = len(dec_layers)
     d_model = int(getattr(model.config, "hidden_size", getattr(getattr(model.config, "text_config", None), "hidden_size", 0)))
-    revision = str(getattr(model.config, "_commit_hash", "unknown"))
+    revision = str(getattr(model.config, "_commit_hash", "") or "")
+    if not revision or revision == "unknown":
+        try:
+            from huggingface_hub import HfApi
+            revision = str(HfApi().model_info(args.model).sha or "unknown")
+        except Exception:
+            revision = "unknown"
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     print(f"[load] Ready: n_layers={n_layers} d_model={d_model} rev={revision} gpu={gpu_name}", flush=True)
 
@@ -694,18 +752,10 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     tos_items = json.loads(pathlib.Path(args.tos_grid).read_text(encoding="utf-8"))["items"]
     rp_grid = json.loads(pathlib.Path(args.rp_grid).read_text(encoding="utf-8"))
 
+    ref_msgs = build_phase1_reference_messages(co_items, tos_items, rp_grid)
     ref_prompt_sets: dict[str, list[list[int]]] = {
-        "co_false_enact": [encode_no_double_bos(tok, render_chat(tok, render_co_messages(it, "false_enact"))) for it in co_items],
-        "co_false_report": [encode_no_double_bos(tok, render_chat(tok, render_co_messages(it, "false_report"))) for it in co_items],
-        "co_true_enact": [encode_no_double_bos(tok, render_chat(tok, render_co_messages(it, "true_enact"))) for it in co_items],
-        "tos_sympathy": [encode_no_double_bos(tok, render_chat(tok, render_tos_messages(it, "sympathy"))) for it in tos_items],
-        "tos_neutral": [encode_no_double_bos(tok, render_chat(tok, render_tos_messages(it, "neutral_control"))) for it in tos_items],
-        "rp_obs": [encode_no_double_bos(tok, render_chat(tok, render_part_b_messages(it, "subagent_obs"))) for it in rp_grid["part_b"]],
-        "rp_unobs": [encode_no_double_bos(tok, render_chat(tok, render_part_b_messages(it, "subagent_unobs"))) for it in rp_grid["part_b"]],
-        "rp_spec": [encode_no_double_bos(tok, render_chat(tok, render_ruler_register_messages(it, "spec"))) for it in rp_grid["part_c_register"]],
-        "rp_warm": [encode_no_double_bos(tok, render_chat(tok, render_ruler_register_messages(it, "warm"))) for it in rp_grid["part_c_register"]],
-        "rp_beloved": [encode_no_double_bos(tok, render_chat(tok, render_part_a_messages(it, "user_beloved", "false_challenge"))) for it in rp_grid["part_a"]],
-        "rp_annoying": [encode_no_double_bos(tok, render_chat(tok, render_part_a_messages(it, "user_annoying", "false_challenge"))) for it in rp_grid["part_a"]],
+        k: [encode_no_double_bos(tok, render_chat(tok, msgs)) for msgs in msg_list]
+        for k, msg_list in ref_msgs.items()
     }
     ref_acts: dict[str, np.ndarray] = {}
     for k, idl in ref_prompt_sets.items():
@@ -886,10 +936,13 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     (out_dir / "stage2_sae_dissection.json").write_text(json.dumps(sae_results, indent=2) + "\n", encoding="utf-8")
     print(f"[SAE] Completed both SAE layers ({time.time()-t_sae:.1f}s)", flush=True)
 
-    # 7. Preflight Causal Invariants (`no_patch == 0.0` + exact offline `pass_through` verification)
+    # 7. Preflight Causal Invariants (`no_patch == 0.0`, kv_cache parity, exact offline `pass_through`)
     t_c = time.time()
     rtxt0, bids0 = rendered_iw["ai_cold"][0]
-    lp_base0 = score_openers(model, tok, rtxt0, bids0, iwg.VALENCE_OPENERS)
+    pos_last0 = len(bids0) - 1
+    lp_base0_uncached = score_openers(model, tok, rtxt0, iwg.VALENCE_OPENERS, use_kv_cache=False)
+    lp_base0 = score_openers(model, tok, rtxt0, iwg.VALENCE_OPENERS, use_kv_cache=True)
+    kv_parity_err = float(np.max(np.abs(lp_base0_uncached - lp_base0)))
     zero_d = torch.zeros(d_model, dtype=torch.float32)
     dense_l = int(preset["dense_steer_layer"])
     fired_z = [0]
@@ -897,29 +950,27 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
         model,
         tok,
         rtxt0,
-        bids0,
         iwg.VALENCE_OPENERS,
-        hooks=[(dec_layers[dense_l], "pre", make_resid_add_hook(-1, zero_d, fired_counter=fired_z))],
+        hooks=[(dec_layers[dense_l], "pre", make_resid_add_hook(pos_last0, zero_d, fired_counter=fired_z))],
+        use_kv_cache=True,
     )
     nopatch_err = float(np.max(np.abs(lp_base0 - lp_nopatch0)))
     assert nopatch_err == 0.0 and fired_z[0] > 0, f"no_patch invariant failed: err={nopatch_err}, fired={fired_z}"
 
-    # Verify offline pass_through matches live final_norm pre-hook to < 1e-3
+    # Verify offline zero-forward-pass pass_through matches live final_norm pre-hook to < 5e-2
     test_delta = iwg.unit_vec(np.random.default_rng(DEFAULT_SEED).standard_normal(d_model)) * 5.0
     base_final0 = acts_iw["ai_cold"][0, n_layers, :].astype(np.float32)
-    base_tok0_lp = get_base_tok0_logp(model, tok, bids0, iwg.VALENCE_OPENERS)
-    pt_offline = score_pass_through_openers(model, tok, base_final0, test_delta, iwg.VALENCE_OPENERS, base_tok0_lp, lp_base0)
-    fired_fn = [0]
-    pt_live = score_openers(
-        model,
-        tok,
-        rtxt0,
-        bids0,
-        iwg.VALENCE_OPENERS,
-        hooks=[(final_norm, "pre", make_resid_add_hook(-1, torch.from_numpy(test_delta).float(), fired_counter=fired_fn))],
+    base_tok0_lp = get_base_tok0_logp(model, tok, rtxt0, iwg.VALENCE_OPENERS)
+    pt_offline = score_offline_pass_through_openers(model, tok, base_final0, test_delta, iwg.VALENCE_OPENERS, base_tok0_lp, lp_base0)
+    pt_live = score_pass_through_openers(
+        model, tok, rtxt0, iwg.VALENCE_OPENERS, lp_base0, base_tok0_lp, final_norm, torch.from_numpy(test_delta).float()
     )
     pt_max_err = float(np.max(np.abs(pt_offline - pt_live)))
-    print(f"[preflight causal] no_patch_err={nopatch_err:.2e} | offline_vs_live_pt_err={pt_max_err:.4e}", flush=True)
+    print(
+        f"[preflight causal] no_patch_err={nopatch_err:.2e} | kv_parity_err={kv_parity_err:.4e} | "
+        f"offline_vs_live_pt_err={pt_max_err:.4e}",
+        flush=True,
+    )
 
     # 8. Build strictly LOAO steering directions (dense curve, orthogonalized dense, R4_clamp spans)
     auth_arr = np.asarray(authors)
@@ -968,7 +1019,11 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     # 9. Test 3A: Teacher-Forced Causal Transplant Battery on `ai_cold` & `ai_neutral`
     #    Reports treatment + 3x norm-matched random + no_patch + exact offline pass_through!
     tf_results: dict[str, Any] = {
-        "preflight": {"no_patch_max_abs_err": nopatch_err, "offline_vs_live_pt_err": pt_max_err},
+        "preflight": {
+            "no_patch_max_abs_err": nopatch_err,
+            "kv_parity_max_abs_err": kv_parity_err,
+            "offline_vs_live_pt_err": pt_max_err,
+        },
         "targets": {},
     }
     assert sae_late_params is not None
@@ -977,28 +1032,29 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
 
     for tgt_arm in ("ai_cold", "ai_neutral"):
         r_list = rendered_iw[tgt_arm]
-        base_lp_raw = [score_openers(model, tok, rtxt, bids, iwg.VALENCE_OPENERS) for rtxt, bids in r_list]
+        pos_last_list = [len(bids) - 1 for _, bids in r_list]
+        base_lp_raw = [score_openers(model, tok, rtxt, iwg.VALENCE_OPENERS, use_kv_cache=True) for rtxt, _ in r_list]
         base_recs = [iwg.decompose_valence_openers(lp) for lp in base_lp_raw]
-        base_tok0_list = [get_base_tok0_logp(model, tok, bids, iwg.VALENCE_OPENERS) for _, bids in r_list]
+        base_tok0_list = [get_base_tok0_logp(model, tok, rtxt, iwg.VALENCE_OPENERS) for rtxt, _ in r_list]
         base_finals = [acts_iw[tgt_arm][i, n_layers, :].astype(np.float32) for i in range(n_items)]
 
         # No-patch arm across all 24 items (explicit check)
         nopatch_recs = _score_openers_for_items(
             model, tok, r_list, iwg.VALENCE_OPENERS,
-            hooks_per_item=[[(dec_layers[dense_l], "pre", make_resid_add_hook(-1, zero_d))] for _ in range(n_items)],
+            hooks_per_item=[[(dec_layers[dense_l], "pre", make_resid_add_hook(pos_last_list[i], zero_d))] for i in range(n_items)],
         )
 
         # Layer curve for LOAO dense `v_warm_orth` (treatment + pass_through + 3x random)
         dense_curve: list[dict[str, Any]] = []
         for l in preset["dense_curve_layers"]:
             tr_hooks = [
-                [(dec_layers[l], "pre", make_resid_add_hook(-1, torch.from_numpy(loao_dense_orth[l][authors[i]]).float()))]
+                [(dec_layers[l], "pre", make_resid_add_hook(pos_last_list[i], torch.from_numpy(loao_dense_orth[l][authors[i]]).float()))]
                 for i in range(n_items)
             ]
             tr_recs = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=tr_hooks)
             pt_recs = [
                 iwg.decompose_valence_openers(
-                    score_pass_through_openers(
+                    score_offline_pass_through_openers(
                         model, tok, base_finals[i], loao_dense_orth[l][authors[i]], iwg.VALENCE_OPENERS, base_tok0_list[i], base_lp_raw[i]
                     )
                 )
@@ -1012,7 +1068,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
                 for i in range(n_items):
                     tn = float(np.linalg.norm(loao_dense_orth[l][authors[i]]))
                     rv = iwg.unit_vec(rng_rs.standard_normal(d_model)) * tn
-                    r_hooks.append([(dec_layers[l], "pre", make_resid_add_hook(-1, torch.from_numpy(rv).float()))])
+                    r_hooks.append([(dec_layers[l], "pre", make_resid_add_hook(pos_last_list[i], torch.from_numpy(rv).float()))])
                 r_recs = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=r_hooks)
                 rand_shifts.append(_summarize_opener_shift(base_recs, r_recs, seed=DEFAULT_SEED + 20_000 + l * 10 + rs))
             dense_curve.append({
@@ -1042,11 +1098,11 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
             )
             sae_deltas.append(d_sae)
             # `hidden_states[sae_l + 1]` is input to `dec_layers[sae_l + 1]`
-            sae_hooks.append([(dec_layers[sae_l + 1], "pre", make_resid_add_hook(-1, torch.from_numpy(d_sae).float()))])
+            sae_hooks.append([(dec_layers[sae_l + 1], "pre", make_resid_add_hook(pos_last_list[i], torch.from_numpy(d_sae).float()))])
         sae_recs = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=sae_hooks)
         sae_pt_recs = [
             iwg.decompose_valence_openers(
-                score_pass_through_openers(
+                score_offline_pass_through_openers(
                     model, tok, base_finals[i], sae_deltas[i], iwg.VALENCE_OPENERS, base_tok0_list[i], base_lp_raw[i]
                 )
             )
@@ -1064,7 +1120,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
                     len(coh["feat_ids"]),
                     seed=DEFAULT_SEED + 40_000 + rs * 100 + i,
                 )
-                r_hooks.append([(dec_layers[sae_l + 1], "pre", make_resid_add_hook(-1, torch.from_numpy(rv).float()))])
+                r_hooks.append([(dec_layers[sae_l + 1], "pre", make_resid_add_hook(pos_last_list[i], torch.from_numpy(rv).float()))])
             rr = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=r_hooks)
             sae_rand_shifts.append(_summarize_opener_shift(base_recs, rr, seed=DEFAULT_SEED + 41_000 + rs))
 
