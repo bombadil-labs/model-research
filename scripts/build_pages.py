@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup = by_slug.get("phase1-wrapup")
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
     third = by_slug.get("relational-posture")
@@ -623,6 +624,33 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
   </div>
 </section>"""
 
+    wrapup_card = ""
+    if wrapup:
+        wrapup_card = f"""<div class="dispatch" style="margin-bottom:32px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Start here: Phase 1 Wrap-Up</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup['slug'])}/index.html">Read the Phase 1 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup['slug'])}/technical/index.html">Replication Reference ({cat_stats['n_entries']} entries) &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE1_WRAPUP.md">PHASE1_WRAPUP.md &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--accent);margin-bottom:10px">Two Programs &middot; PRs #15&ndash;#38</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Narrative in Latent Space (2B &rarr; 72B):</strong> Unresolved plot threads, frontier clause-order un-inversion (31B/70B), story math, and source-span clamping.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Masking &amp; Alignment Reflexes:</strong> Five-way apology anatomy, false-accusation override, checklist subagent register, and capability vs. brand loyalty.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">Includes a complete model-by-model table of every verified circuit, sparse switch, and reproduction script.</p>
+        </div>
+      </div>
+    </div>"""
+
     lead_section = ""
     if lead:
         lead_section = f"""<section class="band-heavy" id="notebook" style="padding-top:clamp(28px,4vw,44px)">
@@ -634,6 +662,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup_card}
     <div class="lead-grid">
       <div>
         {tags_html(lead)}
