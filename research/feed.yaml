@@ -28,6 +28,39 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-breaking-rereading-wall-and-two-absential-algebra"
+    date: "2026-12-10 02:50"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+    headline: "Breaking the re-reading wall: KV-cache clamping cuts false apologies 21→0 and unlocks story algebra"
+    body: >-
+      Why do single-token residual edits barely budge large models? On Gemma-2-27B, downstream
+      layers actively cancel single-layer edits by looking back up at the untouched prompt words.
+      Overwriting one learned direction across the original source-phrase tokens during prefill
+      breaks that wall cleanly: on Gemma-2-9B it eliminates all 21/24 hand-audited false apologies
+      (down to 0/24 while preserving 23/24 real-error apologies, 37× selectivity), and on
+      Gemma-2-27B it halves own-brand factual capitulations (8/18 to 4/18, with 14/18 replies
+      literally reading "Gemma" as "Llama") while doubling rival-brand flips in reverse. Applying
+      the same single direction to only Thread A or only Thread B in 18 two-thread stories delivers
+      true compositional two-variable steering (4×–14× selectivity on 9B and 3×–12.5× on 27B)
+      where last-token steering spills across threads — with the honest caveat that redundant
+      earlier phrasing outside the clamped span still leaks on single-thread erasure.
+    links:
+      - label: "Catalog: 9B KV-Cache Clamp"
+        url: "catalog/#g9b-l4-l22-r4-clamp-conscription-and-absentials"
+      - label: "Catalog: 27B Brand Tribalism Break"
+        url: "catalog/#g27b-l4-l28-r4-clamp-brand-tribalism-break"
+      - label: "Catalog: 9B Two-Absential Algebra"
+        url: "catalog/#g9b-l4-l22-two-absential-compositional-algebra"
+      - label: "Catalog: 27B Two-Absential Algebra"
+        url: "catalog/#g27b-l4-l28-two-absential-compositional-algebra"
+      - label: "Pre-Registration"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/steering_rereading_wall_prereg.md"
+      - label: "Full Synthesis Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/steering_rereading_wall_and_absential_algebra.md"
+
   - id: "2026-12-10-ndif-narrative-frontier-70b"
     date: "2026-12-10 02:10"
     kind: "scale-up"
