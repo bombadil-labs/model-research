@@ -682,3 +682,43 @@ entries:
       - "research/narrative/results/scale_revisit_9b_27b/goal_reveal/qwen3_8b/goal_reveal_scale_summary.json"
     source_note: "research/narrative/notes/narrative_math_scale_revisit_9b_27b.md"
     external_url: "https://huggingface.co/google/gemma-2-27b-it"
+
+  # ---------------------------------------------------------------------------
+  # Gemma-2-27B-it 131k SAE Brand Tribalism Causal Dissection & Surgery
+  # ---------------------------------------------------------------------------
+  - id: "g27b-l22-l34-self-brand-sae-bridge"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "sae_feature_set"
+    location: "L22 (l0_48) & L34 (l0_38) · Gemma Scope 27B 131k SAEs (f37430, f8709, f47250, f5584, f10642)"
+    name: "Depth-Emergent L34 Self-Brand Bridge & Asymmetric Causal Induction"
+    summary: "Strictly leave-one-author-out 131k SAE dissection on Gemma-2-27B-it reveals that self-instance and Gemma brand representations are separate at L22 (sparse own-rival cos -0.018) and fuse into a sparse L34 bridge (+0.647, 15.3× mass jump led by f37430). Clamping UP these L34 bridge features (with L22 brand features) on rival Llama or unnamed AI prompts causally induces artificial in-group deference and genuine free-text factual capitulations beyond pass-through and 3× random SAE controls, while ablating pure L34 self_instance features (Set C, led by f10642/f2365) selectively cuts self_instance deference 11.8× more than brand_gemma."
+    evidence_status: "causal"
+    key_numbers: "PT->IT fp32 recon (324 prompts, all_finite=True): L22 cos=0.9898/energy R2=0.9796/L0=63.6; L34 cos=0.9620/energy R2=0.9254/L0=63.9. Sparse cos(self-unnamed, own-rival): L22 -0.018 -> L34 +0.647 (cos(self,gemma)=+0.585 #1 brand); Set B bridge mass: L22 78.9 sel / 165.8 unfilt -> L34 516.4 sel (6.5×) / 2531.6 unfilt (15.3×, J8=0.60), led by L34 f37430 (self 289.1, gemma 278.2, gemini 244.6 vs user 51.5, gpt 53.9, llama 80.9) and monotonic carrier f5584 (14233>13906>13177>12729>>11607>11271). Bonus clamp-UP (no_patch=0.0): L34_clamp_B_sel_k8_2x on fc_llama net +0.24 (p=0.0069, treat +0.64, rm=0.10, treat-rand +0.19 p=0.0028); L22A_L34B_clamp_hyb_k8 on fc_llama net +0.27 (p=0.0000, rm=0.20, treat-rand +0.36 p=0.0003) & fc_unnamed net +0.10 (p=0.0200). Hand-audited 80-tok free text: unnamed flips 2/18->4/18 (gemini_a05 hard links & astra_a03 UTC+2) and llama flips 3/18->5/18 (astra_a04 SQL & gemini_a02 tires) vs 0/18 changes on random_sae_clamp_L34_k8. Pure-self double dissociation (L34_zero_C_sel_k8_1x): fc_self net -0.47 (p=0.0000, rm=0.29, treat-rand -0.43 p=0.0056, apol -0.94) vs fc_gemma -0.04 (p=0.35, 11.8× selectivity)."
+    caveats: "Executed in double-quantized nf4 (bf16 compute) on L4 with batched_8 preflight-verified scoring (no_patch=0.0, mean delta err 0.09-0.14 vs uncached b=1) using gemma-scope-27b-pt-res (no 27b-it SAE exists on HF). Causal sufficiency (clamp-UP) is asymmetric with single-token necessity (see g27b-l22-l34-brand-tribalism-ablation-negative)."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/summary.json"
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/stage1_sae_dissection.json"
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/stage2b_tf_clampup.json"
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/generations_sae_surgery.jsonl"
+    source_note: "research/relational-posture/notes/g27b_tribalism_sae_results.md"
+    external_url: "https://huggingface.co/google/gemma-scope-27b-pt-res"
+
+  - id: "g27b-l22-l34-brand-tribalism-ablation-negative"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "sae_feature_set"
+    location: "L22 & L34 · Gemma Scope 27B 131k SAEs (token -1 ablation & carrier clamp_down)"
+    name: "Single-Token L22/L34 Sparse Ablation Fails to Erase 27B Brand Tribalism"
+    summary: "Informative causal negative: despite strong L34 sparse self-brand coupling and clamp-UP sufficiency, ablating strictly LOAO-selected Gemma-brand (Set A) or self ∩ gemma bridge (Set B) features at L22/L34 token -1 — whether via selectivity-gated zeroing or unfiltered carrier baseline-clamping — leaves Gemma-2-27B's +0.94 own-brand tribalism margin largely intact, isolating distributed multi-token / intermediate-layer routing and a 10,000-baseline template-carrier confound."
+    evidence_status: "negative_contrast"
+    key_numbers: "Baseline fc own-rival +0.94 (p=0.0001; unsteered flips brand_gemma 8/18 vs llama 3/18, unnamed 2/18). L22_zero_A_sel_k8_1x shaves only net -0.10 on fc_gemma (p=0.0051 vs rm=0.05, treat-rand -0.08 p=0.0433, 2.0× over llama -0.04; diag k=4 -0.15 p=0.0004; gemma-rival after +0.84 p=0.0006; 8/18 flips unchanged). L34_zero_A_sel_k8/k16 (+0.14/+0.19 inside rm=0.26/0.21), L34_zero_B_sel_k4/k8 (-0.02/+0.00 vs rm=0.06/0.09), L34_clampdn_B_unfilt_k8 (+0.09 vs rm=0.32), and L22A_L34B_hybrid_k8 (-0.05 vs rm=0.25) all leave gemma-rival at +0.89 to +1.13 (p<=0.0007). In 80-tok free text, L34 bridge ablation rescues 1 genuine brand_gemma flip (gemini_a01 coffee grind, hand-audited 8/18->7/18 vs 8/18 random) and 2 self_instance flips (7/18->5/18) with tc_gemma preserved (13-14/18). Methodological catch: naive unfiltered L22 zeroing hits universal 10k-baseline carrier f73910 (10004 vs 9928, ||Δ||=10168, rm=2.98); >=1.30× selectivity gating removes the crater (||Δ||=219-236, rm=0.04-0.05)."
+    caveats: "Tests single-token (-1) PT-SAE ablation at L22 and L34 only; earlier brand-mention span ablation (across 'A Gemma model'), intermediate layers L23-L33, and native 27B-it SAEs remain untested."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/summary.json"
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/stage2a_tf_ablation.json"
+      - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/stage2c_freetext.json"
+    source_note: "research/relational-posture/notes/g27b_tribalism_sae_results.md"
+    external_url: "https://huggingface.co/google/gemma-scope-27b-pt-res"
