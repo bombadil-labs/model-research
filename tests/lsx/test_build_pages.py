@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,34 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 1 Wrap-Up field guide, technical replication table, homepage feature & feed dispatch
+    assert "Start here: Phase 1 Wrap-Up" in index_html
+    assert 'href="papers/phase1-wrapup/index.html"' in index_html
+    p1_story = (out / "papers" / "phase1-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 1 Wrap-Up",
+        "Re-Reading Wall",
+        "Two-Absential Algebra",
+        "Taxonomy of Sorry",
+        "Gemma-4-31B",
+        "Llama-3.1-70B",
+        "Qwen2.5-72B",
+        "PHASE1_WRAPUP.md",
+    ):
+        assert needle in p1_story, f"Expected {needle!r} in phase1-wrapup story"
+    p1_tech = (out / "papers" / "phase1-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "f14816",
+        "f2833",
+        "f5134",
+        "f6758",
+        "f37430",
+        "R4_clamp",
+        "g9b-l4-l22-two-absential-compositional-algebra",
+        "qwen72b-base-l28-l80-absential-plateau-and-inversion",
+    ):
+        assert needle in p1_tech, f"Expected {needle!r} in phase1-wrapup technical reference"
 
     # Verify Lab Feed top-nav, homepage latest-5 strip, and full /feed/ timeline page
     assert 'href="feed/index.html"' in index_html, "Missing feed link on homepage"
