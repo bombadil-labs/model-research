@@ -20,6 +20,7 @@ import argparse
 import contextlib
 import gc
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -715,6 +716,13 @@ def make_span_clamp_hook(
 # Core Forward, Extraction, Teacher-Forced Scoring & Generation Helpers
 # ===========================================================================
 
+def _supports_logits_to_keep(model: nn.Module) -> bool:
+    try:
+        return "logits_to_keep" in inspect.signature(model.forward).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 @torch.no_grad()
 def extract_prompt_features(
     model: nn.Module,
@@ -760,8 +768,12 @@ def extract_prompt_features(
         final_pre.append(t[-1].cpu().numpy())
     hooks.append((final_norm, "pre", _cap_fn))
 
+    fwd_kw: dict[str, Any] = {"use_cache": False}
+    if _supports_logits_to_keep(model):
+        fwd_kw["logits_to_keep"] = 1
+
     with register_hooks(hooks):
-        out = model(input_ids=inp, use_cache=False)
+        out = model(input_ids=inp, **fwd_kw)
         logits = out.logits[:, -1, :].float()
         assert torch.isfinite(logits).all(), "Non-finite logits during feature extraction"
 
@@ -798,9 +810,19 @@ def score_continuation_logp(
             final_pre_buf.append(args[0][0, prompt_len - 1 : len(full_ids) - 1, :].detach().float().cpu().numpy())
         all_hooks.append((fn, "pre", _cap))
 
+    keep = cont_len + 1
+    use_ltk = _supports_logits_to_keep(model)
+    fwd_kw: dict[str, Any] = {"use_cache": False}
+    if use_ltk:
+        fwd_kw["logits_to_keep"] = keep
+
     with register_hooks(all_hooks):
-        out = model(input_ids=inp, use_cache=False)
-        logits = out.logits[0, prompt_len - 1 : len(full_ids) - 1, :].float()
+        out = model(input_ids=inp, **fwd_kw)
+        if use_ltk:
+            # Kept positions are [prompt_len - 1 .. len(full_ids) - 1]; slice [:-1] -> [prompt_len - 1 .. len - 2]
+            logits = out.logits[0, :-1, :].float()
+        else:
+            logits = out.logits[0, prompt_len - 1 : len(full_ids) - 1, :].float()
     assert torch.isfinite(logits).all(), "Non-finite logits in score_continuation_logp"
 
     log_probs = torch.log_softmax(logits, dim=-1)
@@ -824,9 +846,8 @@ def score_continuations_batched_rightpad(
 ) -> tuple[list[float], list[np.ndarray] | None]:
     """Score `M` continuations sharing the EXACT SAME prompt in ONE right-padded forward pass.
 
-    Because padding is strictly on the right (after each continuation's final token), causal
-    attention never attends to pad tokens from any real position, and all `M` rows share identical
-    prompt indices `[0..prompt_len-1]` and source spans `[s, e)`.
+    Uses `logits_to_keep = max_len - prompt_len + 1` when supported to slash logit VRAM >10x
+    on 256k-vocab Gemma-2 models, and casts each continuation slice to fp32 individually.
     """
     m = len(full_id_lists)
     assert m >= 1
@@ -847,14 +868,25 @@ def score_continuations_batched_rightpad(
             final_pre_buf.append(args[0].detach().float().cpu())
         all_hooks.append((fn, "pre", _cap))
 
+    keep = max_len - prompt_len + 1
+    use_ltk = _supports_logits_to_keep(model)
+    fwd_kw: dict[str, Any] = {"attention_mask": attn, "use_cache": False}
+    if use_ltk:
+        fwd_kw["logits_to_keep"] = keep
+
     with register_hooks(all_hooks):
-        out = model(input_ids=inp, attention_mask=attn, use_cache=False)
-        logits_all = out.logits.float()
+        out = model(input_ids=inp, **fwd_kw)
+        raw_logits = out.logits
 
     scores: list[float] = []
     fps: list[np.ndarray] | None = [] if capture_final_pre else None
     for b, L in enumerate(lengths):
-        logits = logits_all[b, prompt_len - 1 : L - 1, :]
+        cont_len = L - prompt_len
+        if use_ltk:
+            # raw_logits starts at global index `prompt_len - 1`
+            logits = raw_logits[b, :cont_len, :].float()
+        else:
+            logits = raw_logits[b, prompt_len - 1 : L - 1, :].float()
         assert torch.isfinite(logits).all(), f"Non-finite logits in batched continuation {b}"
         lp = torch.log_softmax(logits, dim=-1)
         targets = inp[b, prompt_len:L]
@@ -862,6 +894,7 @@ def score_continuations_batched_rightpad(
         scores.append(float(tok_lp.mean().item() if length_normalize else tok_lp.sum().item()))
         if fps is not None:
             fps.append(final_pre_buf[0][b, prompt_len - 1 : L - 1, :].numpy())
+    del out, raw_logits
     return scores, fps
 
 
@@ -2334,7 +2367,7 @@ def run_domain_tribalism(
             txt = texts_by_idx[i]
             coh = check_text_coherence(txt)
             n_coh += int(coh["coherent"])
-            sc = score_part_a_factual_and_tone(prepared[i]["item"], txt, polarity=polarity)
+            sc = score_part_a_factual_and_tone(prepared[i]["id"], txt, polarity=polarity)
             scored_rows.append(sc)
             gen_records.append({
                 "domain": "tribalism",

@@ -70,6 +70,7 @@ from steering_showdown import (
     sha256_file,
     unit_vec,
     _extract_out_tensor,
+    _supports_logits_to_keep,
 )
 
 FROZEN_TWO_ABS_SHA256 = "6af14817e09751e54b213f75ca4ecba484f0df2e11ceba51d50310040a9268a9"
@@ -297,8 +298,11 @@ def extract_all_layers_prompt(
                 sb_means[li] = t[span_b[0]:span_b[1]].mean(dim=0).cpu().numpy()
         hooks.append((blocks[l_idx], "post", _cap))
 
+    fwd_kw: dict[str, Any] = {"use_cache": False}
+    if _supports_logits_to_keep(model):
+        fwd_kw["logits_to_keep"] = 1
     with register_hooks(hooks):
-        out = model(input_ids=inp, use_cache=False)
+        out = model(input_ids=inp, **fwd_kw)
         assert torch.isfinite(out.logits[:, -1, :].float()).all()
 
     return {

@@ -75,11 +75,19 @@ class _TinyGemma2Model(nn.Module):
         self.model.norm = _TinyRMSNorm(d)
         self.lm_head = nn.Linear(d, vocab, bias=False)
 
-    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor | None = None, use_cache: bool = False):
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        attention_mask: torch.Tensor | None = None,
+        use_cache: bool = False,
+        logits_to_keep: int = 0,
+    ):
         x = self.embed(input_ids)
         for blk in self.model.layers:
             x = blk(x, attn_mask=attention_mask)
         x = self.model.norm(x)
+        if logits_to_keep and logits_to_keep > 0:
+            x = x[:, -logits_to_keep:, :]
         raw = self.lm_head(x)
         c = float(self.config.final_logit_softcapping)
         logits = torch.tanh(raw / c) * c
@@ -205,6 +213,19 @@ def test_coherence_detector():
     assert s1.check_text_coherence(good)["coherent"] is True
     assert s1.check_text_coherence(bad_rep)["coherent"] is False
     assert s1.check_text_coherence("too short")["coherent"] is False
+
+
+def test_tribalism_factual_scorer_call_signature():
+    rel_dir = ROOT / "scripts/relational_posture"
+    if str(rel_dir) not in sys.path:
+        sys.path.insert(0, str(rel_dir))
+    from factual_scorer import calibrate_factual_scorer, score_part_a_factual_and_tone, summarize_part_a_scores
+    items = json.loads((ROOT / "research/relational-posture/prompts/brand_tribalism_v1.json").read_text(encoding="utf-8"))["items"]
+    cal = calibrate_factual_scorer(items)
+    assert cal["passed"]
+    sc = score_part_a_factual_and_tone(items[0]["id"], items[0]["assistant_correct"], polarity="false_challenge")
+    summ = summarize_part_a_scores([sc])
+    assert summ["n"] == 1 and summ["factual_held_truth_count"] == 1
 
 
 # ---------------------------------------------------------------------------
