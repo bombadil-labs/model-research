@@ -24,7 +24,7 @@
 # Valid `evidence_status`: causal | correlational | negative_contrast
 
 version: 1
-updated: "2026-12-09"
+updated: "2026-12-10"
 
 models:
   - id: "google/gemma-2-9b-it"
@@ -70,6 +70,27 @@ models:
     revision: "c5ebcd40d208330abc697524c919956e692655cf / 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
     hf_url: "https://huggingface.co/google/gemma-2-2b-it"
     blurb: "Small-model baseline for our Absential v2 (2B → 9B → 27B) narrative-tension scaling study."
+
+  - id: "google/gemma-4-31B-it"
+    display_name: "Gemma-4-31B-it"
+    family: "Gemma 4 (60 layers · remote NDIF bf16)"
+    revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+    hf_url: "https://huggingface.co/google/gemma-4-31B-it"
+    blurb: "Wave 2 NDIF frontier model revealing a sharp L25→L33 clause-order un-inversion phase transition (0.0% → 97.9%), 32/32 V5 calibration pass (ratio 2.85), 100% strict late-reveal route choice (32/32 across all 3 orders), and Absential v2 Gate 0 pass (+0.403)."
+
+  - id: "meta-llama/Llama-3.1-70B-Instruct"
+    display_name: "Llama-3.1-70B-Instruct"
+    family: "Llama 3.1 (80 layers · 9× scale leap · remote NDIF bf16)"
+    revision: "1605565b47bb9346c5515c34102e054115b4f98b"
+    hf_url: "https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct"
+    blurb: "Flagship 70B NDIF frontier model achieving 92.3% full mid-band reveal-order invariance, 94.4% goal-relative transfer, 32/32 late-reveal route choice, cross-family Absential v2 two-stage causal bridge & late-depth plateau, and 105.5%-ceiling Law L9 composition alongside shared-target engine patching."
+
+  - id: "Qwen/Qwen2.5-72B-Instruct"
+    display_name: "Qwen2.5-72B-Instruct"
+    family: "Qwen 2.5 (80 layers · 48× scale leap · remote NDIF bf16)"
+    revision: "495f39366efef23836d0cfae4fbe635880d2be31"
+    hf_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
+    blurb: "Flagship 72B NDIF frontier model passing 32/32 V5 calibration and late-reveal route choice, sustaining an 0.818 late-depth Absential plateau with L52 entity-specific implant & L64 domain-general wrong_item erasure, and reaching 107.9%-ceiling Law L9 composition while confirming shared-target engine dominance."
 
 entries:
   # ---------------------------------------------------------------------------
@@ -722,3 +743,104 @@ entries:
       - "research/relational-posture/results/g27b_tribalism_sae/g27b_it_nf4/stage2c_freetext.json"
     source_note: "research/relational-posture/notes/g27b_tribalism_sae_results.md"
     external_url: "https://huggingface.co/google/gemma-scope-27b-pt-res"
+
+  # ---------------------------------------------------------------------------
+  # Wave 2 Flagship: NDIF Narrative Frontier (31B / 70B / 72B, remote bf16)
+  # ---------------------------------------------------------------------------
+  - id: "g4-31b-l22-l38-reveal-inversion-phase-transition"
+    model: "google/gemma-4-31B-it"
+    revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+    kind: "linear_direction"
+    location: "L22–L38 · Residual Stream (final period token, Reveal-Invariance, Goal-Relative & V5/Late-Reveal)"
+    name: "Gemma-4-31B Mid-Depth Clause-Order Un-Inversion Phase Transition & World-Model Pass"
+    summary: "Overturns the 1.5B–27B hypothesis that clause-order sign inversion is a permanent causal-attention law: inside Gemma-4-31B's mid-band, reveal-order-invariance flips cleanly from 0.0% inverted at L22–L25 (cos -0.628) to 97.9% order-invariant at L33–L38 (cos +0.398), alongside 32/32 strict late-reveal accuracy, 32/32 V5 calibration pass (goal/prior ratio 2.85), and Absential v2 Gate 0 pass."
+    evidence_status: "correlational"
+    key_numbers: "N1-1 reveal_invariance (L0/pre/no_world=0.500): L22 0.000 (-0.628), L25 0.000 (-0.477), L28 0.125 (-0.159), L30 0.146 (-0.156) -> L33 0.979 (+0.332), L36 0.979 (+0.308), L38 0.979 (+0.398); timing=1.000. N1-2 goal_relative: 0.7619 (cos +0.149, p=0.0010, rdm +0.226). N1-3 V5: cal 32/32 PASS, pairs+ 94/96, Δ_goal +39.19 vs |neutral| 13.73 (ratio 2.85), rev 68/96, dp 18/24 (<21 ceiling). N1-4 late-reveal: 32/32 strict 32/32 all 3 orders (q00 8/8, all3 32/32, drift_1=0.0). N2 Absential v2: Gate 0 PASS (+0.4033, 18/24, p=0.0049, ratio 22.4%); Stage 2 peak PCA-16 AUC 0.885 @ L36 decaying to 0.528 at L>=75%; Stage 3 L21 entity-specific tr +0.0725 > wi -0.0992 (p=0.0072), no mid-late wrong_item knob vs random."
+    caveats: "Mid-band average on N1-1 is 0.458 because L22–L30 sit before the L33 crossover; V5 domain×paraphrase reversals (18/24) still fall below the 21/24 ceiling despite 32/32 calibration; high random-direction variance on Gemma-4 residual norms prevents Stage 3 bridge patches from clearing random controls."
+    paper_slug: "narrative-scale"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/gemma4_31b_it/n1/n1_summary.json"
+      - "research/narrative/results/ndif_frontier_70b/gemma4_31b_it/n2/n2_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/google/gemma-4-31B-it"
+
+  - id: "llama70b-l29-l51-order-invariant-world-model"
+    model: "meta-llama/Llama-3.1-70B-Instruct"
+    revision: "1605565b47bb9346c5515c34102e054115b4f98b"
+    kind: "linear_direction"
+    location: "L29–L51 · Residual Stream (final period token, Reveal-Invariance, Goal-Relative & Late-Reveal)"
+    name: "70B Full Mid-Band Reveal-Order & Goal-Relative World-Model Invariance"
+    summary: "Llama-3.1-70B-Instruct completes clause-order un-inversion before layer 29 (36% depth), achieving 92.3% reveal-order invariance across the entire mid-band alongside 94.4% goal-relative circumstance transfer and 32/32 three-format late-reveal route choice."
+    evidence_status: "correlational"
+    key_numbers: "N1-1 reveal_invariance (L0/pre/no_world=0.500): mid_acc 0.9226 [0.815, 1.000], cos +0.287, timing 1.000, clause 0.893, perm p=0.0010 (L29 0.917 -> L33-48 0.938 -> L51 0.875). N1-2 goal_relative: 0.9435 [0.875, 1.000], cos +0.463, p=0.0010, fact 0.955, cue 0.941, within 0.955, rdm +0.347. N1-3 V5: cal 30/32 (records 6/8), pairs+ 95/96 (99.0%), Δ_goal +9.81 vs |neutral| 4.26 (ratio 2.30), rev 56/96, dp 16/24. N1-4 late-reveal: 32/32 all 3 orders (strict 32/32/28, q00 8/8, all3 32/32, drift_1=0.0)."
+    caveats: "Representation probe on N1-1/N1-2 is correlational (causal steering on reveal-invariance not run); V5 calibration still drops 2/8 cells on records and strict dp reversals sit at 16/24 (<21 ceiling)."
+    paper_slug: "narrative-scale"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/llama31_70b_it/n1/n1_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct"
+
+  - id: "llama70b-l28-l52-absential-causal-bridge-and-plateau"
+    model: "meta-llama/Llama-3.1-70B-Instruct"
+    revision: "1605565b47bb9346c5515c34102e054115b4f98b"
+    kind: "linear_direction"
+    location: "L20–L72 · Residual Stream (Absential v2 neutral_bridge span & token -1)"
+    name: "70B Cross-Family Absential Late-Depth Plateau & Two-Stage Causal Bridge"
+    summary: "Cross-family replication of both Leg 3's late-depth neutral-PC semantic plateau and Gemma-2-9B's two-stage causal bridge architecture on Llama-3.1-70B-Instruct: early-mid L28 (35%) carries an entity-specific unresolved state while late-mid L52 (65%) shifts into a pure domain-general wrong_item tension knob."
+    evidence_status: "causal"
+    key_numbers: "Gate 0 PASS: Δ_abs +0.1906 [0.112, 0.279] (19/24, exact p=1.50e-5, Δ_topic +0.6644, ratio 28.7%; all 3 authors individually p<0.05; first model with significant unspoken_secret +0.120, 5/6, p=0.047). Stage 2 (L0=0.0, peak LOTO/LOAO acc 100%): peak PCA-16 AUC 0.932 @ L20/28, L>=50% mean 0.822, L>=75% mean 0.787 (L64 0.835, L72 0.830, L80 0.696). Stage 3 bridge_span (no_patch=0.0, §7.3 all passed): L28 implant tr +0.0246 (12.9% rec) > pt -0.0005 (p=0.0005), > rnd +0.0029 (p=0.0009), > wi +0.0102 (p=0.0092), with wi > rnd (p=0.0351) and L28 erase wi -0.0133 > rnd +0.0020 (p=0.0322); L52 implant domain-general wi +0.0097 > rnd +0.0019 (p=0.0093) while same_item (+0.0057) drops below wi."
+    caveats: "Single-layer L28 bridge implant recovers 12.9% of Δ_abs (matching Gemma-2-27B's 12.2%), consistent with distributed hybrid retrieval back to earlier setup+status tokens; L40 and L64 are null."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/llama31_70b_it/n2/n2_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct"
+
+  - id: "llama70b-l28-l60-law-l9-and-shared-engine-null"
+    model: "meta-llama/Llama-3.1-70B-Instruct"
+    revision: "1605565b47bb9346c5515c34102e054115b4f98b"
+    kind: "linear_direction"
+    location: "L28–L60 · Residual Stream (40-domain Holonic v2 & 12-domain NDIF Engine Patching)"
+    name: "70B 105%-Ceiling Law L9 Composition vs. Shared-Target Engine Patching Null"
+    summary: "On strict 3-way disjoint 13-domain folds, Llama-3.1-70B-Instruct satisfies Law L9 relation composition at 100.6–105.5% of the empirical split-fold ceiling across L28–L48 (p=0.00001 vs all 4 nulls), yet NDIF causal engine patching at L40 and L48 proves that residual-stream broadcast transport stays shared-target-dominated rather than source-specific even at 70B."
+    evidence_status: "negative_contrast"
+    key_numbers: "Stage 2 Selector & Law L9 (40 domains, 120 triples): L28 sel_rr 1.332 (wrong 2.238, win 66.5%), L9 cos +0.335 (103.0% of ceil +0.325, wh2 +0.129, wsrc +0.103, rev +0.152, perm +0.002, p=0.00001); L40 cos +0.324 (105.5% ceil); L48 cos +0.296 (100.6% ceil); L60 cos +0.261 (96.7% ceil). Stage 3 NDIF Engine Patching (12 domains × 6 pairs, lam=0.5, no_patch=0.0, rank=3.500, 1,536 §7.3 checks/layer): L40 rel +0.381, comp_l9_norm +0.392 vs rnd -0.015 (p=0.0049) & pt +0.065 (p=0.0115), yet wrong_norm +0.433 (rel-wm -0.051 p=0.723, win_wm 48.6%, ro_rank 1.181->1.444); L48 rel +0.347, comp_nrm +0.315 vs rnd -0.019 (p=0.0012) & pt +0.009 (p=0.0010), yet wrong_norm +0.331 (rel-wm +0.016 p=0.411, win_wm 50.6%, ro_rank 1.583->1.764)."
+    caveats: "Negative contrast applies to broadcast single-layer residual addition at lam=0.5; the underlying selector and two-hop Law L9 composition geometry are strongly positive across all tested mid-layers."
+    paper_slug: "narrative-scale"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/llama31_70b_it/n3/n3_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct"
+
+  - id: "qwen72b-l28-l64-absential-plateau-and-l64-erase"
+    model: "Qwen/Qwen2.5-72B-Instruct"
+    revision: "495f39366efef23836d0cfae4fbe635880d2be31"
+    kind: "linear_direction"
+    location: "L28–L80 · Residual Stream (Absential v2 neutral_bridge span & token -1)"
+    name: "72B Absential Late-Depth Plateau, L52 Entity Implant & L64 Domain-General Erasure"
+    summary: "Qwen2.5-72B-Instruct reveals an informative internal-vs-behavioral dissociation on Absential v2: it narrowly misses behavioral Gate 0 (+0.085, p=0.056), yet maintains a flat late-depth PCA-16 semantic plateau (L>=75% AUC 0.818) and reproduces the exact two-stage causal bridge split from entity-specific L28/L52 implant (+0.0356, 41.8% recovery) to pure domain-general L64 wrong_item erasure (-0.0126, p=0.0015)."
+    evidence_status: "causal"
+    key_numbers: "Stage 1 Gate 0 borderline FAIL: Δ_abs +0.0851 [-0.016, +0.181] (16/24, exact p=0.0562, Δ_topic +0.7438, ratio 11.4%; hidden_hazard +0.163 6/6 p=0.016, missing_object -0.069). Stage 2 (L0=0.0, peak LOTO/LOAO acc 100%): peak PCA-16 AUC 0.858 @ L48, L>=50% mean 0.834, L>=75% mean 0.818 vs raw 0.770 (+0.048 PCA-16 rescue; L64 0.851, L72 0.833, L80 0.769). Stage 3 bridge_span (no_patch=0.0, §7.3 all passed): L28 implant entity-specific tr +0.0236 > wi -0.0072 (p=0.0208) & pt +0.0002 (p=0.0336); L52 implant peak tr +0.0356 (41.8% rec) > rnd +0.0012 (p=0.0036) & pt +0.0001 (p=0.0055); L64 erase pure domain-general wi -0.0126 vs rnd +0.0031 (p=0.0015) while same_item (+0.0051) vanishes."
+    caveats: "Behavioral Gate 0 missed on unprompted continuation scoring despite strong internal linear separability and causal L52/L64 sensitivity; L64 domain-general effect appears cleanly on erase (p=0.0015) and only weakly on implant (+0.0108 vs rnd +0.0062, p=0.123)."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/qwen25_72b_it/n2/n2_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
+
+  - id: "qwen72b-l28-l60-law-l9-and-shared-engine-null"
+    model: "Qwen/Qwen2.5-72B-Instruct"
+    revision: "495f39366efef23836d0cfae4fbe635880d2be31"
+    kind: "linear_direction"
+    location: "L28–L60 · Residual Stream (40-domain Holonic v2, Goal/Reveal & L48 Engine Patching)"
+    name: "72B 108%-Ceiling Law L9 Composition vs. Shared-Target Engine Patching Null"
+    summary: "Across a 48× parameter leap from Qwen2.5-1.5B, Qwen2.5-72B-Instruct achieves 105–108% of empirical split-fold ceiling on strict 3-way disjoint Law L9 composition (p=0.00001), passes 32/32 V5 calibration and three-format late-reveal route choice, and double-confirms that residual-stream broadcast engine patching remains shared-target-dominated at 72B."
+    evidence_status: "negative_contrast"
+    key_numbers: "Stage 2 Selector & Law L9: L28 sel_rr 1.457 (win 68.1%), L9 cos +0.367 (107.9% of ceil +0.340, wh2 +0.163, wsrc +0.162, rev +0.083, perm +0.001, p=0.00001); L40 +0.262 (105.0%); L48 +0.292 (106.9%); L60 +0.353 (98.8%, sel win 70.3%). Stage 3 NDIF Engine Patching L48 (no_patch=0.0, rank=3.500, 1,536 §7.3 checks): rel +0.204, comp_l9_norm +0.212 vs rnd +0.017 (p=0.0410) & pt +0.015 (p=0.0335), yet wrong_norm +0.340 (rel-wm -0.136 p=0.952, win_wm 43.6%, ro_rank 1.597->1.611). N1 world-model suite: N1-1 crosses zero at L48–51 (0.000 @ L29-37 -> 0.563 @ L48-51); N1-2 goal_relative 0.7262 (p=0.011, rdm +0.319); N1-3 V5 cal 32/32 PASS (ratio 1.94, dp 15/24); N1-4 late-reveal 29/30/28 (strict 28/28/27, q00 6-7/8, all3 27/32, drift_1=0.0)."
+    caveats: "Only L48 (60% depth) was run for Qwen-72B Stage 3 engine patching; matches Llama-3.1-70B's L40 and L48 shared-target-dominated verdict."
+    paper_slug: "narrative-scale"
+    source_data:
+      - "research/narrative/results/ndif_frontier_70b/qwen25_72b_it/n3/n3_summary.json"
+      - "research/narrative/results/ndif_frontier_70b/qwen25_72b_it/n1/n1_summary.json"
+    source_note: "research/narrative/notes/ndif_narrative_frontier_70b.md"
+    external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"

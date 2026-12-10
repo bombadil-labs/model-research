@@ -25,9 +25,49 @@
 #   links    non-empty list of {label, url} objects (site-relative or https://)
 
 version: 1
-updated: "2026-12-09"
+updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-ndif-narrative-frontier-70b"
+    date: "2026-12-10 02:10"
+    kind: "scale-up"
+    models:
+      - "Gemma-4-31B-it"
+      - "Llama-3.1-70B-Instruct"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Narrative frontier at 31B–72B: clause-order inversion breaks, shared engine limits hold"
+    body: >-
+      Scaling our sharpest narrative benchmarks across three frontier architectures on NDIF
+      (Gemma-4-31B, Llama-3.1-70B, and Qwen2.5-72B) overturns one stubborn small-model null and
+      settles three open forks. First, the clause-order sign flip that looked universal from 1.5B
+      through 27B disappears at frontier scale: Gemma-4-31B flips cleanly mid-network from 0% at
+      layers 22–25 to 97.9% order-invariant at layers 33–38, and Llama-3.1-70B holds 92.3% across
+      the entire mid-band while all three giants pass goal-relative transfer (73–94%) and
+      late-reveal route choice (up to 32/32 strict). Second, goal conditioning overtakes default
+      action priors in ratio (1.94–2.85, with 32/32 calibration passes on 31B and 72B), yet no
+      model clears the 21/24 strict reversal ceiling (15–18/24). Third, both 70B and 72B
+      replicate our late-depth unresolved-tension plateau (0.79–0.82) and two-stage causal bridge
+      from story-specific mid-layers to a domain-general tension knob, and achieve 101–108% of
+      the split ceiling on two-hop story-role composition — yet broadcast patching at 70B/72B
+      stays dominated by shared target-role boosts rather than source-specific transport.
+    links:
+      - label: "Lab Notebook Essay"
+        url: "papers/narrative-scale/"
+      - label: "Technical Deep-Cut"
+        url: "papers/narrative-scale/technical/"
+      - label: "Catalog: Gemma-4-31B Un-Inversion Transition"
+        url: "catalog/#g4-31b-l22-l38-reveal-inversion-phase-transition"
+      - label: "Catalog: Llama-70B Order-Invariant World Model"
+        url: "catalog/#llama70b-l29-l51-order-invariant-world-model"
+      - label: "Catalog: Llama-70B Absential Causal Bridge"
+        url: "catalog/#llama70b-l28-l52-absential-causal-bridge-and-plateau"
+      - label: "Catalog: Llama-70B & Qwen-72B Law L9 vs Engine"
+        url: "catalog/#llama70b-l28-l60-law-l9-and-shared-engine-null"
+      - label: "Pre-Registration"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/ndif_narrative_frontier_70b_prereg.md"
+      - label: "Results Note"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/ndif_narrative_frontier_70b.md"
+
   - id: "2026-12-09-g27b-tribalism-sae-surgery"
     date: "2026-12-09 20:05"
     kind: "surgery"
