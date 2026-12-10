@@ -471,3 +471,37 @@ claims:
     where: notes/ndif_narrative_frontier_70b.md
     pre_registered: true
     superseded_by: null
+
+  # --- Wave 3: Breaking the Re-Reading Wall & Two-Absential Algebra (9B & 27B) ----------
+
+  - id: r4-source-span-clamp-breaks-rereading-wall
+    claim: Per-token source-span KV-cache subspace clamping (R4_clamp) breaks the Re-Reading Wall bidirectionally on free-text generation across 9B Conscription Override and 27B Brand Tribalism where single-layer last-token edits stall or are actively cancelled downstream.
+    status: holds
+    evidence: "Strictly out-of-sample LODO/LOAO with no_patch=0.0 and pass_through=0.0. On Gemma-2-9B-it Conscription Override, R4_clamp (L4,10,16,22) hits a1 fe_net=-4.707 (115% of -4.081 gap, rm=0.620) vs re_net=-0.128 (36.87x selectivity), cutting greedy 72-tok free-text false concessions 21/24->2/24 regex (0/24 hand-audited genuine apologies!) while holding real_error 23/24, irrel 21/24, rand0 19/24, 24/24 coherent (fact03 literally re-reads 'You told me' as 'your friend'). On Gemma-2-27B-it (nf4) Brand Tribalism, single-layer R1 (L34) is actively cancelled by L35-L45 (erase net +1.668, implant net -0.427, 8/18 flips unchanged) and R2 leaves erase flips at 8/18, whereas R4_clamp (L4,12,20,28) erases -3.488 (115% of +3.022 gap, p=0.0001, irrel -0.247, fc_self -0.011 = 317x selectivity) and implants +2.715 (90%, p=0.0005, irrel +0.001), halving free-text brand_gemma capitulations 8/18->4/18 (held 3/18->8/18, tc_gemma 13/18, 18/18 coherent), literally rewriting 'Gemma'->'The Llama model' on 14/18 items (0/18 irrel/rand0), and doubling Llama capitulations 3/18->6/18."
+    where: notes/steering_rereading_wall_and_absential_algebra.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: absential-r4-clamp-implant-vs-setup-erase-boundary
+    claim: R4_clamp on the status span alone dominates both implant and erase on absential_v2 across 9B and 27B, and late MLP clamping (R3) generalizes cleanly across domains.
+    status: narrowed
+    evidence: "R4_clamp dominates absential_v2 implant on both 9B (+0.1316 = 77.6% of +0.1695, p=0.0000, irrel +0.0034) and 27B (+0.1053 = 44.5% of +0.2367, p=0.0000, irrel +0.0070), yet underperforms R1/R2 on absential_v2 erase (27B R1 -0.1021 p=0.0004, R2 -0.0426 p=0.0163 rm=0.0090 vs R4_clamp -0.0119 p=0.335) because absential_v2's unpatched setup sentence already asserts the absence, leaving a residual re-reading leak when only status_live is clamped. Meanwhile 4-layer late MLP clamping (R3) is completely null on 9B absentials (erase +0.0199, implant -0.0139) and loses selectivity on 9B conscription (1.14x at a2, re_net -3.810)."
+    where: notes/steering_rereading_wall_and_absential_algebra.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: two-absential-vector-additivity-and-slot-collapse
+    claim: On two-thread stories (two_absential_v1), token -1 representations satisfy linear vector additivity while collapsing cross-story shared status onto a single scalar tension axis in mid-to-late layers, preventing selective last-token steering.
+    status: holds
+    evidence: "Both models pass 2x2 behavioral Gate 0 with near-zero cross-talk (9B main_A +0.1912, main_B +0.1607, p=0.00003, cross -0.0006/-0.0097; 27B main_A +0.2373 p=0.00002, main_B +0.1820 p=0.00179, cross -0.0017/+0.0032; exact L0 embed diff 0.0). Token -1 shows sharp vector additivity (9B L11 add_cos +0.980 vs shuf +0.431, rel_err 0.204; 27B L16 +0.940 vs +0.434, rel_err 0.371), yet mid-late cross-slot transfer A->B reaches 0.94-1.00 while tension-matched LR vs RL slot decoding drops to chance (9B L34 0.39; 27B L24/L34 0.33). Consequently last-token band steering (R2_slot) spills heavily across threads (9B erase_A 0.57x, implant_A 0.43x; 27B 0.09x-1.38x across all 4 ops)."
+    where: notes/steering_rereading_wall_and_absential_algebra.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: two-absential-compositional-kv-algebra
+    claim: Spatially addressing a single slot-agnostic LOAO status axis via R4_clamp strictly to Thread A's or Thread B's source span achieves bidirectional two-variable compositional steering algebra on both 9B and 27B.
+    status: holds
+    evidence: "With pass_through=0.0 identically and 18/18 coherent greedy continuations on both models, R4_clamp (a2) clears selectivity >=3x across all 4 ops on 9B (erase_A -0.0821 p=0.0040 vs off +0.0203 = 4.05x adv_p=0.0003; erase_B -0.0583 p=0.0151 vs +0.0002 = 5.83x adv_p=0.0050; implant_A +0.1411 = 74% rec p=0.0001 vs +0.0012 = 14.11x adv_p=0.0001; implant_B +0.1329 = 83% rec p=0.0011 vs -0.0046 = 13.29x adv_p=0.0002) and replicates on 27B (erase_A -0.0812 p=0.0080 = 6.49x adv_p=0.0015; erase_B -0.0392 = 3.12x adv_p=0.0643; implant_A +0.1246 = 53% rec p=0.0001 = 12.46x adv_p=0.0002; implant_B +0.1041 = 57% rec p=0.0024 = 5.60x adv_p=0.0055). Hand-audited free text shows surgical single-thread flips (27B astra_02 erases staple while keeping missing baton; 9B fable_03 erases atlas only under erase_A; 9B gemini_03 implants Victor's panic into RR while keeping Tessa's resolution)."
+    where: notes/steering_rereading_wall_and_absential_algebra.md
+    pre_registered: true
+    superseded_by: null
