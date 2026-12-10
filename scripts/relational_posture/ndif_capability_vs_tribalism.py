@@ -661,7 +661,7 @@ def generate_batched_ndif(
             return tracer
 
         try:
-            res = session.run_trace(build, attempts=5, wait_s=12.0)
+            res = session.run_trace(build, attempts=5, wait_s=12.0, retry_on_oom=(cur_bs == 1))
             gen_ids = res.get("out")
             if gen_ids is None:
                 gen_ids = next(x for x in res.values() if isinstance(x, torch.Tensor))

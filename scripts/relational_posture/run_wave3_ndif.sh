@@ -32,23 +32,26 @@ echo "[$(date -Is)] Wave 3 NDIF orchestrator starting in $ROOT"
 
 # ------------------------------------------------------------------
 # Polite coordination gate: wait until Wave 2 ndif_frontier_run_model.py
-# has completely finished (2 consecutive clean checks 90s apart)
+# has completely finished (3 consecutive clean checks 60s apart)
 # ------------------------------------------------------------------
-clean_checks=0
-while [[ $clean_checks -lt 2 ]]; do
-  if pgrep -f '[n]dif_frontier_run_model.py' >/dev/null 2>&1; then
-    clean_checks=0
-    echo "[$(date -Is)] Wave 2 ndif_frontier_run_model.py still active; sleeping 60s..."
-    sleep 60
-  else
-    clean_checks=$((clean_checks + 1))
-    if [[ $clean_checks -lt 2 ]]; then
-      echo "[$(date -Is)] Wave 2 not running (check 1/2); waiting 90s buffer before acquiring NDIF lock..."
-      sleep 90
+wait_for_wave2() {
+  local clean_checks=0
+  while [[ $clean_checks -lt 3 ]]; do
+    if pgrep -f '[n]dif_frontier_run_model.py' >/dev/null 2>&1; then
+      clean_checks=0
+      echo "[$(date -Is)] Wave 2 ndif_frontier_run_model.py still active; sleeping 60s..."
+      sleep 60
+    else
+      clean_checks=$((clean_checks + 1))
+      if [[ $clean_checks -lt 3 ]]; then
+        echo "[$(date -Is)] Wave 2 not running (check ${clean_checks}/3); waiting 60s buffer..."
+        sleep 60
+      fi
     fi
-  fi
-done
+  done
+}
 
+wait_for_wave2
 echo "[$(date -Is)] Wave 2 clear! Acquiring $LOCK_FILE via flock..."
 exec 9>"$LOCK_FILE"
 flock 9
@@ -98,14 +101,14 @@ run_part1() {
   echo "[$(date -Is)] === DONE Part 1: ${model} (${tag}) ==="
 }
 
-# 1. HOT models first (zero WARM hotswaps)
-run_part2 "google/gemma-2-9b-it"              "gemma2_9b_it"    48 32 18
-run_part2 "google/gemma-4-31B-it"             "gemma4_31b_it"   32 24 9
-run_part2 "meta-llama/Llama-3.1-8B-Instruct"  "llama31_8b_it"   48 32 18
+# 1. HOT models first (zero WARM hotswaps; Gemma 256k vocab uses bs=16)
+run_part2 "google/gemma-2-9b-it"              "gemma2_9b_it"    16 16 12
+run_part2 "google/gemma-4-31B-it"             "gemma4_31b_it"   16 16 6
+run_part2 "meta-llama/Llama-3.1-8B-Instruct"  "llama31_8b_it"   32 24 18
 run_part2 "meta-llama/Llama-3.1-70B-Instruct" "llama31_70b_it"  24 16 6 "--run-conscription"
 
 # 2. WARM Qwen3-8B
-run_part2 "Qwen/Qwen3-8B"                     "qwen3_8b"        48 32 18
+run_part2 "Qwen/Qwen3-8B"                     "qwen3_8b"        32 24 18
 
 # 3. WARM Qwen2.5-72B-Instruct (grouped: Part 1 if not already in Wave 2 + Part 2 + Conscription Override)
 WAVE2_QWEN_N1="${WAVE2_DIR}/qwen25_72b_it/n1/n1_summary.json"

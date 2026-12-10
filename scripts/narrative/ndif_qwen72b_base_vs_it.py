@@ -648,7 +648,14 @@ class NDIFSession:
             },
         }
 
-    def run_trace(self, build_fn: Callable[[Any], Any], *, attempts: int = 8, wait_s: float = 15.0) -> dict[str, Any]:
+    def run_trace(
+        self,
+        build_fn: Callable[[Any], Any],
+        *,
+        attempts: int = 8,
+        wait_s: float = 15.0,
+        retry_on_oom: bool = True,
+    ) -> dict[str, Any]:
         import httpx
         from lsx.ndif import ProxyAuthBackend
 
@@ -667,6 +674,9 @@ class NDIFSession:
             except Exception as e:  # noqa: BLE001
                 msg = str(e)
                 low = msg.lower()
+                is_oom = "out of memory" in low or "cuda out of memory" in low
+                if is_oom and not retry_on_oom:
+                    raise
                 retryable = (
                     isinstance(e, (TimeoutError, httpx.TransportError, ConnectionError, OSError))
                     or any(tok in low for tok in (
@@ -729,18 +739,27 @@ class NDIFSession:
                     res = torch.stack(saved_layers, dim=2).save()
                 return tracer
 
-            arr = self.run_trace(build)["res"].float().cpu().numpy()
+            arr = self.run_trace(build, retry_on_oom=(B == 1))["res"].float().cpu().numpy()
             if arr.shape != (B, P, K, self.d_model):
                 raise RuntimeError(f"Bad capture shape {arr.shape}, expected {(B, P, K, self.d_model)}")
             assert np.isfinite(arr).all(), "Non-finite residuals captured from NDIF"
             return arr
 
         equiv_info: dict[str, Any] = {"checked": False}
-        for start in range(0, N, batch_size):
-            end = min(N, start + batch_size)
+        cur_bs = max(1, int(batch_size))
+        start = 0
+        while start < N:
+            end = min(N, start + cur_bs)
             b_ids = id_lists[start:end]
             b_pos = pos_matrix[start:end]
-            arr = _run_one(b_ids, b_pos)
+            try:
+                arr = _run_one(b_ids, b_pos)
+            except Exception as e:  # noqa: BLE001
+                if cur_bs > 1 and "out of memory" in str(e).lower():
+                    cur_bs = max(1, cur_bs // 2)
+                    print(f"[ndif extract backoff] CUDA OOM -> reducing batch_size to {cur_bs}", flush=True)
+                    continue
+                raise
             out[start:end] = arr
             if check_equivalence and not equiv_info["checked"] and (end - start) > 1:
                 lens = [len(x) for x in b_ids]
@@ -767,6 +786,7 @@ class NDIFSession:
                     "passed": bool(med_cos >= equivalence_min_cos and min_cos >= hard_min),
                 }
                 assert equiv_info["passed"], f"§7.2 shortest-item batch equivalence failed: med={med_cos:.6f} min={min_cos:.6f}"
+            start = end
         return out, equiv_info
 
     def score_single_token_pair_batch(
@@ -830,8 +850,10 @@ class NDIFSession:
         mdl = self.model
         pad_id = int(self.tok.pad_token_id)
 
-        for start in range(0, N, batch_size):
-            end = min(N, start + batch_size)
+        cur_bs = max(1, int(batch_size))
+        start = 0
+        while start < N:
+            end = min(N, start + cur_bs)
             b_full = full_id_lists[start:end]
             b_plen = prompt_lens[start:end]
             ids, mask, offs = left_pad_batch(b_full, pad_id)
@@ -863,13 +885,21 @@ class NDIFSession:
                     mabs = lg.abs().max().save()
                 return tracer
 
-            res = self.run_trace(build)
+            try:
+                res = self.run_trace(build, retry_on_oom=(cur_bs == 1))
+            except Exception as e:  # noqa: BLE001
+                if cur_bs > 1 and "out of memory" in str(e).lower():
+                    cur_bs = max(1, cur_bs // 2)
+                    print(f"[ndif score backoff] CUDA OOM -> reducing batch_size to {cur_bs}", flush=True)
+                    continue
+                raise
             s_arr = res["s_out"].float().cpu().numpy().astype(np.float64)
             m_arr = res["m_out"].float().cpu().numpy().astype(np.float64)
             assert np.isfinite(s_arr).all() and np.isfinite(m_arr).all(), "Non-finite continuation logps"
             sums[start:end] = s_arr
             means[start:end] = m_arr
             max_abs_logit = max(max_abs_logit, float(res["mabs"].item()))
+            start = end
         return sums, means, max_abs_logit
 
 
