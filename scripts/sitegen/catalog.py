@@ -195,7 +195,7 @@ def render_catalog(root: pathlib.Path, chrome_fn, blob_url: str, papers_by_slug:
   <div class="stat-strip" style="margin-top:22px">
     <div class="stat-item">
       <div class="stat-num m" style="font-size:26px">{len(models)} models</div>
-      <div class="stat-cap">Gemma 2 (9B &amp; 2B), Qwen 3 (8B), and Llama 3.1 (8B)</div>
+      <div class="stat-cap">Gemma 2 (2B, 9B &amp; 27B), Qwen 3 (8B), and Llama 3.1 (8B)</div>
     </div>
     <div class="stat-item">
       <div class="stat-num m stat-num-green" style="font-size:26px">{n_causal} causal</div>

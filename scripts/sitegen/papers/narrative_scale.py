@@ -160,7 +160,7 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
                 "value": lr27["late_reveal"]["story_quartet_rate"] * 100.0,
                 "value_label": f"{lr27['late_reveal']['story_quartets_of_32']}/32 (PASS)",
                 "color": "var(--g)",
-                "note": "Flips from 9B failure to every gate passing; late-reveal Plan-A bias drops 17x",
+                "note": "Flips from 9B failure to every gate passing; late-reveal Plan-A bias drops 17×",
             },
             {
                 "label": "EMERGED · Goal-relative story role tracking (1.5B → 9B / 27B)",
@@ -201,7 +201,7 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
             },
             {
                 "label": "Gemma-2-27B · Strict four-cell choices when key fact arrives late",
-                "sublabel": f"+50% jump in strict accuracy; late-reveal Plan-A bias shrinks {bias_drop}x",
+                "sublabel": f"+50% jump in strict accuracy; late-reveal Plan-A bias shrinks {bias_drop}×",
                 "count": lr27_strict,
                 "total": 32,
                 "color": "var(--g)",
@@ -280,37 +280,48 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 
     return f"""{chrome_fn("Narrative Math at Scale", 2, active="stories")}
 <main id="main">
-<article class="wrap story-wrap">
 
-  <div class="story-kicker">
-    <span class="pill-topic">{E(META['topic'])}</span>
-    <span class="pill-stage">{E(META['stage'])}</span>
-    <span class="m" style="color:var(--mut)">&middot; {E(META['date'])}</span>
+<header class="wrap pub-lede">
+  <div class="reading">
+    <div class="tag-row">
+      <span class="topic-tag">{E(META['topic'])}</span>
+      <span class="stage-tag stage-essay">{E(META['stage'])}</span>
+      <span class="m" style="font-size:12px;color:var(--mut)">&middot; {E(META['date'])}</span>
+    </div>
+    <h1 class="story-title d">{E(META['title'])}</h1>
+    <p class="deck">{E(META['subtitle'])}</p>
+    <div class="deepcut-bar">
+      <span>Plain-English lab note · Exact tables, kernel-algebra tautology catch &amp; 131k sparse audits in the appendix</span>
+      <a href="technical/index.html">Go deeper: Technical Deep-Cut &rarr;</a>
+    </div>
+    <div class="grounding-note" style="margin-top:16px">
+      <p><strong>Methods &amp; lineage:</strong> This synthesis combines two Wave 1 scale-up studies using open <strong>mechanistic interpretability</strong> tools &mdash; linear probing, activation patching, and Google DeepMind&rsquo;s <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Gemma Scope</a> sparse autoencoders (see <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Anthropic&rsquo;s Transformer Circuits Thread</a>, <a href="https://www.neelnanda.io/mechanistic-interpretability/glossary" target="_blank" rel="noopener">Neel Nanda&rsquo;s Glossary</a>, and our <a href="../../catalog/index.html">Model Circuit Catalog</a>).</p>
+    </div>
   </div>
+</header>
 
-  <h1 class="story-title d">{E(META['title'])}</h1>
-  <p class="story-deck">{E(META['subtitle'])}</p>
+<section class="band-heavy">
+  <div class="wrap">
+    <div class="prose">
+      <p>When a small 1.5-billion-parameter language model fails a storytelling test, it is always tempting to guess that scale will fix everything: make the model ten or twenty times bigger, and surely clean narrative reasoning, smooth role algebra, and high-level story archetypes will pop right out. Sometimes that guess is right. Just as often, it is wrong.</p>
 
-  <div class="layer-switch">
-    <span><strong>Layer 1 · Plain-English Essay.</strong> Want exact tables, p-values, the kernel-algebra tautology catch, and 131k sparse-feature audits?</span>
-    <a class="btn-tech-inline" href="technical/index.html">Open Technical Deep-Cut &rarr;</a>
-  </div>
+      <p>We took our earlier small-model story benchmarks &mdash; role rotations, delayed plot reveals, goal-relative obstacles, unresolved plot threads, and sparse-feature coarse-graining &mdash; and reran them cleanly across <strong>Gemma-2-9B</strong>, <strong>Gemma-2-27B</strong>, and cross-family <strong>Qwen3-8B</strong>. Instead of a blanket &ldquo;bigger is better&rdquo; story, scaling drew a razor-sharp line between <strong>four genuine emergences</strong> and <strong>three stubborn nulls</strong> that survived an 18&times; jump in model size.</p>
+    </div>
 
-  <div class="grounding-note" style="margin-top:16px">
-    <p><strong>Methods &amp; lineage:</strong> This synthesis combines two Wave 1 scale-up studies using open <strong>mechanistic interpretability</strong> tools &mdash; linear probing, activation patching, and Google DeepMind&rsquo;s <a href="https://huggingface.co/google/gemma-scope-9b-it-res" target="_blank" rel="noopener">Gemma Scope</a> sparse autoencoders (see <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Anthropic&rsquo;s Transformer Circuits Thread</a>, <a href="https://www.neelnanda.io/mechanistic-interpretability/glossary" target="_blank" rel="noopener">Neel Nanda&rsquo;s Glossary</a>, and our <a href="../../catalog/index.html">Model Circuit Catalog</a>).</p>
-  </div>
-
-  <div class="story-body">
-    <p>When a small 1.5-billion-parameter language model fails a storytelling test, it is always tempting to guess that scale will fix everything: make the model ten or twenty times bigger, and surely clean narrative reasoning, smooth role algebra, and high-level story archetypes will pop right out. Sometimes that guess is right. Just as often, it is wrong.</p>
-
-    <p>We took our earlier small-model story benchmarks &mdash; role rotations, delayed plot reveals, goal-relative obstacles, unresolved plot threads, and sparse-feature coarse-graining &mdash; and reran them cleanly across <strong>Gemma-2-9B</strong>, <strong>Gemma-2-27B</strong>, and cross-family <strong>Qwen3-8B</strong>. Instead of a blanket &ldquo;bigger is better&rdquo; story, scaling drew a razor-sharp line between <strong>four genuine emergences</strong> and <strong>three stubborn nulls</strong> that survived an 18&times; jump in model size.</p>
-
-    <figure class="story-fig">
+    <figure class="editorial-fig" style="max-width:760px;margin-top:24px">
+      <h3 class="editorial-fig-title">What emerged vs. what stayed broken (1.5B &rarr; 9B &rarr; 27B)</h3>
+      <p class="editorial-fig-sub">Five matched narrative benchmarks tested across an 18&times; jump in model size.</p>
       {fig_emerge_vs_null}
       <figcaption>Scale separates genuine capacity limits (green &amp; blue) from structural model habits (amber &amp; red) across an 18&times; jump from 1.5B to 27B parameters.</figcaption>
     </figure>
+  </div>
+</section>
 
-    <h2 class="d">Part 1 · What genuinely emerged at 9B and 27B</h2>
+<section class="band">
+  <div class="wrap">
+    <div class="prose">
+      <div class="lab">Part 1 · Genuine scale emergences</div>
+      <h2 class="sec-head d">What genuinely emerged at 9B and 27B</h2>
 
     <p><strong>1. Story roles obey clean two-step algebra (and our unit tests caught a subtle math trap first).</strong> In a story with recurring roles &mdash; hero, obstacle, ally, mentor, betrayal, turning point &mdash; can a single linear map rotate one role&rsquo;s internal state into another? Even better: if you learn a map from Role A to Role B on one set of stories, and a map from Role B to Role C on a <em>different</em> set of stories, does chaining the two hops together match a direct A&rarr;C map learned on a <em>third</em> set of stories?</p>
 
@@ -320,21 +331,37 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 
     <p>Scaling 3&times; to <strong>Gemma-2-27B</strong> flipped every single gate from fail to pass. Across all three disclosure orders &mdash; chronological, late reveal, and near-adjacent &mdash; 27B hit <strong>29 of 32</strong> matched quartets, lifted the failing near-adjacent quadrant from <strong>4 of 8 to 6 of 8</strong> (and 7 of 8 on the other two orders), raised strict four-cell late-reveal choices by <strong>50%</strong> (from <strong>16 of 32 to 24 of 32</strong>), and shrank 9B&rsquo;s Plan-A option bias by <strong>{bias_drop}&times;</strong>.</p>
 
-    <figure class="story-fig">
+    </div>
+
+    <figure class="editorial-fig" style="max-width:760px;margin:24px 0 28px">
+      <h3 class="editorial-fig-title">Late-reveal route planning: Gemma-2-9B vs. Gemma-2-27B</h3>
+      <p class="editorial-fig-sub">Every dot represents one matched story quartet across all three disclosure orders.</p>
       {fig_late_reveal}
       <figcaption>Holding all 600 test items word-for-word identical, scaling from Gemma-2-9B to Gemma-2-27B clears every registered late-reveal route-choice gate and collapses late-reveal option bias {bias_drop}&times;.</figcaption>
     </figure>
+
+    <div class="prose">
 
     <p><strong>3. Goal-relative story roles switch on at 9B and 27B.</strong> Does a model track whether a world event <em>helps</em> or <em>blocks</em> a character&rsquo;s fixed plan even when we scramble how the facts are phrased and ordered? At 1.5B, the probe hovered at a noisy 60% failure. At <strong>9B</strong> it jumped cleanly to <strong>{gr9_goal:.0f}%</strong>, held solidly at <strong>{gr27_goal:.0f}%</strong> on <strong>27B</strong>, and replicated at <strong>{grq3_goal:.0f}%</strong> on cross-family <strong>Qwen3-8B</strong> &mdash; clearing our pre-registered 70% double-order transfer bar on both scaled Gemma-2 models.</p>
 
     <p><strong>4. Sparse &ldquo;unfinished business&rdquo; switches at 9B &mdash; and a flat late-depth story plateau at 27B.</strong> In our companion essay <a href="../absentials/index.html">Chekhov&rsquo;s Gun Inside a Transformer</a>, we showed that Gemma-2-9B separates a story-specific reminder at layer 20 from a domain-general &ldquo;unfinished business&rdquo; tension state at layer 24. Opening 9B with 16,384-feature Gemma Scope sparse autoencoders confirmed that split: turning off just <strong>16 shared features</strong> (0.1% of the dictionary) left layer 20&rsquo;s story-specific memory completely untouched while cutting layer 24&rsquo;s cross-story transfer by <strong>{l24_drop_pct}%</strong> (and replicating at layer 31). And when we traced unresolved plot tension across every single layer of 9B versus 27B after removing generic grammar, a dramatic scale shift appeared:</p>
 
-    <figure class="story-fig">
+    </div>
+
+    <figure class="editorial-fig" style="max-width:760px;margin-top:24px">
+      <h3 class="editorial-fig-title">Unresolved plot tension across network depth (9B vs. 27B)</h3>
+      <p class="editorial-fig-sub">Grammar-cleaned separation of live versus resolved plot threads from 0% to 100% depth.</p>
       {fig_plateau}
       <figcaption>Grammar-cleaned separation of unresolved versus resolved plot threads from layer 0% to 100%. Gemma-2-9B peaks mid-network and fades to {mean_ge75_9:.2f} in its final quarter; Gemma-2-27B locks into a flat {mean_ge75_27:.2f} plateau (+{plateau_gap:.2f}) all the way to the output while surface writer style fades away.</figcaption>
     </figure>
+  </div>
+</section>
 
-    <h2 class="d">Part 2 · What stayed stubbornly broken (three honest nulls)</h2>
+<section class="band">
+  <div class="wrap">
+    <div class="prose">
+      <div class="lab">Part 2 · Persistent nulls</div>
+      <h2 class="sec-head d">What stayed stubbornly broken (three honest nulls)</h2>
 
     <p>Just as informative as what emerged is what refused to budge even at 27 billion parameters:</p>
 
@@ -344,20 +371,33 @@ def render_story(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <li><strong>Coarse-graining sparse autoencoders still collapses onto punctuation and formatting at 27B.</strong> Earlier we tested whether filtering a sparse autoencoder dictionary to keep only the most broadly active features would reveal universal narrative archetypes &mdash; a neural version of renormalization-group flow in physics. Re-testing across both <strong>9B</strong> and <strong>27B</strong> (using 131,072-feature dictionaries with 99% reconstruction fidelity) confirmed our negative law: broadly active sparse features stay dominated by sentence-initial tokens, periods, and line breaks. Even after masking out syntax using 111 unrelated neutral passages, unresolved plot tension decays to chance and causal ablation at 9B is null; and the handful of broad discourse features that still correlate with social apologies explain under 1% of the apology margin and are actively dampened by later layers.</li>
     </ol>
 
-    <h2 class="d">The bottom line: depth carries story geometry, not sparse generality</h2>
-    <p>Put both studies side by side and a clear picture clicks into place. High-level story structure in large transformers does <em>not</em> live in a few ultra-broad sparse autoencoder features that fire on every paragraph. It lives in the <strong>layer-by-layer depth hierarchy</strong> &mdash; where 27B strips away surface writer style and locks latent plot tension into a flat plateau across the second half of the network, composes two-step role relations cleanly across unseen domains, and resolves late-arriving plot facts without falling back on Plan A. Meanwhile, surface ordering quirks and loud unconditioned priors remain baked into the architecture and grow right alongside capability.</p>
-
-    <div class="caveat-box" style="margin-top:24px">
-      <strong>Honest caveats &amp; open boundaries:</strong> Gemma-2-27B ran in 4-bit compressed weights with full-precision activations on cloud L4 GPUs (every preflight invariant passed, including an automatic catch of a 16-bit outlier overflow in 27B&rsquo;s sparse cache); 27B&rsquo;s slow Stage 3 generation-patching sweep logged layers 17 and 24 before hitting a 90-minute timeout on layer 31 (so only its complete JSON selector/composition curves are treated as full committed sweeps); and on 9B&rsquo;s layer 24 sparse dissection, 16 features carry ~{l24_drop_pct}% of cross-story transfer while the remaining ~60% stays distributed across ~180 broader shared features and autoencoder error.
     </div>
   </div>
+</section>
 
-  <div class="layer-switch" style="margin-top:34px">
-    <span><strong>Inspect every table &amp; control:</strong> Exact p-values, kernel-algebra tautology math, 131k fp32 SAE audits, and catalog anchors.</span>
-    <a class="btn-tech-inline" href="technical/index.html">Open Technical Deep-Cut &rarr;</a>
+<section class="band-tint">
+  <div class="wrap">
+    <div class="prose">
+      <div class="lab">Takeaway &amp; honest limits</div>
+      <h2 class="sec-head d">The bottom line: depth carries story geometry, not sparse generality</h2>
+      <p>Put both studies side by side and a clear picture clicks into place. High-level story structure in large transformers does <em>not</em> live in a few ultra-broad sparse autoencoder features that fire on every paragraph. It lives in the <strong>layer-by-layer depth hierarchy</strong> &mdash; where 27B strips away surface writer style and locks latent plot tension into a flat plateau across the second half of the network, composes two-step role relations cleanly across unseen domains, and resolves late-arriving plot facts without falling back on Plan A. Meanwhile, surface ordering quirks and loud unconditioned priors remain baked into the architecture and grow right alongside capability.</p>
+
+      <div class="caveat-box" style="margin-top:20px">
+        <strong>Honest caveats &amp; open boundaries:</strong> Gemma-2-27B ran in 4-bit compressed weights with full-precision activations on cloud L4 GPUs (every preflight invariant passed, including an automatic catch of a 16-bit outlier overflow in 27B&rsquo;s sparse cache); 27B&rsquo;s slow Stage 3 generation-patching sweep logged layers 17 and 24 before hitting a 90-minute timeout on layer 31 (so only its complete JSON selector/composition curves are treated as full committed sweeps); and on 9B&rsquo;s layer 24 sparse dissection, 16 features carry ~{l24_drop_pct}% of cross-story transfer while the remaining ~60% stays distributed across ~180 broader shared features and autoencoder error.
+      </div>
+    </div>
+
+    <div class="deepcut-footer" style="margin-top:28px">
+      <div>
+        <div class="lab" style="color:var(--b)">Layer 2 · Technical Deep-Cut</div>
+        <div style="font-size:16px;font-weight:600;color:var(--ink);margin-top:4px">Inspect every table, p-value &amp; sparse audit</div>
+        <div style="font-size:14px;color:var(--mut);margin-top:2px">Kernel-algebra tautology math, 131k fp32 SAE audits, and catalog anchors.</div>
+      </div>
+      <a class="deepcut-btn" href="technical/index.html">Open Technical Deep-Cut &rarr;</a>
+    </div>
   </div>
+</section>
 
-</article>
 </main>"""
 
 
@@ -672,25 +712,29 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       <p class="fig-sub">Strictly disjoint 3-way domain folds across 40 domains &times; 120 ordered distinct role triples on <code>holonic_v2_rotated.json</code>. Solid curves track <code>cos(op23(op12(x)), op13(x))</code>; dashed curves show empirical split-fold ceiling <code>cos(op13_F0, op13_F2)</code>.</p>
       {fig_l9_curve}
     </div>
-    <div class="prose" style="overflow-x:auto">
-      <table class="data-table" style="font-size:12px">
+    <div class="prose">
+      <div class="table-wrap">
+      <table style="font-size:12px">
         <thead>
           <tr><th>Model &amp; Layer</th><th>Sel <code>rr_t</code> / <code>rr_w</code> (win)</th><th>L9 <code>cos</code></th><th>Ceiling (% ceil)</th><th><code>wh2</code> / <code>wsrc</code></th><th><code>perm</code> / <code>rev</code></th><th><code>rr_comp</code> vs <code>wh2</code></th><th><code>p</code> vs <code>wh2</code> / <code>wsrc</code></th></tr>
         </thead>
         <tbody>{"".join(l9_rows)}</tbody>
       </table>
+      </div>
       <p style="margin-top:10px;font-size:13.5px"><code>ridge=100</code> mid-layer sensitivity check holds identically (<code>9B L22</code> <code>sel_rr=1.553</code>, <code>L9_cos=+0.299</code>; <code>27B L24</code> <code>sel_rr=2.097</code>, <code>L9_cos=+0.263</code>). Exact <code>rr_mean = 3.500</code> at every layer.</p>
     </div>
   </div>
-  <div style="margin-top:24px;overflow-x:auto">
+  <div style="margin-top:24px">
     <h3 class="d" style="font-size:21px;margin:0 0 8px">Stage 3 Engine Patching at Scale (12 held-out domains &times; 6 pairs, &lambda; = 0.5, exact batch-1)</h3>
     <p style="margin:0 0 12px;font-size:14px;color:var(--mut);max-width:78ch">Preflight caught bf16 batch-padding drift (<code>0.204</code> nats on 9B, <code>0.578</code> on 27B) and switched scoring to exact batch-1 (<code>no_patch=0.0</code>, <code>rank=3.500</code>). Two-hop composed L9 patches lift the generator 5&times; stronger than 1.5B (<code>+0.998</code> at 9B L28, <code>p = 0.0403</code> vs norm-matched wrong source), yet ~70% of generator gain stays shared across wrong-source inputs (<code>+0.666</code>) and rank does not beat <code>role_only</code>.</p>
-    <table class="data-table" style="font-size:12px">
+    <div class="table-wrap">
+    <table style="font-size:12px">
       <thead>
         <tr><th>Model &amp; Layer</th><th><code>relation</code></th><th><code>comp_l9_norm</code></th><th><code>wrong_nat</code> / <code>norm</code></th><th><code>rand</code> / <code>pt</code></th><th><code>rel &minus; rand</code> (p)</th><th><code>rel &minus; wn</code> / <code>comp &minus; wm</code> (p)</th><th><code>ro</code> &rarr; <code>rel</code> rank</th></tr>
       </thead>
       <tbody>{"".join(ep_rows)}</tbody>
     </table>
+    </div>
     <p style="margin-top:8px;font-size:12px;color:var(--mut)">*27B-it Stage 3 rows come from the streamed Colab execution log prior to the 5400s session timeout during L31 (not re-run to respect the &le;12 CU budget cap); Stage 2 selector &amp; Law L9 JSON is committed in full.</p>
   </div>
 </div></section>
@@ -698,23 +742,27 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
 <section class="band" id="goal-reveal"><div class="wrap">
   <div class="lab">Section 2 · Sub-Experiment 1C — Goal-relative emergence, 27B late-reveal pass &amp; honest nulls</div>
   <h2 class="s d">27B unlocks late-reveal route choice while sharpening clause-order inversion and neutral priors</h2>
-  <div style="overflow-x:auto;margin-bottom:22px">
+  <div style="margin-bottom:22px">
     <h3 class="d" style="font-size:20px;margin:0 0 8px">2.1 Probe Benchmarks (1C-1 <code>reveal-order-invariance</code> &amp; 1C-2 <code>goal-relative</code>)</h3>
-    <table class="data-table" style="font-size:12.5px">
+    <div class="table-wrap">
+    <table style="font-size:12.5px">
       <thead>
         <tr><th>Model (Mid-Band)</th><th>1C-1 Primary</th><th>1C-1 <code>cos</code></th><th>1C-1 Timing / Clause</th><th>1C-2 Primary</th><th>1C-2 <code>cos</code></th><th>1C-2 <code>p_perm</code></th><th>1C-2 RDM <code>r</code> (p)</th></tr>
       </thead>
       <tbody>{"".join(probe_rows)}</tbody>
     </table>
+    </div>
   </div>
-  <div style="overflow-x:auto;margin-bottom:22px">
+  <div style="margin-bottom:22px">
     <h3 class="d" style="font-size:20px;margin:0 0 8px">2.2 <code>1C-4 late-reveal-route-choice</code> (600 cells: 192 controls + 384 stories + 24 repeats)</h3>
-    <table class="data-table" style="font-size:12.5px">
+    <div class="table-wrap">
+    <table style="font-size:12.5px">
       <thead>
         <tr><th>Model</th><th>All-Gates</th><th>Chronological (strict, q00, off)</th><th>Late Reveal (strict, q00, off)</th><th>Near-Adjacent (strict, q00, off)</th><th>All-3 Matched (p)</th><th>Drift</th></tr>
       </thead>
       <tbody>{"".join(lr_rows)}</tbody>
     </table>
+    </div>
   </div>
   <div class="pair">
     <div class="fig-frame">
@@ -742,8 +790,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
   <div class="lab">Section 3 · Sub-Experiment 1A — Absential v2 16k Gemma Scope SAE dissection (9B-it)</div>
   <h2 class="s d">Top-16 LOTO shared features spare L20 entity tracking and carry 35% of L24 wrong-item transfer</h2>
   <p class="prose" style="max-width:78ch;margin-bottom:14px">Baseline Gate 0 replicated PR #27 exactly (<code>&Delta;_abs = +0.1675</code>, 20/24, exact <code>p = 0.000316</code>). Because <code>gemma-scope-9b-it-res</code> publishes 16k SAEs only at layers 9, 20, and 31, we audited <code>L20_it</code>, <code>L23_pt</code>, <code>L24_pt</code> (PT SAEs transfer cleanly to 9B-it at <code>cos 0.914&ndash;0.922</code>), and native IT <code>L31_it</code> using strictly out-of-type LOTO top-16/32 feature selection. Cross-linked with our companion <a href="../../absentials/technical/index.html">Absentials Technical Deep-Cut</a>.</p>
-  <div style="overflow-x:auto">
-    <table class="data-table" style="font-size:12px">
+  <div class="table-wrap">
+    <table style="font-size:12px">
       <thead>
         <tr><th>SAE Layer</th><th>Recon <code>cos</code> / EV</th><th>Strict Shared (4/4&times;3/3)</th><th><code>dense_same</code></th><th><code>dense_wrong</code> (rnd)</th><th><code>shared16_only_wrong</code></th><th><code>ablate16_from_wrong</code> (drop, <code>p_lt</code>)</th><th><code>ablate16_from_same</code></th></tr>
       </thead>
@@ -773,14 +821,16 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
       </ul>
     </div>
   </div>
-  <div style="margin-top:22px;overflow-x:auto">
+  <div style="margin-top:22px">
     <h3 class="d" style="font-size:20px;margin:0 0 8px">Causal Faithfulness of High-<code>g</code> Content Survivors (Gemma-2-9B-it, 3-fold LOAO top-8 ablation)</h3>
-    <table class="data-table" style="font-size:12px">
+    <div class="table-wrap">
+    <table style="font-size:12px">
       <thead>
         <tr><th>Task &amp; Generality Pool</th><th>Mean <code>||&Delta;||</code></th><th>Treatment Shift (p)</th><th>Pass-Through (<code>pt</code>)</th><th>Random (3&times;)</th><th>Net &minus; <code>pt</code> (p)</th><th>Net &minus; Random (p)</th></tr>
       </thead>
       <tbody>{"".join(ca_abs_rows + ca_tos_rows)}</tbody>
     </table>
+    </div>
     <p style="margin-top:8px;font-size:13px;color:var(--mut)">Every <code>Absential v2</code> threshold is causally null (<code>p &ge; 0.28</code>). On <code>Taxonomy of Sorry L31</code>, high-<code>g</code> survivors move the 5-sorry margin by only <code>&minus;0.060</code> nats (&lt;1% of the <code>+8.74</code> false-accuse margin) — strictly <em>smaller</em> than offline direct <code>pass_through</code> (<code>&minus;0.095</code> nats, <code>net &minus; pt = +0.035</code>, <code>p = 0.0003</code>), proving downstream layers dampen rather than route apology behavior through high-<code>g</code> features.</p>
   </div>
 </div></section>

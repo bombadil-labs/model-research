@@ -745,6 +745,106 @@ h3.sub {
   color: var(--mut);
 }
 
+/* Responsive editorial dot-ratio & simple-bar charts (text never collides or clips) */
+.dot-chart {
+  display: flex;
+  flex-direction: column;
+}
+.dot-row {
+  padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--hair) 75%, transparent);
+}
+.dot-row:first-child { padding-top: 4px; }
+.dot-row:last-child { padding-bottom: 4px; border-bottom: none; }
+.dot-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.dot-row-label {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ink);
+  flex: 1 1 220px;
+}
+.dot-row-val {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.38;
+  white-space: nowrap;
+}
+.dot-row-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+.dot-strip-svg {
+  margin-top: 8px;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  display: block;
+}
+
+.bar-comp {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bar-comp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bar-comp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.bar-comp-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.36;
+  color: var(--ink);
+  flex: 1 1 200px;
+}
+.bar-comp-val {
+  font-size: 13px;
+  font-weight: 600;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.36;
+  white-space: nowrap;
+}
+.bar-comp-track {
+  width: 100%;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--tint);
+  overflow: hidden;
+}
+.bar-comp-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+.bar-comp-note {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+@media (max-width: 520px) {
+  .editorial-fig { padding: 16px 16px; }
+  .dot-row-val, .bar-comp-val { white-space: normal; }
+}
+
 /* Honest caveats / uncertainty callout */
 .caveat-box {
   background: var(--tint);
@@ -859,6 +959,14 @@ h3.sub {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  margin: 12px 0;
+}
+.table-wrap:first-child { margin-top: 0; }
+.table-wrap:last-child { margin-bottom: 0; }
+.table-wrap table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13.5px;
 }
 table {
   border-collapse: collapse;
@@ -1437,6 +1545,7 @@ code {
   background: var(--tint);
   padding: 1px 5px;
   border-radius: 3px;
+  overflow-wrap: anywhere;
 }
 footer {
   border-top: 2px solid var(--rule);

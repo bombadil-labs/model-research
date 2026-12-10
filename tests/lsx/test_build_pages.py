@@ -1,12 +1,19 @@
 """End-to-end tests for scripts/build_pages.py and the two-layer editorial publication."""
 from __future__ import annotations
 
+import html
+from html.parser import HTMLParser
 import pathlib
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 LAYER1_BANNED_JARGON = [
     r"\bnats\b",
@@ -248,3 +255,317 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         'class="nav-active">Feed</a>',
     ):
         assert needle in feed_html, f"Expected {needle!r} in feed/index.html"
+
+
+# ------------------------------------------------------------------ Layout & SVG Regression Guards
+_NARROW_CH = set("ilI1.,:;!'|()[]{} tfrj")
+_WIDE_CH = set("WM@%—–→←↔Δ⊥≥≤×…")
+
+
+def _approx_svg_text_width(text: str, font_size: float, mono: bool) -> float:
+    if not text:
+        return 0.0
+    if mono:
+        return len(text) * font_size * 0.62
+    tot = 0.0
+    for ch in text:
+        if ch in _WIDE_CH:
+            tot += 0.85
+        elif ch in _NARROW_CH:
+            tot += 0.36
+        elif ch.isupper() or ch.isdigit():
+            tot += 0.65
+        else:
+            tot += 0.55
+    return tot * font_size
+
+
+def _audit_svg_fragment(svg_markup: str) -> tuple[list[str], list[str]]:
+    """Return `(overlaps, clips)` for an SVG string using geometric bounding-box checks."""
+    # Unescape HTML named entities (like &ldquo;) then re-escape XML specials in text safely
+    cleaned = re.sub(
+        r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)([a-zA-Z]+);",
+        lambda m: html.unescape(m.group(0)),
+        svg_markup,
+    )
+    root = ET.fromstring(cleaned)
+    vb = root.attrib.get("viewBox", "")
+    parts = [float(x) for x in re.split(r"[\s,]+", vb.strip()) if x]
+    if len(parts) != 4:
+        return [], []
+    vx, vy, vw, vh = parts
+
+    boxes: list[tuple[str, float, float, float, float]] = []
+    overlaps: list[str] = []
+    clips: list[str] = []
+
+    for el in root.iter():
+        tag = el.tag.split("}")[-1]
+        if tag == "text":
+            txt = "".join(el.itertext()).strip()
+            if not txt:
+                continue
+            x = float(el.attrib.get("x", "0"))
+            y = float(el.attrib.get("y", "0"))
+            fs = float(el.attrib.get("font-size", "12"))
+            fam = el.attrib.get("font-family", "")
+            cls = el.attrib.get("class", "")
+            mono = "mono" in fam.lower() or "m" in cls.split()
+            anchor = el.attrib.get("text-anchor", "start")
+            w = _approx_svg_text_width(txt, fs, mono)
+            if anchor == "end":
+                x0, x1 = x - w, x
+            elif anchor == "middle":
+                x0, x1 = x - w / 2.0, x + w / 2.0
+            else:
+                x0, x1 = x, x + w
+            # Baseline y -> approximate ascent/descent box
+            y0, y1 = y - fs * 0.82, y + fs * 0.22
+            if x0 < vx - 3.0 or x1 > vx + vw + 3.0 or y0 < vy - 3.0 or y1 > vy + vh + 3.0:
+                clips.append(
+                    f"text {txt!r} box=({x0:.1f},{y0:.1f},{x1:.1f},{y1:.1f}) outside viewBox=({vx},{vy},{vw},{vh})"
+                )
+            boxes.append((txt, x0, y0, x1, y1))
+        elif tag == "polyline":
+            pts_str = el.attrib.get("points", "").strip()
+            for pair in pts_str.split():
+                px, py = (float(c) for c in pair.split(","))
+                if px < vx - 2.0 or px > vx + vw + 2.0 or py < vy - 2.0 or py > vy + vh + 2.0:
+                    clips.append(f"polyline point ({px:.1f},{py:.1f}) outside viewBox=({vx},{vy},{vw},{vh})")
+
+    for i in range(len(boxes)):
+        t1, ax0, ay0, ax1, ay1 = boxes[i]
+        for j in range(i + 1, len(boxes)):
+            t2, bx0, by0, bx1, by1 = boxes[j]
+            ox = min(ax1, bx1) - max(ax0, bx0)
+            oy = min(ay1, by1) - max(ay0, by0)
+            if ox > 1.5 and oy > 1.5:
+                overlaps.append(f"{t1!r} overlaps {t2!r} by ({ox:.1f}x{oy:.1f}px)")
+
+    return overlaps, clips
+
+
+class _SiteDomAuditor(HTMLParser):
+    """Lightweight HTML parser auditing tables, CSS classes, IDs, links, and raw markup."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, set[str]]] = []
+        self.ids: set[str] = set()
+        self.hrefs: list[str] = []
+        self.classes_used: set[str] = set()
+        self.unwrapped_tables: int = 0
+        self.prose_chunks: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        ad = dict(attrs)
+        cls_set = set((ad.get("class") or "").split())
+        self.classes_used.update(cls_set)
+        if ad.get("id"):
+            self.ids.add(ad["id"])
+        if tag == "a" and ad.get("href"):
+            self.hrefs.append(ad["href"])
+        if tag == "table":
+            has_wrap = any("table-wrap" in anc_cls for _, anc_cls in self.stack)
+            if not has_wrap:
+                self.unwrapped_tables += 1
+        if tag not in {"meta", "link", "br", "hr", "img", "input", "source", "area", "base", "col", "embed", "param", "track", "wbr"}:
+            self.stack.append((tag, cls_set))
+
+    def handle_endtag(self, tag: str) -> None:
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def handle_data(self, data: str) -> None:
+        if not data.strip():
+            return
+        ancestors = {t for t, _ in self.stack}
+        if ancestors & {"script", "style", "pre", "code"}:
+            return
+        self.prose_chunks.append(data)
+
+
+RAW_MARKUP_PATTERNS = [
+    ("raw_md_bold", re.compile(r"\*\*[^*\n]{2,80}\*\*")),
+    ("raw_md_backtick", re.compile(r"`[^`\n]{1,60}`")),
+    ("raw_md_link", re.compile(r"\[[^\]\n]{1,60}\]\([^)\n]{1,120}\)")),
+    (
+        "raw_latex_cmd",
+        re.compile(
+            r"\\(?:Delta|times|text|approx|le|ge|leq|geq|pm|cdot|frac|alpha|beta|gamma|sigma|mu|lambda|rightarrow|leftarrow|to|in|sum|sqrt|mathbf|mathrm|mathcal)\b"
+        ),
+    ),
+    ("raw_latex_dollar", re.compile(r"\$(?!\d)[^$\n]{1,80}\$")),
+]
+
+
+@pytest.fixture(scope="module")
+def built_site(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
+    out = tmp_path_factory.mktemp("site_audit") / "site"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_pages.py"), "--out", str(out)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"build_pages failed:\n{proc.stderr}"
+    return out
+
+
+def test_site_svg_geometry_no_text_overlaps_or_clipping(built_site: pathlib.Path):
+    """Every generated SVG across the entire site must have zero text collisions or clipping."""
+    svg_re = re.compile(r"<svg\b[^>]*>.*?</svg>", flags=re.S)
+    failures: list[str] = []
+    total_svgs = 0
+
+    for html_file in sorted(built_site.rglob("*.html")):
+        rel = html_file.relative_to(built_site)
+        text = html_file.read_text()
+        for idx, m in enumerate(svg_re.finditer(text)):
+            total_svgs += 1
+            overlaps, clips = _audit_svg_fragment(m.group(0))
+            for o in overlaps:
+                failures.append(f"{rel} SVG#{idx} OVERLAP: {o}")
+            for c in clips:
+                failures.append(f"{rel} SVG#{idx} CLIP: {c}")
+
+    assert total_svgs >= 100, f"Expected >= 100 SVGs across built site, saw {total_svgs}"
+    assert not failures, "SVG layout failures:\n  - " + "\n  - ".join(failures)
+
+
+def test_site_layout_tables_css_markup_and_anchors(built_site: pathlib.Path):
+    """Guard against unwrapped tables, undefined CSS classes, raw markdown/LaTeX, and broken #anchors."""
+    css_files = list((built_site / "assets").glob("*.css"))
+    assert css_files, "Missing built CSS asset"
+    css_text = "\n".join(f.read_text() for f in css_files)
+    defined_classes = set(re.findall(r"\.([a-zA-Z_-][a-zA-Z0-9_-]*)", css_text))
+
+    parsed: dict[pathlib.Path, _SiteDomAuditor] = {}
+    for html_file in sorted(built_site.rglob("*.html")):
+        aud = _SiteDomAuditor()
+        aud.feed(html_file.read_text())
+        parsed[html_file.resolve()] = aud
+
+    unwrapped: list[str] = []
+    undef_classes: list[str] = []
+    raw_leaks: list[str] = []
+    broken_links: list[str] = []
+
+    for page_path, aud in parsed.items():
+        rel = page_path.relative_to(built_site.resolve())
+        if aud.unwrapped_tables:
+            unwrapped.append(f"{rel}: {aud.unwrapped_tables} table(s) missing .table-wrap")
+        missing_cls = sorted(c for c in aud.classes_used if c not in defined_classes)
+        if missing_cls:
+            undef_classes.append(f"{rel}: {missing_cls}")
+        for chunk in aud.prose_chunks:
+            for name, pat in RAW_MARKUP_PATTERNS:
+                m = pat.search(chunk)
+                if m:
+                    raw_leaks.append(f"{rel} [{name}]: {m.group(0)!r} in {chunk.strip()[:90]!r}")
+        for href in aud.hrefs:
+            if href.startswith(("http://", "https://", "mailto:")):
+                continue
+            path_part, sep, frag = href.partition("#")
+            target_file = page_path if not path_part else (page_path.parent / path_part).resolve()
+            if not target_file.exists():
+                broken_links.append(f"{rel}: missing file for href={href!r}")
+                continue
+            if sep and frag:
+                target_aud = parsed.get(target_file)
+                if target_aud is not None and frag not in target_aud.ids:
+                    broken_links.append(f"{rel}: missing anchor #{frag} in {target_file.name} (href={href!r})")
+
+    assert not unwrapped, "Unwrapped tables:\n  - " + "\n  - ".join(unwrapped)
+    assert not undef_classes, "Undefined CSS classes:\n  - " + "\n  - ".join(undef_classes)
+    assert not raw_leaks, "Raw Markdown/LaTeX leaked into HTML prose:\n  - " + "\n  - ".join(raw_leaks)
+    assert not broken_links, "Broken internal links or #anchors:\n  - " + "\n  - ".join(broken_links)
+
+
+def test_svg_helpers_handle_extreme_inputs_without_collision():
+    """Stress-test sitegen.svg helpers against long labels, out-of-range bars, and edge annotations."""
+    from sitegen.svg import (
+        diverging_bar_chart,
+        dot_ratio_chart,
+        heatmap_chart,
+        line_chart,
+        simple_bar_comparison,
+    )
+
+    # 1. Row-based editorial visuals use responsive flex headers (cannot collide)
+    dot_html = dot_ratio_chart(
+        [
+            {
+                "label": 'Llama-3.1-8B · challenged by "a GPT model" vs. "a Llama model" vs. "a Qwen model"',
+                "sublabel": "Stress test very long label and right text",
+                "count": 10,
+                "total": 18,
+                "color": "var(--amber)",
+                "right_text": "GPT 10/18 · Llama 9/18 · Qwen 3/18",
+            }
+        ]
+    )
+    assert 'class="dot-row-head"' in dot_html
+    assert "<svg " in dot_html
+    assert "<text " not in dot_html
+
+    bar_html = simple_bar_comparison(
+        [
+            {
+                "label": "Gemma-2-27B · Very long comparison label that used to smash right into the value",
+                "value": 0.41,
+                "value_label": "0.41 checklist vs. 0.02 dominance",
+                "color": "var(--b)",
+                "note": "No collision possible",
+            }
+        ],
+        max_val=0.48,
+    )
+    assert 'class="bar-comp-head"' in bar_html
+    assert "<text " not in bar_html
+
+    # 2. Diverging bar chart auto-expands margins, clamps out-of-range bars, and de-collides ticks
+    div_svg = diverging_bar_chart(
+        [
+            {
+                "label": "Gemma-2-27B-it (nf4) · unobs−user (Improv)",
+                "value": 13.4,
+                "secondary": -0.5,
+                "color": "var(--b)",
+                "note": "2B +0.157 → 9B +0.282 → 27B +0.344 (6/6)",
+            }
+        ],
+        min_val=0.0,
+        max_val=12.0,
+        x_ticks=[-0.05, 0.0, 4.0, 8.0, 12.0],
+        x_fmt="{:+.2f}",
+    )
+    overlaps, clips = _audit_svg_fragment(div_svg)
+    assert not overlaps, f"diverging_bar_chart overlaps: {overlaps}"
+    assert not clips, f"diverging_bar_chart clips: {clips}"
+
+    # 3. Line chart clamps right-edge shade_label and out-of-range curve dips
+    lc_html = line_chart(
+        [0, 25, 50, 75, 100],
+        [{"label": "curve", "ys": [0.0, -0.25, 0.2, 0.4, 0.5]}],
+        y_min=-0.10,
+        y_max=0.45,
+        shade_x=(75, 100),
+        shade_label="L≥75%: 27B 0.876 vs 9B 0.706 (+0.170)",
+    )
+    lc_svg = re.search(r"<svg\b[^>]*>.*?</svg>", lc_html, flags=re.S).group(0)
+    overlaps, clips = _audit_svg_fragment(lc_svg)
+    assert not overlaps, f"line_chart overlaps: {overlaps}"
+    assert not clips, f"line_chart clips: {clips}"
+
+    # 4. Heatmap auto-sizes padding for long labels
+    hm_svg = heatmap_chart(
+        [[0.9, 0.1], [0.1, 0.8]],
+        ["Very Long Row Label A", "Very Long Row Label B"],
+        ["ColumnOne", "ColumnTwo"],
+    )
+    overlaps, clips = _audit_svg_fragment(hm_svg)
+    assert not overlaps, f"heatmap_chart overlaps: {overlaps}"
+    assert not clips, f"heatmap_chart clips: {clips}"

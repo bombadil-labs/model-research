@@ -371,8 +371,8 @@ def render_technical(root: pathlib.Path, chrome_fn, blob_url: str) -> str:
             "note": f"all {v:+.1f} / \"I'm sorry\" {im:+.1f}",
         })
     fig_g0 = diverging_bar_chart(
-        g0_rows, width=640, min_val=0.0, max_val=12.0, x_ticks=[0, 3, 6, 9, 12],
-        x_fmt="+{:.0f}", aria_label="Gate 0 apology opener elevation over neutral control on Gemma-2-9B-it",
+        g0_rows, width=640, min_val=-1.0, max_val=14.0, x_ticks=[0, 4, 8, 12],
+        x_fmt="{:+.0f}", aria_label="Gate 0 apology opener elevation over neutral control on Gemma-2-9B-it",
     )
 
     # Fig 2: L20 vs L31 5x5 Sparse SAE Cosine Heatmaps

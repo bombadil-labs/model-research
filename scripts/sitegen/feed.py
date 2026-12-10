@@ -268,7 +268,7 @@ def render_home_feed_section(root: pathlib.Path, limit: int = 5) -> tuple[str, d
         <a class="btn-story" href="feed/index.html">View full lab feed ({total} posts) &rarr;</a>
       </div>
     </div>
-    <div class="feed-stream feed-stream-home">
+    <div class="feed-stream">
       {items_html}
     </div>
     <div class="feed-home-footer">
