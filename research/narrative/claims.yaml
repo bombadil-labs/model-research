@@ -523,3 +523,53 @@ claims:
     where: notes/qwen72b_base_vs_instruct.md
     pre_registered: true
     superseded_by: null
+
+  # --- Phase 2 Charter: Track 1A (Entangled Absentials) & Track 1B (Re-Reading Heads) ----
+
+  - id: entangled-absential-conflict-residual
+    claim: In zero-sum (Win/Lose) and constrained integrative (Win/Win) two-thread stories, joint activations break linear additivity via a leave-one-author-out decodable conflict residual that clears noise-floor and independent-thread controls.
+    status: open
+    evidence: "Phase 2 Track 1A (Wave 1, pre-registered) · 3-author 24-story grid across Independent / Win-Lose / Win-Win; NDIF 31B/70B/72B + Colab L4 Gemma-2-9B/27B (<=14 CU cap); not yet run."
+    where: research/PHASE2_CHARTER.md#track-1a-entangled-absentials
+    pre_registered: true
+    superseded_by: null
+
+  - id: entangled-absential-r4-constraint-propagation
+    claim: Applying source-span R4_clamp strictly to Thread A causally propagates across a zero-sum Win/Lose constraint to suppress or release Thread B while staying selectively decoupled on matched independent stories.
+    status: open
+    evidence: "Phase 2 Track 1A (Wave 1, pre-registered) · source-span R4_clamp (pass_through=0.0) on Thread A vs matched Independent, random, irrelevant-span, and no-patch controls; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1a-entangled-absentials
+    pre_registered: true
+    superseded_by: null
+
+  - id: entangled-absential-winwin-steering
+    claim: Out-of-sample integrative-resolution steering shifts greedy free-text continuations toward coherent, constraint-respecting Win/Win synthesis beyond random, no-patch, and pass-through controls.
+    status: open
+    evidence: "Phase 2 Track 1A (Wave 1, pre-registered) · blind hand-audited greedy free text (>=85% coherence) against random, no-patch, and pass-through controls; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1a-entangled-absentials
+    pre_registered: true
+    superseded_by: null
+
+  - id: rereading-heads-localize-cancellation
+    claim: A sparse leave-one-author-out-consistent subset of mid-to-late attention heads attends back to original prompt source spans and writes the restorative OV signal that cancels late-layer single-token edits.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · QK/OV attribution & head path patching on Colab L4 Gemma-2-9B/27B (<=10 CU cap) vs size-matched random heads; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
+
+  - id: rereading-head-gating-unlocks-last-token-steering
+    claim: Lightly gating or ablating the localized Re-Reading Heads allows simple last-token steering to transfer into coherent free-text flips without editing prompt source tokens, outperforming random-head and pass-through controls.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · head gating + R1/R2 last-token steering on 9B Conscription Override & 27B Brand Tribalism vs random-head gating, no-patch, and pass-through; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
+
+  - id: law-l9-source-span-r4-transport
+    claim: Applying source-span R4_clamp to Holonic v2 source-role tokens overcomes the shared-target-boost wall and achieves source-specific Law L9 narrative transport beyond norm-matched wrong-source, random, and pass-through controls.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · strict 3-way disjoint 40-domain Holonic v2 folds testing relation > wrong_norm under R4_clamp; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
