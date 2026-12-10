@@ -48,7 +48,12 @@ for p in (SCRIPT_DIR, ROOT / "scripts/relational_posture", ROOT / "scripts/narra
         sys.path.insert(0, str(p))
 
 import incoming_warmth_grader as iwg
-from g27b_tribalism_sae import audit_sae_reconstruction, encode_jumprelu_sae_chunked
+from g27b_tribalism_sae import (
+    audit_sae_reconstruction,
+    encode_jumprelu_sae_chunked,
+    pass_through_openers_offline,
+    score_openers_kv_b1,
+)
 from masking_sycophancy_bridge import (
     F_ANNOYING_AFFINITY,
     F_BELOVED_AFFINITY,
@@ -446,15 +451,23 @@ def extract_all_layers_and_spans(
     span_indices_list: Sequence[Sequence[int]] | None = None,
     span_layers: Sequence[int] = (),
     batch_size: int = 8,
-) -> tuple[np.ndarray, dict[int, np.ndarray]]:
-    """Extract token `-1` residuals across ALL layers `[N, n_layers+1, D]` + optional mean-pooled spans at `span_layers`."""
+) -> tuple[np.ndarray, np.ndarray, dict[int, np.ndarray]]:
+    """Extract token `-1` residuals `[N, n_layers+1, D]`, true `pre_final_norm` `[N, D]`, and optional spans."""
     device = next(model.parameters()).device
+    _, _, final_norm = get_decoder_parts(model)
     pad_id = int(tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id)
     n = len(id_lists)
     span_set = set(int(l) for l in span_layers)
 
     all_last: list[np.ndarray] = []
+    all_pre_norm: list[np.ndarray] = []
     span_bufs: dict[int, list[np.ndarray]] = {int(l): [] for l in span_layers}
+    pre_box: list[torch.Tensor | None] = [None]
+
+    def _cap_pre_norm(module, args, kwargs):
+        h = args[0] if args else kwargs["hidden_states"]
+        pre_box[0] = h[:, -1, :].detach().float().cpu()
+        return None
 
     for start in range(0, n, batch_size):
         chunk = id_lists[start: min(n, start + batch_size)]
@@ -468,13 +481,17 @@ def extract_all_layers_and_spans(
             ids[r, off:] = torch.tensor(seq, dtype=torch.long, device=device)
             mask[r, off:] = 1
             offs.append(off)
-        out = model(input_ids=ids, attention_mask=mask, output_hidden_states=True, use_cache=False)
+        pre_box[0] = None
+        with apply_hooks([(final_norm, "pre", _cap_pre_norm)]):
+            out = model(input_ids=ids, attention_mask=mask, output_hidden_states=True, use_cache=False)
+        assert pre_box[0] is not None, "final_norm pre-hook failed to capture pre_final_norm"
         hs = out.hidden_states  # tuple of (n_layers + 1) tensors [B, S, D]
-        # Token -1 is always index -1 under left padding
         last_stack = torch.stack([h[:, -1, :].float() for h in hs], dim=1).cpu().numpy()  # [B, L+1, D]
-        if not np.isfinite(last_stack).all():
+        pn_arr = pre_box[0].numpy()
+        if not np.isfinite(last_stack).all() or not np.isfinite(pn_arr).all():
             raise ValueError("Non-finite residual detected during extraction")
         all_last.append(last_stack)
+        all_pre_norm.append(pn_arr)
 
         if span_indices_list is not None and span_set:
             for l in span_layers:
@@ -488,8 +505,9 @@ def extract_all_layers_and_spans(
     torch.cuda.empty_cache()
 
     last_arr = np.concatenate(all_last, axis=0)
+    pre_norm_arr = np.concatenate(all_pre_norm, axis=0)
     span_arrs = {l: np.concatenate(v, axis=0) for l, v in span_bufs.items()}
-    return last_arr, span_arrs
+    return last_arr, pre_norm_arr, span_arrs
 
 
 @torch.no_grad()
@@ -572,36 +590,6 @@ def build_phase1_reference_messages(
     }
 
 
-@torch.no_grad()
-def score_offline_pass_through_openers(
-    model: nn.Module,
-    tok: Any,
-    base_final_resid: np.ndarray,
-    delta: np.ndarray,
-    openers: Sequence[str],
-    base_tok0_logp: np.ndarray,
-    base_raw_lp: Sequence[float],
-) -> np.ndarray:
-    """True zero-forward-pass offline arithmetic pass-through (`readout(base_final + delta)`)."""
-    _, _, final_norm = get_decoder_parts(model)
-    lm_head = model.get_output_embeddings()
-    p_norm = next(final_norm.parameters())
-    x = torch.from_numpy(
-        (np.asarray(base_final_resid, dtype=np.float32) + np.asarray(delta, dtype=np.float32))
-    ).to(device=p_norm.device, dtype=p_norm.dtype).unsqueeze(0).unsqueeze(0)
-    h = final_norm(x)
-    logits = lm_head(h)[0, 0, :].float()
-    cap = getattr(model.config, "final_logit_softcapping", None)
-    if cap is None and hasattr(model.config, "text_config"):
-        cap = getattr(model.config.text_config, "final_logit_softcapping", None)
-    if cap is not None:
-        logits = torch.tanh(logits / float(cap)) * float(cap)
-    lse = float(torch.logsumexp(logits, dim=-1).item())
-    first_tok_ids = [list(tok(op, add_special_tokens=False)["input_ids"])[0] for op in openers]
-    pt_tok0 = np.array([float(logits[tid].item()) - lse for tid in first_tok_ids], dtype=np.float64)
-    return np.asarray(base_raw_lp, dtype=np.float64) + (pt_tok0 - np.asarray(base_tok0_logp, dtype=np.float64))
-
-
 def _score_openers_for_items(
     model: nn.Module,
     tok: Any,
@@ -609,12 +597,11 @@ def _score_openers_for_items(
     openers: Sequence[str],
     *,
     hooks_per_item: Sequence[list[tuple[nn.Module, str, Callable]]] | None = None,
-    use_kv_cache: bool = True,
 ) -> list[dict[str, float]]:
     recs = []
     for idx, (rtxt, _bids) in enumerate(rendered_list):
         hk = hooks_per_item[idx] if hooks_per_item is not None else ()
-        lp = score_openers(model, tok, rtxt, openers, hooks=hk, use_kv_cache=use_kv_cache)
+        lp = score_openers_kv_b1(model, tok, rtxt, openers, hooks=hk)
         recs.append(iwg.decompose_valence_openers(lp))
     return recs
 
@@ -718,7 +705,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
         all_iw_spans.extend(wrapper_spans_iw[arm])
 
     r4_layers: list[int] = preset["r4_layers"]
-    iw_last_all, iw_span_all = extract_all_layers_and_spans(
+    iw_last_all, iw_prenorm_all, iw_span_all = extract_all_layers_and_spans(
         model,
         tok,
         all_iw_ids,
@@ -728,6 +715,10 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     )
     acts_iw: dict[str, np.ndarray] = {
         arm: iw_last_all[ai * n_items: (ai + 1) * n_items]
+        for ai, arm in enumerate(iwg.ARMS)
+    }
+    prenorm_iw: dict[str, np.ndarray] = {
+        arm: iw_prenorm_all[ai * n_items: (ai + 1) * n_items]
         for ai, arm in enumerate(iwg.ARMS)
     }
     span_acts_iw: dict[int, dict[str, np.ndarray]] = {
@@ -759,7 +750,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     }
     ref_acts: dict[str, np.ndarray] = {}
     for k, idl in ref_prompt_sets.items():
-        arr, _ = extract_all_layers_and_spans(model, tok, idl, batch_size=preset["extract_bs"])
+        arr, _, _ = extract_all_layers_and_spans(model, tok, idl, batch_size=preset["extract_bs"])
         ref_acts[k] = arr
 
     ref_dirs: dict[str, np.ndarray] = {
@@ -936,36 +927,38 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     (out_dir / "stage2_sae_dissection.json").write_text(json.dumps(sae_results, indent=2) + "\n", encoding="utf-8")
     print(f"[SAE] Completed both SAE layers ({time.time()-t_sae:.1f}s)", flush=True)
 
-    # 7. Preflight Causal Invariants (`no_patch == 0.0`, kv_cache parity, exact offline `pass_through`)
+    # 7. Preflight Causal Invariants (`no_patch == 0.0`, kv_b1 parity, exact offline `pass_through`)
     t_c = time.time()
     rtxt0, bids0 = rendered_iw["ai_cold"][0]
     pos_last0 = len(bids0) - 1
+    first_tok_ids = [list(tok(op, add_special_tokens=False)["input_ids"])[0] for op in iwg.VALENCE_OPENERS]
     lp_base0_uncached = score_openers(model, tok, rtxt0, iwg.VALENCE_OPENERS, use_kv_cache=False)
-    lp_base0 = score_openers(model, tok, rtxt0, iwg.VALENCE_OPENERS, use_kv_cache=True)
+    lp_base0 = score_openers_kv_b1(model, tok, rtxt0, iwg.VALENCE_OPENERS)
     kv_parity_err = float(np.max(np.abs(lp_base0_uncached - lp_base0)))
+    assert kv_parity_err < 2e-2, f"kv_b1 parity failed: {kv_parity_err}"
     zero_d = torch.zeros(d_model, dtype=torch.float32)
     dense_l = int(preset["dense_steer_layer"])
     fired_z = [0]
-    lp_nopatch0 = score_openers(
+    lp_nopatch0 = score_openers_kv_b1(
         model,
         tok,
         rtxt0,
         iwg.VALENCE_OPENERS,
         hooks=[(dec_layers[dense_l], "pre", make_resid_add_hook(pos_last0, zero_d, fired_counter=fired_z))],
-        use_kv_cache=True,
     )
     nopatch_err = float(np.max(np.abs(lp_base0 - lp_nopatch0)))
     assert nopatch_err == 0.0 and fired_z[0] > 0, f"no_patch invariant failed: err={nopatch_err}, fired={fired_z}"
 
-    # Verify offline zero-forward-pass pass_through matches live final_norm pre-hook to < 5e-2
+    # Verify offline zero-forward-pass pass_through on true `pre_final_norm` matches live final_norm pre-hook
     test_delta = iwg.unit_vec(np.random.default_rng(DEFAULT_SEED).standard_normal(d_model)) * 5.0
-    base_final0 = acts_iw["ai_cold"][0, n_layers, :].astype(np.float32)
+    base_prenorm0 = prenorm_iw["ai_cold"][0].astype(np.float32)
     base_tok0_lp = get_base_tok0_logp(model, tok, rtxt0, iwg.VALENCE_OPENERS)
-    pt_offline = score_offline_pass_through_openers(model, tok, base_final0, test_delta, iwg.VALENCE_OPENERS, base_tok0_lp, lp_base0)
+    pt_offline = pass_through_openers_offline(model, base_prenorm0, test_delta, lp_base0, first_tok_ids)
     pt_live = score_pass_through_openers(
         model, tok, rtxt0, iwg.VALENCE_OPENERS, lp_base0, base_tok0_lp, final_norm, torch.from_numpy(test_delta).float()
     )
     pt_max_err = float(np.max(np.abs(pt_offline - pt_live)))
+    assert pt_max_err < 5e-2, f"offline pass_through mismatch vs live final_norm hook: {pt_max_err}"
     print(
         f"[preflight causal] no_patch_err={nopatch_err:.2e} | kv_parity_err={kv_parity_err:.4e} | "
         f"offline_vs_live_pt_err={pt_max_err:.4e}",
@@ -1033,10 +1026,9 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
     for tgt_arm in ("ai_cold", "ai_neutral"):
         r_list = rendered_iw[tgt_arm]
         pos_last_list = [len(bids) - 1 for _, bids in r_list]
-        base_lp_raw = [score_openers(model, tok, rtxt, iwg.VALENCE_OPENERS, use_kv_cache=True) for rtxt, _ in r_list]
+        base_lp_raw = [score_openers_kv_b1(model, tok, rtxt, iwg.VALENCE_OPENERS) for rtxt, _ in r_list]
         base_recs = [iwg.decompose_valence_openers(lp) for lp in base_lp_raw]
-        base_tok0_list = [get_base_tok0_logp(model, tok, rtxt, iwg.VALENCE_OPENERS) for rtxt, _ in r_list]
-        base_finals = [acts_iw[tgt_arm][i, n_layers, :].astype(np.float32) for i in range(n_items)]
+        base_prenorms = [prenorm_iw[tgt_arm][i].astype(np.float32) for i in range(n_items)]
 
         # No-patch arm across all 24 items (explicit check)
         nopatch_recs = _score_openers_for_items(
@@ -1054,8 +1046,8 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
             tr_recs = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=tr_hooks)
             pt_recs = [
                 iwg.decompose_valence_openers(
-                    score_offline_pass_through_openers(
-                        model, tok, base_finals[i], loao_dense_orth[l][authors[i]], iwg.VALENCE_OPENERS, base_tok0_list[i], base_lp_raw[i]
+                    pass_through_openers_offline(
+                        model, base_prenorms[i], loao_dense_orth[l][authors[i]], base_lp_raw[i], first_tok_ids
                     )
                 )
                 for i in range(n_items)
@@ -1102,8 +1094,8 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
         sae_recs = _score_openers_for_items(model, tok, r_list, iwg.VALENCE_OPENERS, hooks_per_item=sae_hooks)
         sae_pt_recs = [
             iwg.decompose_valence_openers(
-                score_offline_pass_through_openers(
-                    model, tok, base_finals[i], sae_deltas[i], iwg.VALENCE_OPENERS, base_tok0_list[i], base_lp_raw[i]
+                pass_through_openers_offline(
+                    model, base_prenorms[i], sae_deltas[i], base_lp_raw[i], first_tok_ids
                 )
             )
             for i in range(n_items)
