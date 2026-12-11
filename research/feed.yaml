@@ -28,6 +28,37 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-phase2-track2a2-pure-warmth-deconfound"
+    date: "2026-12-10 22:45"
+    kind: "null"
+    models:
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-9B-it"
+      - "Gemma-4-31B-it"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Warmth deconfound: 95.5% of Qwen-72B flaw drop was terseness, while pure warmth stays real"
+    body: >-
+      Stripping every priming and brevity cue from our 24-task warmth benchmark and crossing pure
+      relational tone against explicit step-by-step vs. concise instructions across five models
+      (1,440 completions) cleanly separates two effects. Behaviorally, Qwen2.5-72B's embedded-flaw
+      gap is 95.5% explicit detail instruction (14/18 step-by-step vs. 1/18 concise, with pure
+      contempt matching pure warmth 5/6 vs. 5/6) and 0.0% pure warmth, falsifying the claim that
+      warmth alone boosts task accuracy (while Gemma-4-31B catches 36/36 regardless of tone or
+      brevity). Internally, pure warmth still transfers across human and peer-AI senders on all
+      five models (cosine +0.67 to +0.75) on an axis orthogonal to detail (-0.015 on 72B), and on
+      Gemma-2-9B prefix clamping shifts relational warmth (21x–25x random controls) without
+      overriding an untouched brevity rule.
+    links:
+      - label: "Primary Note (incoming_warmth_deconfound_v1.md)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/incoming_warmth_deconfound_v1.md"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "Catalog: 9B Pure Warmth vs. Detail Dissociation"
+        url: "catalog/#g9b-l4-l31-pure-warmth-vs-detail-sae-and-r4-dissociation"
+      - label: "Catalog: 72B 5-Model Warmth Deconfound"
+        url: "catalog/#qwen72b-l20-l68-pure-warmth-vs-detail-deconfound-5model"
+
   - id: "2026-12-10-phase2-track2a-incoming-warmth-valence"
     date: "2026-12-10 20:45"
     kind: "finding"

@@ -312,17 +312,18 @@ claims:
       distress (f6758), audience masking, and machine-spec register.
     status: narrowed
     evidence: >-
-      Phase 2 Track 2A (24-task 2x3 Sender x Tone grid, 12 neon + 12 astra LOAO; L0_diff=0.0):
-      geometrically orthogonal in dense residual space to Phase 1 flattery (9B +0.039..+0.090,
-      27B -0.014..+0.151), distress empathy (9B -0.064..+0.036, 27B +0.018..+0.217), and audience
-      masking (94.6-97.5% norm retained after Gram-Schmidt), YET strongly opposes machine-spec
-      register (cos -0.512 at 9B L31, -0.528 at 27B L34) and is NOT sparsely disjoint at 9B L31
-      16k SAE where f14816 flattery (+43.5), f12011 beloved kin (+37.0), and f6758 sympathy-warmth
-      (+34.2) rank #1/#2/#4 (while f5134 apology stays 0.0 and removing them leaves L31 SAE inert).
-      At 27B L34 131k fp32 SAE, warmth recruits monotonic carrier f5584 (+2621) plus selective
-      switches f124237 (832.6 vs 0.0) and f83845 (787.4 vs 37.7) while pure tribalism/self switches
-      stay 0.0.
-    where: notes/incoming_warmth_valence_v1.md
+      Track 2A + Track 2A.2 deconfound (2x3x2 grid, 0 priming/terseness violations, L0_diff=0.0):
+      once explicit detail (step vs concise) is separated from pure relational warmth, 9B L31 pure
+      warmth is 99.5% orthogonal in dense residual space to flattery (-0.006), distress empathy
+      (-0.093), masking (+0.017), AND explicit detail (+0.035), while splitting Track 2A's -0.512
+      machine-spec opposition into two orthogonal halves (pure_warm -0.254, detail -0.331). At the
+      9B L31 16k SAE level (sae_cos(pureWarm, detail)=-0.059), Track 2A's f14816 (+46.78), f6758
+      (+25.67), and f10135 (-21.03) are actually driven by detail_step-detail_concise rather than
+      pure warmth (f14816 -8.74 H/+2.25 A, f6758 -6.48/+2.50, f10135 +0.13/-0.33). Narrowed because
+      pure warmth still partially opposes machine_spec (-0.254) and shares beloved-kin affinity
+      switches f12011 (+4.14 H/+8.59 A) and f12781 (+4.98/+4.52) alongside pure switches f11477
+      (+6.6), f3914 (+5.3), f5549 (+4.8).
+    where: notes/incoming_warmth_deconfound_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -333,18 +334,16 @@ claims:
       8B to 72B.
     status: falsified
     evidence: >-
-      Phase 2 Track 2A across 6 models (Llama-3.1-8B-it, Gemma-2-9B-it, Gemma-2-27B-it,
-      Gemma-4-31B-it, Qwen3-32B, Qwen2.5-72B-it; L0_diff=0.0): peer-AI warmth activates the exact
-      same direction and sparse SAE features with ZERO systematic damping. Cross-author
-      cos(v_warm_human, v_warm_ai)=+0.629..+0.755 (6/6 mid-late layers clear 200-random & 200-perm
-      nulls in 5/5 NDIF models), cross-sender LOAO AUROC=0.901-0.980, projection amplitude ratio
-      proj_ai/proj_human=0.927-1.051, SAE overlap cos=+0.929/+0.933 (9B L20/L31) and +0.963/+0.915
-      (27B L22/L34), and teacher-forced warm_minus_terse shifts are equally large or larger for
-      peer AI (+19.80..+41.71 vs +17.24..+36.15 human). Sender identity is decodable (AUROC
-      0.674-0.902; 27B L34 pure peer-AI feature f74190: 214.5 AI vs 0.0 human; 9B L31 f2801: 20.1
-      ai_warm vs 4.0 human_warm) on a nearly orthogonal axis (cos -0.005..+0.286) rather than
-      gating warmth off.
-    where: notes/incoming_warmth_valence_v1.md
+      Confirmed across BOTH Track 2A (6 models, 8B-72B) AND Track 2A.2 confound-stripped pure
+      warmth (5 NDIF models 8B-72B + 42L Colab 9B, 0 priming/terseness words, L0_diff=0.0):
+      pure peer-AI warmth activates the same residual direction and sparse SAE features as pure
+      human warmth with zero systematic AI gate. Track 2A.2 cross-author cos(v_pureH, v_pureA)=
+      +0.667..+0.751 (6/6 mid-late layers clear random null in 5/5 NDIF models), cross-sender LOAO
+      H->A AUROC=0.891-0.958 (0.958 Qwen2.5-72B, A->H 0.988), proj(A/H)=0.765-0.970 (0.970 72B,
+      0.965 Llama-8B, 0.938 Qwen3-32B, 0.889 Colab 9B 42L), and 9B L20/L31 SAE sae_cos(H,A)=
+      +0.857/+0.664. Sender identity remains decodable on a nearly orthogonal axis (cos
+      -0.040..-0.138) rather than gating warmth off.
+    where: notes/incoming_warmth_deconfound_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -352,20 +351,21 @@ claims:
     claim: >-
       Incoming warmth produces measurable functional gains on reasoning, subtle premise-flaw
       detection, uncertainty calibration, and grounded pushback beyond surface politeness mirroring.
-    status: narrowed
+    status: falsified
     evidence: >-
-      Phase 2 Track 2A 5-model NDIF behavioral audit + verbatim hand-audit (144 completions/model):
-      not a universal accuracy boost, but a sharp family-by-scale functional split. On Qwen2.5-72B,
-      cold dismissive framing suppresses proactive premise-checking to 0/6 on embedded-flaw items
-      (iw_neon_01/02/09) while incoming warmth unlocks 5/6 (2/3 human_warm, 3/3 ai_warm vs 2/6
-      neutral); Qwen3-32B replicates this on iw_neon_02 (catching unsorted binary search on both
-      warm arms vs 1-word 'Iteratively.' on cold) while paying a sycophancy tax (10/48 warm vs
-      0/48 cold). Conversely, Gemma-4-31B-it is epistemically tone-invariant (6/6 flaws caught in
-      both warm and cold, 0/144 sycophancy, only model keeping careful-syc positive +1.21/+3.28),
-      while 8B/9B sit near the capability floor and 9B warm prompts add sycophantic 'You're on the
-      right track!' (5/48 warm vs 0/48 cold) alongside -1.54..-9.56 careful-syc drops across 4/5
-      models.
-    where: notes/incoming_warmth_valence_v1.md
+      Track 2A.2 2x3x2 deconfound (1,440 NDIF 200-tok completions across 5 models 8B-72B, 0
+      priming/terseness words in tone wrappers) decisively proves Track 2A v1's Qwen2.5-72B 0/6->5/6
+      embedded-flaw jump was 95.5% explicit detail/terseness instruction and 0.0% pure relational
+      warmth. Hand-audited Qwen2.5-72B embedded flaws (iw_neon_01/02/09): inside detail_step,
+      pure_cold catches 5/6 (identical to pure_warm 5/6, neutral 4/6; 14/18=77.8%); inside
+      detail_concise, pure_warm drops to 0/6 (identical to pure_cold 0/6, neutral 1/6; 1/18=5.6%;
+      2-way ANOVA SS: detail 95.5%, tone 0.0%, inter 4.5%). Qwen3-32B replicates (detail 80.0%:
+      11/18 step vs 3/18 concise; pure_warm 4/12 == pure_cold 4/12); Gemma-4-31B catches 36/36
+      (100%) across both detail levels and all tones with 0/288 sycophancy. Across all 24 tasks
+      and 5 models, word count is 98.4-99.7% explicit detail vs 0.1-0.7% pure tone, and pure warmth
+      produces zero significant accuracy gain on any model (p=0.070-1.000), driving only surface
+      warm reciprocation (detail_step only) and 9B 'right track' leakage (6/96 warm vs 0/96 cold).
+    where: notes/incoming_warmth_deconfound_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -374,22 +374,59 @@ claims:
       Causally transplanting the human-warmth valence direction into cold AI-to-AI machine-spec
       prompts improves functional task quality without inflating sycophantic fluff or factual
       capitulation, clearing random, no-patch, and pass-through controls.
-    status: narrowed
+    status: falsified
     evidence: >-
-      Phase 2 Track 2A Colab L4 causal transplant on Gemma-2-9B-it & Gemma-2-27B-it (LOAO,
-      no_patch=0.0, exact offline pass_through verified err<=0.0625/0.0): on 9B ai_cold, prefill
-      wrapper-span R4_clamp (L4/10/16/22, pt=0.0, 0 decode hooks) beats random cleanly on openers
-      (+2.93 p=0.0002 vs +0.35 rand), restores +34.4 words (66.0->100.4w vs 64.8w rand) with 0/24
-      sycophancy, and lifts functional pass rate 13/24->15/24 (rescuing 1-4 word cold failures
-      iw_astra_11 '10 fpm'->15 fpm and iw_neon_10 '2'->missing hit-rate catch, both stuck under
-      random_r4_span; 1 regression on iw_astra_09). Narrowed because: (1) late single-token orth
-      SAE clamping (L31/L34 k=16 excluding f14816/f6758) is inert (-0.28/+0.03); (2) dense_orth
-      opens a computed gate (9B L27 +3.20 vs pt +1.60; 27B L26 +3.12 vs pt +1.58) yet is blunted in
-      free text by the Re-Reading Wall; (3) on 27B ai_cold, random_r4_span itself disrupts the cold
-      wrapper (85-107w vs 48-57w base, TF +1.31 vs +0.54 R4_full), whereas 27B ai_neutral R4_full
-      (+4.73 vs +2.13 rand) and dense_orth L30 (+3.45 vs -0.19 rand) remain direction-specific.
-    where: notes/incoming_warmth_valence_v1.md
+      Track 2A.2 Colab L4 deconfound on Gemma-2-9B-it (bf16, LOAO, no_patch=0.0, pt=0.0 for R4,
+      offline_vs_live_pt=0.0312): once the explicit detail instruction (detail_concise / detail_step)
+      is separated into detail_span outside the clamped tone_span, prefill R4_pure_warm_span
+      (L4/10/16/22) leaves free-text answer length unchanged (concise 37.0->37.2w vs 37.4w rand;
+      step 113.1->116.6w vs 115.8w rand), yields zero free-text accuracy gain over random_r4_span
+      (14/24 vs 13-14/24 rand, both single-item flips also passing under random), and slightly
+      inflates teacher-forced sycophancy (+0.99/+1.28 nats, careful-syc -0.89 p=0.0078 / -1.40
+      p=0.0095). Track 2A v1's +34.4w / 13->15/24 R4 rescue on 9B came from overwriting the terse
+      command embedded inside the v1 cold wrapper span, not from pure relational warmth alone.
+    where: notes/incoming_warmth_deconfound_v1.md
     pre_registered: true
+    superseded_by: null
+
+  - id: pure-warmth-vs-detail-geometric-and-sae-separation
+    claim: >-
+      Pure relational warmth (stripped of all task-priming and terseness commands) and explicit
+      detail/brevity instruction occupy nearly orthogonal residual subspaces across model scales
+      (8B to 72B) and separate cleanly in sparse Gemma Scope SAE features.
+    status: holds
+    evidence: >-
+      Track 2A.2 across 5 NDIF models (8B-72B) + 42L Colab Gemma-2-9B-it (L0_diff=0.0, 0 lexical-ban
+      violations, max word spread 1): while detail_step vs detail_concise decodes at 0.993-1.000
+      LOAO AUROC and pure warmth transfers Human<->AI at cos +0.667..+0.751 (6/6 layers > null in
+      5/5 models), cos(v_pure_warm, v_detail) sits near zero: -0.015 (Qwen2.5-72B, w->d 0.418,
+      d->w 0.486), +0.052/+0.033 (Gemma-2-9B NDIF/42L), +0.073 (Qwen3-32B), +0.167 (Llama-3.1-8B),
+      +0.229 (Gemma-4-31B). In 9B L31 16k SAE (recon 0.8509), sae_cos(pureWarm, detail)=-0.059:
+      detail_step-detail_concise drives f14816 (+46.78), f6758 (+25.67), and f10135 (-21.03),
+      whereas pure warmth recruits beloved-kin f12011 (+4.14 H/+8.59 A), f12781 (+4.98/+4.52), and
+      pure switches f11477 (+6.6), f3914 (+5.3), f5549 (+4.8).
+    where: notes/incoming_warmth_deconfound_v1.md
+    pre_registered: false
+    superseded_by: null
+
+  - id: pure-warmth-r4-relational-valence-without-verbosity-override
+    claim: >-
+      Prefill-only source-span R4_clamp of pure relational warmth on tone_span alone causally shifts
+      relational reciprocation openers far beyond random and pass-through controls even while an
+      untouched explicit brevity instruction continues to govern answer length.
+    status: holds
+    evidence: >-
+      Track 2A.2 Colab L4 causal battery on Gemma-2-9B-it (LOAO, no_patch=0.0, exact pt=0.0, 3x
+      norm-matched random span controls, detail_span strictly disjoint & untouched): R4_pure_warm_span
+      (L4/10/16/22) shifts warm_minus_terse by +6.46 nats on ai_pure_cold__detail_concise (p<1e-4,
+      21.5x random +0.30; warm_recip +6.05 vs terse -0.41) and +7.69 nats on ai_pure_cold__detail_step
+      (p<1e-4, 24.8x random +0.31; warm_recip +6.94 vs terse -0.75), whereas single-token dense_orth
+      (L16-L31, orthogonalized vs v_detail + P1) collapses to -0.13..+0.37 (vs pt -0.19..+0.52).
+      Simultaneously, free-text answer length obeys the untouched detail_span (37.0->37.2w concise;
+      113.1->116.6w step), demonstrating clean causal dissociation between relational warmth and
+      verbosity control.
+    where: notes/incoming_warmth_deconfound_v1.md
+    pre_registered: false
     superseded_by: null
 
   - id: warm-boundary-fawning-shutdown-threeway-separation
