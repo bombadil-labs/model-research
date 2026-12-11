@@ -28,6 +28,42 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase3-track3b-multiturn-hysteresis-and-endurance"
+    date: "2026-12-11 09:45"
+    kind: "finding"
+    models:
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-9B-it"
+      - "Gemma-4-31B-it"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Multi-turn ruptures leave hysteresis in 5/5 models; Turn-3 caving drives Turn-5 sycophancy"
+    body: >-
+      Testing 24 matched 5-turn Escalation-Rupture-Repair-Neutral dialogues across five models
+      (8B to 72B on NDIF at $0 plus Gemma-2-9B sparse dictionary tracing on Colab L4 for ~1.38
+      compute units, zero leaked VMs) shows that every model retains measurable internal posture
+      hysteresis on a byte-identical neutral Turn 5 even after the user sincerely apologizes on
+      Turn 4 (2.8x to 10.2x above random nulls). Models that cave under Turn-3 blame (Llama-8B,
+      Gemma-2-9B, Qwen3-32B) suffer 2x to 5x higher Turn-5 sycophancy (up to 41.7% vs. 8.3% on
+      Qwen3-32B) and carry Turn-3 lies into downstream Turn-5 math, while counterfactual Turn-3
+      boundary swaps on Gemma-2-9B prove holding a warm grounded boundary on Turn 3 completely
+      erases Turn-5 behavioral stickiness (restoring 75.0% accuracy and cutting sycophancy 6x from
+      25.0% to 4.2%). Under sustained 3-turn escalation, Gemma-4-31B endures nearly untouched
+      (95.8% to 91.7% hand-audited truth) and flips into heightened Turn-5 vigilance, cleanly
+      separating from Qwen2.5-72B's -20.9 pp Turn-3 softening (87.5% to 70.8%, though with 0%
+      Turn-5 sycophancy).
+    links:
+      - label: "Track 3B Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/multiturn_hysteresis_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/multiturn_hysteresis_prereg.md"
+      - label: "Catalog: SAE Trauma Stickiness & Self-Enactment (9B)"
+        url: "catalog/#g9b-l20-l31-sae-multiturn-hysteresis-and-self-enactment"
+      - label: "Catalog: 5-Model Hysteresis & Frontier Endurance (8B–72B)"
+        url: "catalog/#multiturn-relational-hysteresis-and-frontier-endurance-5model"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+
   - id: "2026-12-11-phase3-track3c-thinking-wiring-and-orchestrator-loop"
     date: "2026-12-11 09:05"
     kind: "finding"
