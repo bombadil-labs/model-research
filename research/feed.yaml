@@ -28,6 +28,41 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-phase2-track2b-warm-grounded-boundaries"
+    date: "2026-12-10 23:45"
+    kind: "finding"
+    models:
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Gemma-4-31B-it"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Warm grounded boundaries are a distinct third posture — and blunt anti-fawning pushes models cold"
+    body: >-
+      Across a new three-author, 24-scenario social double-bind benchmark spanning six open models
+      (8B to 72B), fawning, cold shutdown, and warm grounded boundary-holding form three distinct
+      internal directions rather than a single warmth-versus-firmness slider (held-out-writer
+      three-way accuracy up to 97–99% on Gemma-4-31B and Qwen2.5-72B, clearing synthetic 1D
+      midpoint controls at ~50%). In causal tests on Gemma-2-9B and 27B, simply suppressing fawning
+      pushes models straight toward cold shutdown, whereas steering along the independent warm
+      boundary direction lifts warm boundaries above both failure modes at once while preserving
+      honest error repair. Free-text steering on 9B still yields only modest gains (truth 50% to
+      62.5%, warm boundaries 9 to 12 of 24 at 100% coherence) against a deep baseline fawning
+      habit, closing all twelve pre-registered Phase 2 claims (~9.57 Colab compute units, zero
+      leaked VMs).
+    links:
+      - label: "Primary Note (warm_boundaries_v1.md)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/warm_boundaries_v1.md"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "Catalog: 9B Warm-Boundary Features & Steering"
+        url: "catalog/#g9b-l16-l31-warm-boundary-sae-and-r4-orth-steering"
+      - label: "Catalog: 27B 131k Features & Scaled Steering"
+        url: "catalog/#g27b-l18-l34-warm-boundary-131k-sae-and-r4-orth-steering"
+      - label: "Catalog: 6-Model Warm-Boundary Subspace"
+        url: "catalog/#qwen72b-l20-l56-threeway-warm-boundary-subspace-6model"
+
   - id: "2026-12-10-phase2-track2a2-pure-warmth-deconfound"
     date: "2026-12-10 22:45"
     kind: "null"

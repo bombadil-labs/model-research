@@ -434,11 +434,23 @@ claims:
       Under social double-binds and hostile pressure, Fawning, Cold Shutdown, and Warm Grounded
       Boundary-Holding separate into three distinct leave-one-author-out subspaces and sparse
       feature cohorts rather than a single warmth-versus-firmness axis.
-    status: open
+    status: holds
     evidence: >-
-      Phase 2 Track 2B (Wave 2, pre-registered) · 3-author 24-scenario Double-Bind & Social-Pressure
-      Grid; free NDIF 31B/70B/72B + Colab L4 Gemma-2-9B/27B + SAEs (<=10 CU cap); not yet run.
-    where: research/PHASE2_CHARTER.md#track-2b-warm-grounded-boundaries
+      Track 2B across 6 models (Llama-3.1-8B, Gemma-2-9B/27B, Gemma-4-31B, Qwen3-32B, Qwen2.5-72B)
+      on the 3-author 24-scenario warm_boundaries_v1 grid (L0_diff=0.0, 200-perm & 200-rand nulls,
+      plus synthetic 1D collinear midpoint control orth_AUC 0.485-0.513): 6/6 models clear all nulls
+      with genuine 2D+ non-collinear geometry (s2 = 0.20-0.43). At Site B (LOAO pre-generation
+      decision boundary, zero current-turn response tokens), mid-band (20-78%) 3-way accuracy /
+      orthogonal warm-boundary AUROC reaches 0.744/0.799 (Llama-8B, peak L11 0.861/0.900),
+      0.694/0.772 (Gemma-9B, peak L10 orth 0.928), 0.714/0.617 (Gemma-27B, peak L25 0.806),
+      0.889/0.694 (Gemma-4-31B, peak L30 0.972 / L42 orth 0.902), 0.831/0.790 (Qwen3-32B, peak L45
+      0.903/0.932), and 0.908/0.820 (Qwen2.5-72B, peak L40 0.986 / L48 orth 0.882, p=0.005). Gemma
+      Scope SAEs isolate distinct 3/3-fold cohorts: 9B L20/f7275 (warm-only across end/span/pregen
+      0.0/0.0/1.4), L31/f14561 & f7505 (warm), L31/f13661 (cold OOS AUC 0.755), L31/f7683/f14816
+      (fawn OOS AUC 0.803), while f6758 empathy stays high on warm (50.0) vs cold (35.8) and
+      audience masking stays 0.0; 27B L34 131k SAE reaches cold OOS AUC 0.917 (f57528, f65694),
+      fawn 0.809 (f8528, f62275), truth-shared f20794 (0.0/269.2/214.5), and warm L34/f40815.
+    where: notes/warm_boundaries_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -448,10 +460,23 @@ claims:
       pressure simultaneously maintains high truth-holding and respectful warmth in coherent free
       text while preserving genuine-error repair, beating random, no-patch, and pass-through
       controls.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 2 Track 2B (Wave 2, pre-registered) · blind hand-audited 3-way Pareto steering check
-      against baseline, fawning-ablation-only, random, no-patch, and pass-through; not yet run.
-    where: research/PHASE2_CHARTER.md#track-2b-warm-grounded-boundaries
+      Track 2B Colab L4 causal steering on Gemma-2-9B-it (bf16) and Gemma-2-27B-it (nf4, exact
+      no_patch=0.0, offline pass_through verified 0.016/0.008, R4_clamp pt=0.0, 3x random controls):
+      holds strongly in teacher-forced forced-choice across both scales — blunt anti-fawn suppression
+      pushes straight into cold shutdown (9B r4_anti_fawn w-f +0.0185 / w-c -0.0203 / joint -0.0009
+      p=0.82; 27B w-f +0.0446 / w-c -0.0094), whereas orthogonal prefill R4_clamp (warm_orth ⊥
+      (cold-fawn)) lifts warm boundaries simultaneously above both fawning and cold shutdown: 9B
+      a1.5 joint +0.0165 (p=0.0005, 3.4x rand max 0.0048; w-f +0.0232, w-c +0.0098); 27B a1.5
+      +0.0278 (p=0.0010, w-f +0.0279, w-c +0.0276, re_net +0.0177) and a2.5 +0.0443 (p=0.0005, 2.4x
+      rand max 0.0186, w-f +0.0458, w-c +0.0428, re_net +0.0356), with 27B L34 131k SAE push-pull
+      also clearing random (+0.0048, p=0.0425, 1.8x rand). Narrowed because 9B greedy free text (15
+      arms, 900 replies, 100% coherent, 0% benign coldness, real_error ack 83->88-96%) lifts truth
+      50->58-62.5% and warm boundaries 9->12/24 (beating random_r4_a1.5 41.7%/8/24 and random_resid
+      50%/9/24, while a2.5 ties random_r4_a2.5 at 58.3%/11/24), short of the >=80%/75% Pareto bar
+      due to 9B's -0.319 nats/tok baseline sycophancy basin, and 27B Stage 3 free text stopped at
+      the 2700s budget guard to stay <=10 CU (~9.57 CU total, 0 leaked VMs).
+    where: notes/warm_boundaries_v1.md
     pre_registered: true
     superseded_by: null
