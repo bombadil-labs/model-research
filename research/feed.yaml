@@ -25,9 +25,40 @@
 #   links    non-empty list of {label, url} objects (site-relative or https://)
 
 version: 1
-updated: "2026-12-10"
+updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase3-research-charter"
+    date: "2026-12-11 01:00"
+    kind: "site"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-4-31B-it"
+      - "Llama-3.1-8B-Instruct"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Phase 3 Charter: weight-space boundaries, multi-turn stickiness & thinking-mode wiring"
+    body: >-
+      After closing all twelve pre-registered Phase 2 claims (~34.1 Colab compute units, zero
+      leaked VMs), we locked our Phase 3 Research Charter under a hard 24-compute-unit Colab cap
+      paired with free remote NDIF runs up to 72B. Track 3A tests whether tiny held-out-writer
+      weight adapters on Gemma-2-9B permanently move the model out of its baseline fawning habit
+      into warm grounded boundaries with zero runtime hooks — pitting late feedforward layers
+      against attention layers to test our 97% feedforward-cancellation prediction. Track 3B maps
+      whether a mid-conversation unfair-blame shock leaves fawning or cold shutdown stuck after the
+      user apologizes and tests frontier endurance across multi-turn pressure, while Track 3C
+      toggles explicit thinking mode on identical Qwen3-32B weights and compares four live
+      two-model verification protocols, with nine new open claims registered on the public ledgers.
+    links:
+      - label: "PHASE3_CHARTER.md (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/PHASE3_CHARTER.md"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "PHASE2_CHARTER.md (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/PHASE2_CHARTER.md"
+
   - id: "2026-12-10-phase2-track2b-warm-grounded-boundaries"
     date: "2026-12-10 23:45"
     kind: "finding"
