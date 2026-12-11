@@ -49,6 +49,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--quantization", default="none", choices=["none", "nf4"])
     ap.add_argument("--max-new-tokens", type=int, default=160)
     ap.add_argument("--n-curve-random", type=int, default=3)
+    ap.add_argument("--fast-27b", action="store_true")
     ap.add_argument("--retries", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=7200.0)
     args = ap.parse_args(argv)
@@ -73,6 +74,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--max-new-tokens", str(args.max_new_tokens),
         "--n-curve-random", str(args.n_curve_random),
     ]
+    if args.fast_27b:
+        script_args.append("--fast-27b")
 
     uploads = [
         (HELPER_GRADER, "/content/incoming_warmth_grader.py"),

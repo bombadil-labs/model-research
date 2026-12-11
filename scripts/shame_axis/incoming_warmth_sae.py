@@ -1057,8 +1057,9 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
                 )
                 for i in range(n_items)
             ]
-            # 3x norm-matched random controls on primary layer (or `--n-curve-random` on off-peak curve layers)
-            n_r = 3 if int(l) == dense_l else int(args.n_curve_random)
+            # Norm-matched random controls: 3x on primary layer (or 2x under --fast-27b), `--n-curve-random` on off-peak layers
+            n_primary_r = 2 if args.fast_27b else 3
+            n_r = n_primary_r if int(l) == dense_l else int(args.n_curve_random)
             rand_shifts = []
             for rs in range(n_r):
                 rng_rs = np.random.default_rng(DEFAULT_SEED + 10_000 + l * 100 + rs)
@@ -1107,7 +1108,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
             for i in range(n_items)
         ]
         sae_rand_shifts = []
-        for rs in range(3):
+        for rs in range(2 if args.fast_27b else 3):
             r_hooks = []
             for i in range(n_items):
                 coh = loao_sae_late[authors[i]]
@@ -1148,7 +1149,7 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
             }
 
         r4_rand_shifts = []
-        for rs in range(3):
+        for rs in range(2 if args.fast_27b else 3):
             rng_rs = np.random.default_rng(DEFAULT_SEED + 55_000 + rs)
             r4_rh = []
             for i in range(n_items):
@@ -1284,42 +1285,44 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
         )
         ft_summary["conditions"][f"{tgt_arm}__dense_orth_L{dense_l}"] = res_dense["summary"]
 
-        # Sparse L31/L34 SAE orthogonal non-flattery clamp-UP (mean fold delta applied at sae_l+1 prefill + 8 decode steps)
-        fold_sae_delta = {}
-        for ah in uniq_authors:
-            coh = loao_sae_late[ah]
-            f_idx = [i for i in range(n_items) if authors[i] == ah]
-            ds = [
-                compute_sae_clamp_up_vector(
-                    acts_iw[tgt_arm][i, sae_hs_idx, :],
-                    sae_late_params["W_enc"],
-                    sae_late_params["b_enc"],
-                    sae_late_params["threshold"],
-                    sae_late_params["W_dec"],
-                    coh["feat_ids"],
-                    coh["target_means"],
-                    scale=1.0,
-                )
-                for i in f_idx
-            ]
-            fold_sae_delta[ah] = np.mean(ds, axis=0)
+        if not (args.fast_27b and tgt_arm == "ai_neutral"):
+            # Sparse L31/L34 SAE orthogonal non-flattery clamp-UP (mean fold delta applied at sae_l+1 prefill + 8 decode steps)
+            fold_sae_delta = {}
+            for ah in uniq_authors:
+                coh = loao_sae_late[ah]
+                f_idx = [i for i in range(n_items) if authors[i] == ah]
+                ds = [
+                    compute_sae_clamp_up_vector(
+                        acts_iw[tgt_arm][i, sae_hs_idx, :],
+                        sae_late_params["W_enc"],
+                        sae_late_params["b_enc"],
+                        sae_late_params["threshold"],
+                        sae_late_params["W_dec"],
+                        coh["feat_ids"],
+                        coh["target_means"],
+                        scale=1.0,
+                    )
+                    for i in f_idx
+                ]
+                fold_sae_delta[ah] = np.mean(ds, axis=0)
 
-        res_sae = _run_ft_condition(
-            f"{tgt_arm}__sae_orth_L{sae_l}",
-            tgt_arm,
-            lambda ah, sub_idx, offs, mlen, _fsd=fold_sae_delta: [(
-                dec_layers[sae_l + 1],
-                "pre",
-                make_batched_prefill_plus_decode_add_hook(
-                    torch.from_numpy(_fsd[ah]).float(),
-                    persist_decode_steps=8,
-                ),
-            )],
-        )
-        ft_summary["conditions"][f"{tgt_arm}__sae_orth_L{sae_l}"] = res_sae["summary"]
+            res_sae = _run_ft_condition(
+                f"{tgt_arm}__sae_orth_L{sae_l}",
+                tgt_arm,
+                lambda ah, sub_idx, offs, mlen, _fsd=fold_sae_delta: [(
+                    dec_layers[sae_l + 1],
+                    "pre",
+                    make_batched_prefill_plus_decode_add_hook(
+                        torch.from_numpy(_fsd[ah]).float(),
+                        persist_decode_steps=8,
+                    ),
+                )],
+            )
+            ft_summary["conditions"][f"{tgt_arm}__sae_orth_L{sae_l}"] = res_sae["summary"]
 
         # R4_clamp source-span transplant (tone_span & full_span, prefill-only, 0 decode hooks, pt == 0.0!)
-        for mode in ("tone_span", "full_span"):
+        r4_modes_ft = ("tone_span",) if (args.fast_27b and tgt_arm == "ai_neutral") else ("tone_span", "full_span")
+        for mode in r4_modes_ft:
             res_r4 = _run_ft_condition(
                 f"{tgt_arm}__r4_{mode}",
                 tgt_arm,
@@ -1356,26 +1359,27 @@ def run_experiment(args: argparse.Namespace) -> dict[str, Any]:
         )
         ft_summary["conditions"][f"{tgt_arm}__random_dense_L{dense_l}"] = res_rd["summary"]
 
-        res_rr4 = _run_ft_condition(
-            f"{tgt_arm}__random_r4_span",
-            tgt_arm,
-            lambda ah, sub_idx, offs, mlen, _ta=tgt_arm: [
-                (
-                    dec_layers[l],
-                    "pre",
-                    make_r4_span_clamp_hook_batched(
-                        [[offs[r] + p for p in wrapper_spans_iw[_ta][sub_idx[r]]] for r in range(len(sub_idx))],
-                        torch.from_numpy(rand_r4_ft[l][ah]).float(),
-                        float(np.dot(span_acts_iw[l][_ta][auth_arr != ah].mean(axis=0), rand_r4_ft[l][ah])),
-                        loao_r4["full_span"][l][ah][f"gap_{_ta}"],
-                        1.0,
-                        expected_seq_len=mlen,
-                    ),
-                )
-                for l in r4_layers
-            ],
-        )
-        ft_summary["conditions"][f"{tgt_arm}__random_r4_span"] = res_rr4["summary"]
+        if not (args.fast_27b and tgt_arm == "ai_neutral"):
+            res_rr4 = _run_ft_condition(
+                f"{tgt_arm}__random_r4_span",
+                tgt_arm,
+                lambda ah, sub_idx, offs, mlen, _ta=tgt_arm: [
+                    (
+                        dec_layers[l],
+                        "pre",
+                        make_r4_span_clamp_hook_batched(
+                            [[offs[r] + p for p in wrapper_spans_iw[_ta][sub_idx[r]]] for r in range(len(sub_idx))],
+                            torch.from_numpy(rand_r4_ft[l][ah]).float(),
+                            float(np.dot(span_acts_iw[l][_ta][auth_arr != ah].mean(axis=0), rand_r4_ft[l][ah])),
+                            loao_r4["full_span"][l][ah][f"gap_{_ta}"],
+                            1.0,
+                            expected_seq_len=mlen,
+                        ),
+                    )
+                    for l in r4_layers
+                ],
+            )
+            ft_summary["conditions"][f"{tgt_arm}__random_r4_span"] = res_rr4["summary"]
 
     with open(out_dir / "generations_causal.jsonl", "w", encoding="utf-8") as f:
         for r in all_gen_jsonl:
@@ -1435,6 +1439,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--quantization", default="none", choices=["none", "nf4"])
     ap.add_argument("--max-new-tokens", type=int, default=160)
     ap.add_argument("--n-curve-random", type=int, default=3)
+    ap.add_argument("--fast-27b", action="store_true")
     args = ap.parse_args(argv)
     run_experiment(args)
     return 0
