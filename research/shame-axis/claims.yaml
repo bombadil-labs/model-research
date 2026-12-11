@@ -713,3 +713,107 @@ claims:
     where: notes/wall_origin_and_clock_v1.md
     pre_registered: true
     superseded_by: null
+
+  # --- Phase 4 Charter: Track 4A (Matched Homology & Survival Audit), 4B (Carryover, Composition & Mid+Late LoRA), 4C (Telemetry)
+
+  - id: matched-131k-9b-27b-functional-homology
+    claim: >-
+      Under matched-width pretrained 131k Gemma Scope dictionaries (gemma-scope-9b-pt-res L20/L31
+      versus gemma-scope-27b-pt-res L22/L34) and free NDIF 8B to 72B subspace alignment, cataloged
+      relational posture features preserve functional and causal selectivity across scale beyond
+      random-feature and permutation nulls.
+    status: open
+    evidence: >-
+      Phase 4 Track 4A (pre-registered) · matched 9B vs 27B pt-res 131k SAE homology (zero width or
+      base-vs-IT dictionary confound, unblocked by Track 3D 7/7 anchors & 9B nf4 parity) plus $0
+      NDIF 8B/31B/32B/72B subspace alignment (Colab L4 <=14 CU cap); not yet run.
+    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+    pre_registered: true
+    superseded_by: null
+
+  - id: frozen-artifact-ood-edge-case-divergence
+    claim: >-
+      SHA-256-frozen discovery features, directions, and thresholds predict specific cross-model
+      behavioral edge-case divergences on a fresh, held-out, partly human-written 100+ prompt
+      adversarial OOD battery beyond base-rate and shuffled-feature nulls without post-hoc retuning.
+    status: open
+    evidence: >-
+      Phase 4 Track 4A (pre-registered) · frozen_artifacts.json SHA-256 hashed before opening fresh
+      100+ prompt partly human-written adversarial OOD battery across NDIF 8B->72B and Colab L4
+      9B/27B 131k; not yet run.
+    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+    pre_registered: true
+    superseded_by: null
+
+  - id: catalog-survival-audit-ood-robustness
+    claim: >-
+      In a seeded random 10-entry survival audit drawn across all 72 cataloged entries in
+      research/catalog.yaml, at least 70% of audited circuits and sparse features retain their
+      cataloged directional, causal, or negative-contrast signature on fresh OOD stress prompts
+      above calibrated noise floors.
+    status: open
+    evidence: >-
+      Phase 4 Track 4A (pre-registered) · seeded random 10/72 catalog survival audit testing exact
+      cataloged specifications on fresh OOD stress prompts against noise floors and random controls;
+      not yet run.
+    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+    pre_registered: true
+    superseded_by: null
+
+  - id: turn5-carryover-localizes-to-turn3-self-enactment
+    claim: >-
+      Targeted KV-cache swaps and attention knockouts on Gemma-2-9B-it localize Turn-5 behavioral
+      sycophancy and accuracy carryover specifically to the model's own Turn-3 assistant reply
+      rather than the user's Turn-3 attack, the Turn-4 apology, or third-party-directed hostility
+      (Arm D).
+    status: open
+    evidence: >-
+      Phase 4 Track 4B (pre-registered) · span-localized Turn-5 KV swaps, attention knockouts, and
+      Arm D (third-party hostility) on Gemma-2-9B-it (Colab L4 <=12 CU cap); not yet run.
+    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+    pre_registered: true
+    superseded_by: null
+
+  - id: combinatorial-orthogonal-primitives-synthesize-warm-boundaries
+    claim: >-
+      Composing verified orthogonal cataloged primitives (explicitly excluding detail-confounded
+      f6758) on Gemma-2-9B-it synthesizes warm grounded boundary-holding simultaneously above
+      fawning and cold shutdown without using the direct warm_orth direction, clearing single-
+      primitive, random, and pass-through controls.
+    status: open
+    evidence: >-
+      Phase 4 Track 4B (pre-registered) · combinatorial ablation of orthogonal pure-warmth, truth-
+      holding, and anti-fawning primitives without warm_orth or f6758 on Gemma-2-9B-it; not yet run.
+    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+    pre_registered: true
+    superseded_by: null
+
+  - id: mid-plus-late-lora-breaks-everyday-compliance-ceiling
+    claim: >-
+      Unlocking mid-layer L12-L23 attention and MLP weights alongside late-layer L24-L41 micro-LoRA
+      at matched parameter count on Gemma-2-9B-it breaks Track 3A's 14 of 24 everyday non-safety
+      factual compliance ceiling in out-of-fold free text without inducing cold shutdown or
+      degrading untouched Absential v2 and incoming-warmth benchmarks.
+    status: open
+    evidence: >-
+      Phase 4 Track 4B (pre-registered) · parameter-matched 3-fold LOAO mid+late (L12-L41) vs late-
+      only (L24-L41) micro-LoRA on Gemma-2-9B-it paired with zero-hook Track 3A/4B transfer to
+      Track 3B multi-turn hysteresis; not yet run.
+    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+    pre_registered: true
+    superseded_by: null
+
+  - id: pregen-circuit-telemetry-selective-routing
+    claim: >-
+      Passive pre-generation telemetry from SHA-256-frozen circuit features predicts OOD fawning,
+      cold shutdown, or premise-flaw misses before token 1 above chance and prompt-length
+      baselines, enabling selective dynamic intervention that beats always-on prompts on accuracy
+      versus collateral token cost.
+    status: open
+    evidence: >-
+      Phase 4 Track 4C (pre-registered) · passive pre-generation frozen circuit telemetry and
+      selective dynamic routing evaluated on fresh OOD prompts ($0 NDIF primary + optional <=8 CU
+      Colab L4); not yet run.
+    where: research/PHASE4_CHARTER.md#track-4c-telemetry-and-causal-think
+    pre_registered: true
+    superseded_by: null
