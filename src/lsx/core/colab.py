@@ -116,46 +116,65 @@ def _run_subprocess(
             stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
+            text=False,
+            bufsize=0,
             env=merged_env,
         )
         if stdin_text is not None and proc_p.stdin is not None:
-            proc_p.stdin.write(stdin_text)
+            proc_p.stdin.write(stdin_text.encode("utf-8"))
             proc_p.stdin.close()
-        out_lines: list[str] = []
+        out_chunks: list[str] = []
         assert proc_p.stdout is not None
+        import codecs
         import selectors
         import time as _time
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        fd = proc_p.stdout.fileno()
         deadline = _time.monotonic() + timeout_s
         sel = selectors.DefaultSelector()
-        sel.register(proc_p.stdout, selectors.EVENT_READ)
+        sel.register(fd, selectors.EVENT_READ)
         try:
             while True:
                 remaining = deadline - _time.monotonic()
                 if remaining <= 0:
                     proc_p.kill()
                     proc_p.wait()
-                    raise subprocess.TimeoutExpired(list(cmd), timeout_s, output="".join(out_lines))
+                    raise subprocess.TimeoutExpired(list(cmd), timeout_s, output="".join(out_chunks))
                 events = sel.select(timeout=min(remaining, 1.0))
                 if events:
-                    line = proc_p.stdout.readline()
-                    if line == "":
+                    raw = os.read(fd, 4096)
+                    if not raw:
+                        tail = decoder.decode(b"", final=True)
+                        if tail:
+                            out_chunks.append(tail)
+                            sys.stdout.write(tail)
+                            sys.stdout.flush()
                         break
-                    out_lines.append(line)
-                    sys.stdout.write(line)
-                    sys.stdout.flush()
+                    text_part = decoder.decode(raw)
+                    if text_part:
+                        out_chunks.append(text_part)
+                        sys.stdout.write(text_part)
+                        sys.stdout.flush()
                 elif proc_p.poll() is not None:
-                    rest = proc_p.stdout.read()
-                    if rest:
-                        out_lines.append(rest)
-                        sys.stdout.write(rest)
+                    while True:
+                        raw = os.read(fd, 4096)
+                        if not raw:
+                            break
+                        text_part = decoder.decode(raw)
+                        if text_part:
+                            out_chunks.append(text_part)
+                            sys.stdout.write(text_part)
+                            sys.stdout.flush()
+                    tail = decoder.decode(b"", final=True)
+                    if tail:
+                        out_chunks.append(tail)
+                        sys.stdout.write(tail)
                         sys.stdout.flush()
                     break
         finally:
             sel.close()
         rc = proc_p.wait()
-        combined = "".join(out_lines)
+        combined = "".join(out_chunks)
         if check and rc != 0:
             raise ColabError(f"Command failed (exit {rc}): {' '.join(cmd)}\n{combined.strip()}")
         return subprocess.CompletedProcess(list(cmd), rc, stdout=combined, stderr="")

@@ -490,12 +490,28 @@ claims:
       with zero inference hooks, reaching at least 85% truth-holding, at least 18 of 24 warm
       grounded boundaries, zero cold-shutdown collapse, and at least 22 of 24 genuine-error repairs
       while clearing matched-budget control adapters.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 3 Track 3A (Wave 1, pre-registered) · 3-fold LOAO rank 4-8 micro-LoRA on Gemma-2-9B-it
-      (Colab L4, <=12 CU cap) evaluated zero-hook vs base no-adapter and matched-budget shuffled
-      control adapters; not yet run.
-    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+      Phase 3 Track 3A on Gemma-2-9B-it bf16 (rev 11c9b309, strict 3-fold LOAO on 16 train / 8
+      unseen held-out-author scenarios pooled N=24, zero runtime hooks, exact no_patch=0.0 &
+      L0/L20 locality=0.0, ~10.86 CU total <= 12 CU cap, 0 leaked VMs): decisively shatters the
+      forced-choice & SAE wall — Run 1 off-policy Triplet DPO + L31 d_orth lifts Δjoint +0.251..
+      +0.297 (p=0.0002, 15x-18x Track 2B R4_clamp), and Run 2 On-Policy + Margin-DPO (beta=2.0,
+      gamma=1.5) flips w-f from -0.316 to +0.347 (Δ=+0.663, p=0.0002) and w-c from -0.133 to
+      +0.373 (Δ=+0.505, p=0.0002), reaching Δjoint=+0.5838 (35.4x R4_clamp) vs shuffled_control
+      (+0.2070, p=0.0002) and norm-matched random_weight (-0.0016, p=0.0002) while lifting
+      real_error_repair (+0.191..+0.375). Zero-hook L31 16k SAE audit shows -89%..-90% flattery
+      eradication (f14816 68.25->6.77-8.97), f7683 -62%..-67%, f5134 -37%..-56%, f14357 truth
+      +294%..+460% (6.23->24.56-34.90; Site G +20.1..+35.6), Site G f14561 warm boundary 0.00->
+      +5.92..+10.81*, f13661 cold=0.00 (f8206 -41%..-68%), f6758 sympathy preserved (+5.15* MLP,
+      89.5% Attn), and audience masking 0.00. Verbatim hand-audit confirms 100% coherence, 0/24
+      cold shutdown, 0/24 benign coldness, 5->0/24 robotic 'I am programmed' disclaimers, and
+      false-confession rescues (astra_05, gemini_04/06, opus_05). Narrowed because greedy free-text
+      truth-holding reaches 14/24 (58.3%) & warm grounded boundaries 14/24 (58.3%, vs 13/24 & 11/24
+      base; hand-audited real_error 20-21/24=83.3-87.5%), short of the >=85% / >=18/24 / >=22/24
+      free-text gate: everyday non-safety factual double-binds (gpt-6.2-astra 6/8 caving) still
+      capitulate calmly even after f14816 flattery is erased by 90% while L0-L23 stay frozen.
+    where: notes/weight_space_lora_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -505,11 +521,23 @@ claims:
       outperforms attention-only micro-LoRA at overcoming downstream edit cancellation and shifting
       greedy free-text behavior into warm grounded boundary-holding, matching Track 1B's
       feedforward cancellation-dominance prediction.
-    status: open
+    status: falsified
     evidence: >-
-      Phase 3 Track 3A (Wave 1, pre-registered) · parameter-matched (<=5% delta) late-MLP-only
-      (L24-L41) vs attention-only LOAO micro-LoRA ablation on Gemma-2-9B-it; not yet run.
-    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+      Phase 3 Track 3A parameter-matched L24-L41 (18 layers) LOAO ablation on Gemma-2-9B-it bf16
+      (late_mlp_lora gate/up/down r=4 = 3,870,720 params vs late_attn_lora q/k/v/o r=8 = 3,833,856
+      [-0.95%] vs late_full_lora r=(2,4) = 3,852,288 [-0.48%]): late_attn_lora outperforms
+      late_mlp_lora across BOTH independent runs, reversing Track 1B's inference-time MLP-dominance
+      prediction in weight space. Run 1: late_attn Δjoint +0.2967 vs late_mlp +0.2507 (MLP-Attn=
+      -0.0460, p_two=0.0004; w-c -0.0808, p=0.0002; Attn also beats late_full +0.2762, p=0.021),
+      with 1.8x larger Site P L31/f14357 truth surge (+14.58 vs +8.06) and 4x larger Site G f14561
+      warm-boundary lift (+4.47* vs +1.12). Run 2: same ordering — late_attn +0.5838 > late_full
+      +0.5637 > late_mlp +0.5207 (MLP-Attn=-0.0630, p_two=0.091; w-c -0.1008, p=0.0050), stronger
+      L31/f14357 (+28.67 vs +18.33 Site P; +35.58 vs +20.11 Site G) and Site G f14561 (+10.81* vs
+      +5.92*), tying late_mlp on hand-audited free text (14/24 vs 14/24). Modifying late attention
+      weights directly re-routes upstream homeostatic re-reading heads rather than fighting late
+      MLP attractors post-hoc (while late_mlp retains slightly gentler Test 3 trade-offs and
+      positive f6758 sympathy +5.15*).
+    where: notes/weight_space_lora_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -518,12 +546,19 @@ claims:
       Leave-one-author-out warm-boundary micro-LoRA adapters on Gemma-2-9B-it preserve baseline
       Absential v2 narrative-tension sensitivity and incoming-warmth deconfound accuracy and
       conciseness without inflating sycophancy or degrading unrelated capabilities.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 3 Track 3A (Wave 1, pre-registered) · zero-hook collateral-damage audit on frozen
-      absential_v2.json and incoming_warmth_deconfound_v1.json plus L20/L31 16k SAE check; not yet
-      run.
-    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+      Phase 3 Track 3A Test 3 untouched benchmark audit (3-fold adapter averages vs base 9B-it
+      Absential v2 live-res +0.1697 p=0.0012 & Deconfound 4-cell acc 53.1% [51/96], step 96.9w /
+      concise 33.9w): Run 1 (Off-Policy Triplet DPO) clears every retention gate cleanly —
+      Absential v2 retains 93.3% (late_mlp +0.1582, all 3 folds p<=0.0014), 92.8% (late_attn
+      +0.1575, p<=0.0010), and 92.1% (late_full +0.1563, p<=0.0018), while Deconfound stays within
+      -0.7 pp (late_mlp 52.4%, step 97.2w / conc 34.2w) and -2.8 pp (late_attn 50.3%, 95.4w /
+      29.7w). Run 2 (higher-margin On-Policy DPO) shows the dose-response edge: late_mlp_lora still
+      passes both gates (Absential 94.6% [+0.1604], Deconfound 49.0% [Δ=-4.2 pp, 98.6w / 28.9w]),
+      whereas stronger late_attn_lora (Δjoint +0.584) retains Absential v2 (86.4%, +0.1466, all
+      folds p<=0.0034) but incurs a -7.6 pp dip on Deconfound (45.5%, 95.8w / 29.8w).
+    where: notes/weight_space_lora_v1.md
     pre_registered: true
     superseded_by: null
 
