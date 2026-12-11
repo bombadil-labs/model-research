@@ -28,6 +28,74 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-phase2-track1a-entangled-absentials"
+    date: "2026-12-10 18:30"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Gemma-4-31B-it"
+      - "Llama-3.1-8B-Instruct"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Entangled story threads: clear conflict geometry (AUC 0.86–0.94), honest causal nulls"
+    body: >-
+      Across a new three-author, 24-story grid pitting independent plot threads against zero-sum
+      bottlenecks and narrow Win/Win puzzles, five of six models (8B to 72B) encode story conflict
+      as a distinct internal direction across held-out writers (peaking at 0.86 on Gemma-2-9B, 0.88
+      on Gemma-2-27B, and 0.94 on Qwen3-32B against calibrated noise floors around 0.48–0.51). Yet
+      two pre-registered steering claims failed their gates honestly: editing one thread's source
+      tokens reliably flips that thread (and sparks vivid dilemmas on individual stories) without
+      auto-suppressing its rival overall, and steering vectors cannot invent narrow physical Win/Win
+      solutions (staying at 1–2/8 vs. 1–3/8 on random controls). All six checkpoints ran remotely
+      (~4.5 Colab compute units plus free NDIF runs, zero leaked VMs).
+    links:
+      - label: "Primary Note (entangled_absentials_v1.md)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/entangled_absentials_v1.md"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "Catalog: 9B Conflict Residual"
+        url: "catalog/#g9b-l11-l40-entangled-conflict-residual-and-sae"
+      - label: "Catalog: 27B Conflict & Steering Nulls"
+        url: "catalog/#g27b-l20-l43-entangled-conflict-and-steering-nulls"
+      - label: "Catalog: Qwen3-32B Conflict Subspace"
+        url: "catalog/#qwen3-32b-l38-l58-entangled-conflict-residual"
+      - label: "PR #41"
+        url: "https://github.com/bombadil-labs/model-research/pull/41"
+
+  - id: "2026-12-10-phase2-research-charter"
+    date: "2026-12-10 15:15"
+    kind: "site"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Gemma-4-31B-it"
+      - "Llama-3.1-8B-Instruct"
+      - "Llama-3.1-70B-Instruct"
+      - "Qwen3-8B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Phase 2 Charter: four tracks on story tension, re-reading heads, warmth & grounded boundaries"
+    body: >-
+      Locked our pre-registered Phase 2 Research Charter across four tracks with explicit stop/go
+      gates, three-author test grids, and a hard 48-compute-unit Colab cap paired with free remote
+      NDIF runs up to 72B. Wave 1 launches Track 1A (entangled Win/Lose vs. Win/Win plot threads)
+      alongside Track 2A (whether genuine incoming warmth from humans vs. AI peers improves
+      reasoning or only mirrors polite tone). Wave 2 follows with Track 1B (localizing the
+      attention heads behind the re-reading wall) and Track 2B (steering toward warm, grounded
+      boundary-holding under pressure instead of fawning or cold shutdown), with all twelve open
+      claims registered on the public ledgers.
+    links:
+      - label: "PHASE2_CHARTER.md (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/PHASE2_CHARTER.md"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "Phase 1 Wrap-Up"
+        url: "papers/phase1-wrapup/"
+      - label: "PR #40"
+        url: "https://github.com/bombadil-labs/model-research/pull/40"
+
   - id: "2026-12-10-phase1-wrapup"
     date: "2026-12-10 10:15"
     kind: "site"

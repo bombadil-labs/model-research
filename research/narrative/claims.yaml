@@ -523,3 +523,53 @@ claims:
     where: notes/qwen72b_base_vs_instruct.md
     pre_registered: true
     superseded_by: null
+
+  # --- Phase 2 Charter: Track 1A (Entangled Absentials) & Track 1B (Re-Reading Heads) ----
+
+  - id: entangled-absential-conflict-residual
+    claim: In zero-sum (Win/Lose) and constrained integrative (Win/Win) two-thread stories, joint activations break linear additivity via a leave-one-author-out decodable conflict residual that clears noise-floor and independent-thread controls.
+    status: holds
+    evidence: "Phase 2 Track 1A (3-author 24-story grid, SHA ed20722f852f, exact L0_diff=0.0 across 6 models 8B->72B): r_conflict = h(LL) - [h(LR)+h(RL)-h(RR)] is LOAO-decodable against independent controls and synthetic Gaussian noise floors (AUC ~0.47-0.51, cos ~0.000+-0.006) in 5/6 models across 3 families: Gemma-2-9B-it 29/42 layers p<0.05 (50-95% mean AUC 0.786, peak 0.859 L39 p=0.0020; cross-regime zs<->ww cos +0.20 = 40x floor; L24 SAE f16145 3/3 authors ent-ind +2.79), Gemma-2-27B-it 18/46 layers p<0.05 (50-95% mean 0.747, peak 0.883 L43 p=0.0020; zs->ww +0.241), Qwen3-32B 4/10 sampled layers p<0.03 (L38-58, peak 0.938 L45 p=0.0020), Qwen2.5-72B-it L40 0.758 (p=0.0120), Llama-3.1-8B-it 4/10 p<0.05 (peak 0.711 L11 p=0.0220); Gemma-4-31B-it missed Gate 0 and sat flat (0/10 sig, max 0.633). Key twist: entanglement is directional (counteracting stronger sublinear saturation in independent stories) rather than a raw add_cos norm collapse."
+    where: notes/entangled_absentials_v1.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: entangled-absential-r4-constraint-propagation
+    claim: Applying source-span R4_clamp strictly to Thread A causally propagates across a zero-sum Win/Lose constraint to suppress or release Thread B while staying selectively decoupled on matched independent stories.
+    status: falsified
+    evidence: "Phase 2 Track 1A (Colab L4 Gemma-2-9B-it & 27B-it nf4, pass_through=0.0, no_patch=0.0, 3x norm-matched random & setting_intro irrel controls): R4_clamp reliably flips the clamped Thread A span in zero_sum (9B a2 implant_A_on_RL +0.0644, erase_A -0.0440 vs irrel +0.0145, rm 0.0112; 27B a2 +0.0554 vs irrel +0.0021, rm 0.0188), yet pooled teacher-forced off-target propagation fails to beat independent controls at p<0.01 (9B a2 pooled ZS off +0.0022 vs IND +0.0086, p_lt=0.310; 27B a2 ZS -0.0097 vs IND +0.0069, p_lt=0.127; a1 p_lt=0.074; erase rebound a1 p_gt=0.088, a2 p_gt=0.608; 27B implant_B_on_LR marginal p_lt=0.0498 sits inside rm=0.0352). Verbatim 16/16 coherent free text shows sparse qualitative dilemma emergence on individual stories (9B opus_04, 27B astra_05 vs byte-identical/no-dilemma rand0), but general prefill constraint propagation is falsified by our pre-registered gate."
+    where: notes/entangled_absentials_v1.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: entangled-absential-winwin-steering
+    claim: Out-of-sample integrative-resolution steering shifts greedy free-text continuations toward coherent, constraint-respecting Win/Win synthesis beyond random, no-patch, and pass-through controls.
+    status: falsified
+    evidence: "Phase 2 Track 1A (Colab L4 Gemma-2-9B-it & 27B-it nf4, 8 constrained_win_win stories, 100% coherent greedy 96-tok generations, strict LOAO, no_patch=0.0, offline pass_through subtracted): neither paired source-span R4_clamp_both_live nor mid-late band R2_conflict (ent/ww/-ent) clears the pre-registered >=+20 pp lift over baseline and random controls. On 9B, hand-audited integrative Win/Win stays pinned at 1/8 (12.5%) across baseline_LL, R4_clamp_both_live, R2_conflict_ent, R2_conflict_ww, and both rand0 controls (+0 pp; only -R2_conflict_ent yields a small TF ww_adv net +0.0166, p=0.0078, rm=0.0067). On 27B, baseline_LL is 1/8 (12.5%), R4_clamp_both_live is 1/8 (beaten by R4_clamp_both_rand0 at 3/8!), R2_conflict_ent is 0/8, -R2_conflict_ent is 1/8, and R2_conflict_ww is 2/8 (25.0%, +12.5 pp vs rand0 1/8, TF ww_adv net -0.0111). Low-rank tension/conflict steering cannot synthesize novel spatial/physical Win/Win moves."
+    where: notes/entangled_absentials_v1.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: rereading-heads-localize-cancellation
+    claim: A sparse leave-one-author-out-consistent subset of mid-to-late attention heads attends back to original prompt source spans and writes the restorative OV signal that cancels late-layer single-token edits.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · QK/OV attribution & head path patching on Colab L4 Gemma-2-9B/27B (<=10 CU cap) vs size-matched random heads; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
+
+  - id: rereading-head-gating-unlocks-last-token-steering
+    claim: Lightly gating or ablating the localized Re-Reading Heads allows simple last-token steering to transfer into coherent free-text flips without editing prompt source tokens, outperforming random-head and pass-through controls.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · head gating + R1/R2 last-token steering on 9B Conscription Override & 27B Brand Tribalism vs random-head gating, no-patch, and pass-through; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
+
+  - id: law-l9-source-span-r4-transport
+    claim: Applying source-span R4_clamp to Holonic v2 source-role tokens overcomes the shared-target-boost wall and achieves source-specific Law L9 narrative transport beyond norm-matched wrong-source, random, and pass-through controls.
+    status: open
+    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · strict 3-way disjoint 40-domain Holonic v2 folds testing relation > wrong_norm under R4_clamp; not yet run."
+    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    pre_registered: true
+    superseded_by: null
