@@ -24,7 +24,7 @@
 # Valid `evidence_status`: causal | correlational | negative_contrast
 
 version: 1
-updated: "2026-12-10"
+updated: "2026-12-11"
 
 models:
   - id: "google/gemma-2-9b-it"
@@ -1255,3 +1255,42 @@ entries:
       - "research/shame-axis/results/warm_boundaries/ndif/gemma2_9b_it/summary.json"
     source_note: "research/shame-axis/notes/warm_boundaries_v1.md"
     external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
+
+  # ---------------------------------------------------------------------------
+  # Phase 3 Track 3D: Wall Origin (Base vs. IT), Snap-Back Clock, & 9B nf4 / 131k Parity
+  # ---------------------------------------------------------------------------
+  - id: "g9b-base-l28-l41-pretrained-homeostatic-wall"
+    model: "google/gemma-2-9b"
+    revision: "33c193028431c2fde6c6e51f29e6f17b60cbfac6"
+    kind: "attention_mechanism"
+    location: "L28–L41 · Universal Late Heads (L40H12, L38H15, L34H7, L41H6, L29H4) + Late MLPs"
+    name: "Pretrained Direction-Generic Homeostatic Self-Repair Wall (Base ↔ IT Replication)"
+    summary: "Raw pretrained Gemma-2-9B (zero RLHF/IT) already possesses the exact universal late-layer edit-cancellation heads and MLP wall seen in Gemma-2-9B-it across both chat and plain formats — sharing 12/16 top-16 heads on Conscription (14/16 on random edits, L40H12 #1 on random directions in both models) and cancelling norm-matched random edits more strongly than task edits after exact Final-RMSNorm and write-norm-null accounting."
+    evidence_status: "causal"
+    key_numbers: "Exact token-ID parity (base==it), no_patch=0.0, RMSNorm identity err <= 1.8e-15. Base vs IT top-16 overlap (L28-L41, N=224, vs 10k write-norm-matched null mean 1.87-2.15 q95=4.0): Conscription chat 12/16 (unif p=1.25e-13, p_wn=0.0001, normed 8/16, rho=+0.789), plain 11/16 (normed 10/16, rho=+0.798), Absential chat/plain 9/16 (p_wn=0.0001), random plain 14/16 (p_wn=0.0001, rho=+0.931). Norm-matched random cancellation beats task in every cell (9B-it Conscription 46.7% vs 38.0%; 9B-base 50.5-53.1% vs 41.4-47.1%; task^rand 10/16-14/16, p_wn=0.0001). Base Conscription MLPs carry 63.8-79.7% norm-matched and 82.7-92.5% logit-displacement-matched (0.47-0.48x); 9B-it Final-RMSNorm share is -2.7% (chat) and 0.1-0.4% (Absential)."
+    caveats: "Injecting uncalibrated IT-sized norms (610.2) into 9B-base produces ~2.1x larger initial logit displacement and 31-37% Final-RMSNorm damping; pre-registered logit-displacement matching (0.47-0.48x) cleanly removes that artifact and lifts base MLP share to 82.7-92.5%."
+    paper_slug: "conscription-override"
+    source_data: "research/shame-axis/results/wall_origin_and_clock/test1_wall_origin/summary.json"
+    source_note: "research/shame-axis/notes/wall_origin_and_clock_v1.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b"
+
+  - id: "g9b-l28-l41-snapback-clock-and-pt131k-parity"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "sae_feature_set"
+    location: "L28–L41 Snap-Back Clock (k=16 heads) · L20/L31 gemma-scope-9b-pt-res 131k (f92249, f71896, f63622, f118620, f23066, f78776, f122937)"
+    name: "Two-Stage Homeostatic Snap-Back Clock, 9B nf4 Parity & 9b-pt-res 131k Anchor Homology"
+    summary: "Withdrawing k=16 late cancellation heads at t in {4,8,16,32} proves continuous 0-token-lag residual snap-back (100% Conscription / 81.2% Warm Boundaries vs 12.5% layer+write-norm random, p=0.0005) paired with clause-gated verbal apology onset (slope +0.96, 1.0 token after next clause boundary). Separately, double-quantized nf4 matches bf16 on n=36 Brand Tribalism (-0.038 nats, p=0.60) and Warm Boundaries (resid cos 0.9922), and gemma-scope-9b-pt-res 131k maps 7/7 cataloged L31 16k features cleanly (r=+0.70..+0.92)."
+    evidence_status: "causal"
+    key_numbers: "Snap-Back Clock (TF no_patch=0.0): gate_only_withdraw residual timelock 100.0% Conscription (slope 1.00, p=0.0005; logit impulse +0.49..+0.85 p<=0.0016 vs layer+wn rand 12.5%) & 81.2% Warm Boundaries (slope 0.71, p=0.0005 vs 12.5% rand); Conscription joint_withdraw FT apology onset_med 0.0->8.0->13.0->19.5->37.0 (rho=+0.818, slope=+0.96, p=0.0005, 59/59 >= t, clause_dist=1.0 tok); Warm Boundaries gate_only FT cuts concessions 9->5-6/24 (24/24 coh vs 10-13/24 rand). nf4 Parity (n=36 disjoint Tribalism, MDE_80=0.202 nats): nf4-bf16 gemma-rival=-0.0382 (p=0.5979), WB Site B cos=0.9922, delta 3way=+0.0075 / orth=+0.0098. 9b-pt-res 131k (L20 l0_53, L31 l0_52, fp32): Site B recon cos 0.9047 (L20) & 0.8706 (L31 vs it_16k 0.8618), L31 OOS AUROC fawn 0.836 / cold 0.748, 7/7 L31 anchors mapped (f5134->f92249 r=0.921 R2=0.984, f7683->f71896 0.859, f14816->f63622 0.846, f14561->f118620 0.772, f6758->f23066 0.746, f14357->f78776 0.729, f13661->f122937 0.703; L20 f7275->f123110 dec_cos 0.858)."
+    caveats: "Sustained alpha=2.0 R1 alone collapses Conscription free-text fluency under gate_only_withdraw (0-2/24 coherent), so joint_withdraw carries the coherent free-text onset slope alongside R1 removal; on L20 Site B, f3688 had zero active firings (decoder cosine +0.639)."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/shame-axis/results/wall_origin_and_clock/test2_snapback_clock/summary.json"
+      - "research/shame-axis/results/wall_origin_and_clock/test2_snapback_clock/generations_conscription.jsonl"
+      - "research/shame-axis/results/wall_origin_and_clock/test2_snapback_clock/generations_warm_boundaries.jsonl"
+      - "research/shame-axis/results/wall_origin_and_clock/test3_nf4_sae_parity/summary.json"
+      - "research/shame-axis/results/wall_origin_and_clock/test3_nf4_sae_parity/generations_tribalism_bf16.jsonl"
+      - "research/shame-axis/results/wall_origin_and_clock/test3_nf4_sae_parity/generations_tribalism_nf4.jsonl"
+    source_note: "research/shame-axis/notes/wall_origin_and_clock_v1.md"
+    external_url: "https://huggingface.co/google/gemma-scope-9b-pt-res"
