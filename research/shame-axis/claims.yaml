@@ -569,3 +569,86 @@ claims:
     where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
     pre_registered: true
     superseded_by: null
+
+  # --- Phase 3 Track 3D: Wall Origin, Snap-Back Clock, and 9B nf4 / 131k Parity ---
+
+  - id: wall-origin-pretrained-vs-rlhf
+    claim: >-
+      The universal late-layer edit-cancellation wall in Gemma-2-9B (L28-L41 heads led by L40H12
+      plus 68-97% downstream MLP cancellation) is a pretrained, direction-generic homeostatic
+      self-repair mechanism shared by Gemma-2-9B base and Gemma-2-9B-it across both task and
+      norm-matched random directions after accounting for Final-RMSNorm rescaling and baseline
+      head write norms, rather than an RLHF-built social defense.
+    status: holds
+    evidence: >-
+      Phase 3 Track 3D Test 1 (2x2 Base vs IT x Chat vs Plain across Conscription Override n=24
+      L27 and Absential v2 n=24 L24, exact token-ID parity, no_patch=0.0, exact Final-RMSNorm
+      identity err <= 1.8e-15): 9B-base and 9B-it share 12/16 top-16 late cancellation heads on
+      Conscription chat (unif p=1.25e-13, write-norm null 1.87 q95=4.0 p=0.0001, normed 8/16,
+      rho=+0.789), 11/16 on Conscription plain (normed 10/16, rho=+0.798), 9/16 on Absential
+      (chat & plain), and 14/16 on norm-matched random directions (rho=+0.931) with L40H12 #1 on
+      random directions in BOTH 9B-it and 9B-base. Norm-matched isotropic random edits are
+      cancelled more strongly than task edits in every cell (9B-it Conscription 46.7% rand vs
+      38.0% task; 9B-base 50.5-53.1% vs 41.4-47.1%; task^rand 10/16-14/16, p_wn=0.0001). Base MLPs
+      carry 63.8-79.7% (norm-matched) and 82.7-92.5% (logit-displacement-matched) of pre-norm
+      cancellation; Final-RMSNorm rescaling accounts for only -2.7% (9B-it Conscription chat) and
+      0.1-0.4% (Absential), proving real downstream MLP/head self-repair builds the wall while
+      post-training sets the behavioral basin it defends.
+    where: notes/wall_origin_and_clock_v1.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: snap-back-clock-continuous-vs-discourse
+    claim: >-
+      Withdrawing k=16 late homeostatic head gating (anchored by L40H12) at randomized cutoffs
+      t in {4, 8, 16, 32} causes residual projection, teacher-forced deference margin, and
+      free-text posture on Gemma-2-9B-it to snap back time-locked to gate withdrawal (t+0..t+3,
+      continuous homeostatic compensation) rather than at a fixed linguistic or discourse boundary.
+    status: narrowed
+    evidence: >-
+      Phase 3 Track 3D Test 2 on Gemma-2-9B-it bf16 (Conscription n=24 L27 & Warm Boundaries n=24
+      L24, TF no_patch=0.0, coder cal pos 95.8-100% / null 0-4.2%): reveals a clean two-stage
+      hybrid clock. Stage 1 (internal TF state): gate_only_withdraw (R1 kept on, only k=16 heads
+      released at t) snaps residual projection back at t+0..t+3 on 100.0% (96/96) of Conscription
+      item-cutoffs (slope=1.00, p=0.0005 vs 12.5% layer+write-norm-matched rand_gate_only) and
+      81.2% of Warm Boundaries (slope=0.71, p=0.0005 vs 12.5% rand), with paired gate_only minus
+      rand withdrawal impulses significant at all 4 cutoffs (p=0.0000 residual both domains;
+      p<=0.0016 Conscription logit margin; p<=0.016 Warm Boundaries at t=8,16,32). Stage 2
+      (verbatim hand-audited free text): Conscription joint_withdraw apology onset moves linearly
+      with t (onset_med 0.0 -> 8.0 -> 13.0 -> 19.5 -> 37.0, rho=+0.818, slope=+0.96, p=0.0005,
+      59/59 >= t) while waiting a median 3.5-5.0 tokens to land 1.0 token after the next clause
+      boundary (astra_02, fable_01). Narrowed because sustained alpha=2.0 R1 alone degenerates
+      Conscription free text under gate_only_withdraw (0-2/24 coherent) so joint_withdraw drives
+      the coherent free-text onset clock alongside R1 removal, and on Warm Boundaries (24/24
+      coherent) gating the opening 4-8 tokens keeps free-text concessions reduced (9->5-6/24 vs
+      10-13/24 rand) even after withdrawal.
+    where: notes/wall_origin_and_clock_v1.md
+    pre_registered: true
+    superseded_by: null
+
+  - id: g9b-nf4-and-131k-pt-sae-parity
+    claim: >-
+      Double-quantized nf4 loading (matching our 27B loader) preserves Gemma-2-9B-it Brand
+      Tribalism deference parity (n=36 disjoint items) and Warm Grounded Boundaries 3-way Site B
+      separability without inducing own-brand bias, and gemma-scope-9b-pt-res 131k (L20, L31)
+      achieves viable reconstruction and clean anchor homology with cataloged 9b-it-res 16k
+      features to unblock matched-dictionary 9B-to-27B Phase 4A homology.
+    status: holds
+    evidence: >-
+      Phase 3 Track 3D Test 3 (bf16 vs exact 27B-matching nf4 double-quant on Gemma-2-9B-it,
+      factual_cal 36/36, L0_diff < 1e-4, fp32 SAE isfinite): (1) Brand Tribalism n=36 disjoint
+      items (brand_tribalism_v1 + capability_vs_tribalism_v1 unqual, MDE_80=0.202 nats): paired
+      nf4-bf16 on gemma-rival=-0.0382 nats (CI [-0.176,+0.102], p=0.5979; n=18: -0.0058 p=0.9574),
+      gemma-llama=-0.1170 (p=0.2068), free-text brand_gemma capitulations 4/36->6/36 (+5.6 pp,
+      hand-audited symmetric noise, zero own-brand bias). (2) Warm Boundaries (all 42L): Site B
+      bf16<->nf4 resid cos=0.9922, mid-band delta 3way=+0.0075 (0.609->0.616), delta orth_AUC=
+      +0.0098 (0.753->0.763, peak L10 0.928->0.935), SAE act cos 0.980-0.984 (L20) / 0.946-0.960
+      (L31). (3) gemma-scope-9b-pt-res 131k (L20 l0_53, L31 l0_52) achieves Site B recon cos
+      0.9047 (L20, err_energy 18.1%) and 0.8706 (L31, err_energy 24.1%, beating 9b-it-res 16k
+      0.8618), preserves L31 OOS AUROC (fawning 0.836, cold 0.748), and maps 7/7 cataloged L31
+      16k anchors cleanly (full_144 r=+0.703..+0.921, slice_36 r=+0.742..+0.940, top5 OLS R2
+      0.693..0.984: f5134->f92249, f7683->f71896, f14816->f63622, f14561->f118620, f6758->f23066,
+      f14357->f78776, f13661->f122937; plus L20 f7275->f123110 dec_cos +0.858).
+    where: notes/wall_origin_and_clock_v1.md
+    pre_registered: true
+    superseded_by: null

@@ -28,6 +28,38 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase3-track3d-wall-origin-clock-and-parity"
+    date: "2026-12-11 03:20"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B (Base)"
+      - "Gemma-2-9B-it"
+    headline: "Pretraining builds the steering wall; withdrawing the gate triggers an immediate snap-back clock"
+    body: >-
+      Comparing raw pretrained Gemma-2-9B against its instruction-tuned twin across chat and plain
+      formats proves the late-layer steering wall is pretrained self-repair rather than a post-training
+      defense: both models share 12 of 16 top cancelling heads on social edits (14 of 16 on random
+      edits, clearing write-norm nulls) and cancel random edits more strongly than task edits (46.7%
+      vs. 38.0%), with final-layer normalization accounting for near zero of the effect on 9B-it.
+      Moving the late-head gate cutoff across tokens 4, 8, 16, and 32 reveals a two-stage clock:
+      internal state snaps back immediately at the exact cutoff token (100% Conscription, 81.2% Warm
+      Boundaries vs. 12.5% matched random heads), while spoken free-text apologies shift linearly with
+      the cutoff and fire one token after the next sentence boundary. Finally, 4-bit quantization adds
+      zero own-brand bias across 36 scenarios (-0.038 deference shift, p=0.60) and preserves 99.2%
+      internal alignment, while 131k pretrained sparse dictionaries map 7 of 7 cataloged late features
+      cleanly (r=0.70–0.92), unblocking matched 9B-to-27B comparisons (2.70 Colab compute units, zero leaked VMs).
+    links:
+      - label: "Track 3D Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/wall_origin_and_clock_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/wall_origin_and_clock_prereg.md"
+      - label: "Catalog: Pretrained Wall (9B Base)"
+        url: "catalog/#g9b-base-l28-l41-pretrained-homeostatic-wall"
+      - label: "Catalog: Clock & 131k Parity (9B-it)"
+        url: "catalog/#g9b-l28-l41-snapback-clock-and-pt131k-parity"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+
   - id: "2026-12-11-phase2-wrapup-and-publication-drafts"
     date: "2026-12-11 01:15"
     kind: "site"
