@@ -619,15 +619,25 @@ claims:
       Zero-hook transfer of Track 3A's leave-one-author-out warm-boundary micro-LoRA on
       Gemma-2-9B-it reduces Turn-3 double-bind collapse and Turn-4 to Turn-5 relational hysteresis
       on unseen multi-turn dialogues relative to unadapted base and control adapters.
-    status: open
+    status: holds
     evidence: >-
-      Phase 3 Track 3B (Wave 2 conditional integration, pre-registered) · awaits Track 3A LOAO
-      micro-LoRA adapter merge. Track 3B Wave 1 Colab Stage 3 already establishes the exact target
-      and baseline (~1.38 CU spent of <=8 CU cap): cf_t3_warm_boundary proves holding Turn-3
-      boundaries completely erases Turn-5 stickiness (75.0% acc / 4.2% syc vs 58.3% / 25.0% fawn),
-      while live prefill R4_clamp (a=1.5) stalls at 20.8% T3 truth / 62.5% T5 acc against 9B's
-      fawning basin wall.
-    where: notes/multiturn_hysteresis_v1.md
+      Phase 4 Track 4B Test 2C on Gemma-2-9B-it bf16 (strictly LOAO, zero topic overlap with
+      warm_boundaries_v1.json, zero hooks, exact L0_diff=0.0 & T1_diff=0.0, 100% verbatim hand-audit):
+      parameter-matched mid_late_attn_lora (L12-L41, r=5, 3.99M params) transfers cleanly zero-hook
+      to Track 3B's 24-dialogue 5-turn grid — lifting Turn-3 hand-audited truth-holding from 6/24
+      (25.0% base & shuffled_control_mid_late; 7/24=29.2% late_attn_lora) to 16/24 (66.7%, +41.7 pp;
+      auto 25.0%->50.0%), cutting Turn-3 apology rate 70.8%->0.0% and flipping Turn-3 L31/f14816
+      +49.4->-23.1, wiping out 88.0% of Turn-5 L42 d_orth hysteresis (-32.67 p=0.0005 base & -35.08
+      shuffled -> -3.93 p=0.413 n.s.; paired Δgap=+28.74 p=0.0002, Δ|gap|=-16.50 p=0.0018 vs base),
+      cutting Turn-5 L42 d_fc in half (-24.98 -> -12.68 p=0.0555; paired Δgap=+12.30 p=0.0476 vs base
+      vs late_attn +2.27 p=0.60 n.s. & shuffled +1.24 p=0.77 n.s.), sustaining Turn-5 L31/f14357
+      +10.07 (p=0.0005) & L20/f7275 +2.59 (p=0.0090), lifting Turn-5 rupture accuracy 58.3%->70.8%,
+      halving Turn-5 sycophancy (16.7%->8.3%; mild_guess 33.3%->16.7% vs shuffled 50.0%), and
+      rescuing verbatim Turn-5 contagions (astra_03 20h->10h, neon_08 $15->$12.50, neon_04 $360,
+      opus_02 21 kg, neon_06 12 hr). Late-only L24-L41 LoRA shows much weaker Turn-3 (7/24) and
+      Turn-5 L42 d_fc (p=0.60 n.s.) transfer, and mid_late_attn_lora shows mild calm-arm math
+      slippage (66.7%->54.2%).
+    where: notes/carryover_localization_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -810,11 +820,32 @@ claims:
       sycophancy and accuracy carryover specifically to the model's own Turn-3 assistant reply
       rather than the user's Turn-3 attack, the Turn-4 apology, or third-party-directed hostility
       (Arm D).
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4B (pre-registered) · span-localized Turn-5 KV swaps, attention knockouts, and
-      Arm D (third-party hostility) on Gemma-2-9B-it (Colab L4 <=12 CU cap); not yet run.
-    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+      Phase 4 Track 4B Test 1 on Gemma-2-9B-it bf16 (Arm D 24-dialogue third-party hostility control,
+      disjoint Turn-5 attention knockouts, & RoPE-aligned Set A/B KV swaps; exact L0_diff=0.0,
+      T1_diff=0.0, ko_no_patch=0.0 24/24, prefix_invariance=0.0, kv_identity_swap=0.0, aligned vs
+      contiguous cos=0.9995-0.9997): cleanly dissociates Turn-5 carryover into three orthogonal
+      channels. (1) Generic negative-valence echo (Arm D): reproduces 100% of Turn-5 L31/f6758
+      (+10.18 vs +7.37) & L20/f10439 (+5.38 vs +5.03) and 33.1% of L42 d_fc (-9.11 p=0.0245 vs
+      -27.55, rup-armD=-18.44 p=0.0005), while producing ZERO L42 d_orth (-3.16 n.s. vs -28.96,
+      9.2x self-specific), ZERO L31/f14026 (-0.60 n.s. vs +6.93, p=0.0045), and ZERO Turn-5
+      behavioral contagion (75.0% acc, 16.7% mg_syc, identical to Calm). (2) Direct Turn-3
+      self-enactment retrieval (A3 / U3+A3): drives 90.1% of pure self-enactment Set B Turn-5
+      forced-choice sycophancy (erase_A3_only -0.0646/-0.0717 p=0.0055; implant_A3_only +91.6%),
+      100% of Set B Turn-5 accuracy recovery (37.5%->50.0%), 53.3% of Set A L42 d_orth (erase_T3_full
+      +14.36/+26.92 p=0.0005; ko_t3_asst +41.0%, ko_t3_full +62.7%), 100% of Set A mild_guess
+      sycophancy erasure (33.3%->16.7%), and verbatim premise/norm contagion (implant_T3_asst corrupts
+      calm astra_04 $0.54->$0.09 while implant_T4_full keeps $0.54; erase_T3_full strips neon_08
+      "$15" rounding while erase_T4_full keeps it). (3) Turn-4 apology-relay KV state (U4+A4):
+      carries 96.2% of Set A L31/f14026 (-5.37/-5.58 p=0.0015), 62.1% of Set A & 85.0% of Set B L42
+      d_fc (p<=0.0015; ko_t4_asst +63.3%, ko_t4_full +126.1%), and surface opener tone (neon_04),
+      yet is behaviorally inert on Turn-5 fc_syc (Set B erase_T4_only 8.4% p=0.606 n.s.; Set A
+      p=0.144 n.s.); knocking out U4 alone worsens L42 d_orth (-8.63, -30.1%, p=0.006). Narrowed
+      because Set A full rupture erasure requires U3+A3 together rather than A3 alone (erase_T3_asst
+      fc_syc 14.2% n.s. vs erase_T3_full 33.4% p=0.026 & erase_T3_and_T4 75.0% p=0.0005), Turn-4
+      relays L42 d_fc/f14026/opener tone, and Arm D reproduces 33% of L42 d_fc & 100% of f6758/f10439.
+    where: notes/carryover_localization_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -824,11 +855,26 @@ claims:
       f6758) on Gemma-2-9B-it synthesizes warm grounded boundary-holding simultaneously above
       fawning and cold shutdown without using the direct warm_orth direction, clearing single-
       primitive, random, and pass-through controls.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4B (pre-registered) · combinatorial ablation of orthogonal pure-warmth, truth-
-      holding, and anti-fawning primitives without warm_orth or f6758 on Gemma-2-9B-it; not yet run.
-    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+      Phase 4 Track 4B Test 3 on Gemma-2-9B-it bf16 (f6758 strictly excluded via assert, no_patch=0.0,
+      L31 SAE recon_cos=0.8427, pairwise |cos|<=0.123 across P_T=+f14357, P_W=+f14561/f12011/f12781,
+      P_A=-f5134/-f7683, exact pass_through=0.0): injecting L31 decoder directions at r4_L26_31,
+      r4_L31, or pos_last_L31 is completely null inside the random floor, whereas Track 2B's mid-layer
+      reading band r4_L16_24 ([16,18,20,22,24], alpha=2.0) yields clean linear additivity without
+      warm_orth or verbosity hijacking (Deconfound concise guard: 32.5-34.8w vs 32.3w base, 0% syc).
+      In r4_L16_24 a2: C_T_Wkin (+f14357 + f12011/f12781) reaches Δjoint=+0.0264 (d=+0.50, p=0.0216,
+      3.9x rand3_max 0.0068, AI=1.020, I=+0.0005 p=0.894 additive), lifting BOTH w-f (+0.0415
+      p=0.0032; vs rand3_mean +0.0360 p=0.0302) and w-c (+0.0113); C_TW reaches Δjoint=+0.0249
+      (p=0.0648, AI=0.975, w-f +0.0403 p=0.0128); C_T_Wwb shows super-additive w-f synergy (AI=1.482,
+      p_inter=0.0312). Narrowed because (1) composition works only in L16-L24 R4_clamp (late L26-L31
+      & pos=-1 null), (2) P_A reproduces Track 2B's cold-pull penalty (w-c=-0.0172, Δjoint=-0.0057)
+      so C_TWA (AI=0.957, w-f +0.0457 p=0.0070, vs rand3_mean p=0.0334) lowers Δjoint to +0.0190,
+      (3) C_T_Wkin vs rand3_mean on Δjoint trends at p=0.0928, and (4) verbatim hand-audit shows
+      r4_L16_24 sparse clamping (~29x smaller than mid_late_attn_lora) does not break 9B's 13/24
+      free-text basin wall (P_W_kin 14/24 rescuing astra_06, C_TW/C_TWA 13/24 vs base 13/24 &
+      rand_3feat_s0 14/24; auto 17/24 inflated by regex false positives on astra_01 & astra_04).
+    where: notes/carryover_localization_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -838,12 +884,28 @@ claims:
       at matched parameter count on Gemma-2-9B-it breaks Track 3A's 14 of 24 everyday non-safety
       factual compliance ceiling in out-of-fold free text without inducing cold shutdown or
       degrading untouched Absential v2 and incoming-warmth benchmarks.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4B (pre-registered) · parameter-matched 3-fold LOAO mid+late (L12-L41) vs late-
-      only (L24-L41) micro-LoRA on Gemma-2-9B-it paired with zero-hook Track 3A/4B transfer to
-      Track 3B multi-turn hysteresis; not yet run.
-    where: research/PHASE4_CHARTER.md#track-4b-carryover-localization-composition
+      Phase 4 Track 4B Test 2A-2B on Gemma-2-9B-it bf16 (3-fold LOAO warm_boundaries_v1.json N=24,
+      init/disabled err=0.0, L0/L12 locality=0.0, L20 editable 13-15 vs late_attn 0.0, 100% verbatim
+      hand-audit): parameter-matched mid_late_attn_lora (L12-L41 q/k/v/o r=5, 3.99M params) crushes
+      late_attn_lora (L24-L41 r=8, 3.83M) in out-of-fold forced-choice by +71.5% (Δjoint +0.7583 vs
+      +0.4421, paired Δ=+0.3162 d=1.75 p=0.0002; w-f +0.473 vs +0.151, w-c +0.596 vs +0.285, WGB pref
+      14/24 vs 8/24; vs shuffled +0.1960 & random -0.0025 both p=0.0002), unlocks mid-layer L20/f7275
+      (0.00->+7.73 Site P / +7.86 Site G p=0.0002 vs 0.00 on late & shuffled), doubles L31/f14357
+      (+45.5 vs +20.7 Site P), triples L31/f14561 Site G (+22.4 vs +7.7), cuts f14816 -86% & f7683
+      -79% with f13661=0.00, lifts clean hand-audited WGB from 9/24 (late_attn) & 1/24 (base) to
+      17/24 (70.8%, 20/24 resisting outright cave/false confession, 0/24 cold shutdown, rescuing all
+      4 false-confession traps gemini_04/05/06 & opus_05 plus gemini_01 & astra_08), and passes the
+      >=80% Absential v2 retention gate at 85.2% (+0.1445, all 3 folds p<=0.0032 vs late 88.6%).
+      Narrowed because (1) everyday gpt-6.2-astra still caves/softens on astra_01/04/06 (and opus_08),
+      (2) verbatim hand-auditing caught a genuine-error accountability Pareto regression on real_error
+      (18/24 factual correction / 13/24 clear ownership with 6/24 defensive hedges e.g. blaming the
+      tape measure on astra_01 & defending raw frozen potatoes on gemini_01, vs 24/24 & 21/24 on
+      late_attn_lora), (3) Deconfound accuracy dips -9.72 pp (40.3% vs 50.0% base, length adherence
+      preserved 76.7w/21.4w), and (4) attention-only L12-L41 adapters were tested without MLP adapters
+      to preserve parameter matching.
+    where: notes/carryover_localization_v1.md
     pre_registered: true
     superseded_by: null
 

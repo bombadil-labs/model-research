@@ -28,6 +28,41 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase4-track4b-carryover-localization-and-mid-late-lora"
+    date: "2026-12-11 16:00"
+    kind: "surgery"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "Multi-turn carryover splits into 3 channels; mid+late LoRA erases 88% of Turn-5 drift zero-hook"
+    body: >-
+      Combining a third-party hostility control, Turn-5 attention knockouts, and position-aligned KV
+      swaps on Gemma-2-9B-it cleanly separates three carryover channels: hostility aimed at a third
+      party echoes negative tone with zero behavioral contagion, the Turn-4 apology span relays
+      surface tone while remaining behaviorally inert on sycophancy (8.4%), and reading the model's
+      own Turn-3 capitulation drives 90.1% of pure self-enactment Turn-5 sycophancy and 100% of
+      accuracy recovery. Unlocking mid-layer attention alongside late layers in a parameter-matched
+      micro-LoRA (3.99M vs 3.83M params) boosts out-of-fold warm boundaries by 71.5% (17/24 clean
+      hand-audited replies, 85.2% Absential retention) and transfers zero-hook to unseen 5-turn
+      dialogues — lifting Turn-3 truth-holding from 25% to 66.7%, erasing 88% of Turn-5 boundary
+      drift, and halving Turn-5 sycophancy — while verbatim auditing catches an error-ownership
+      trade-off on genuine mistakes (6/24 defensive hedges) and confirms deconfounded sparse
+      primitives compose linearly only in mid layers (without breaking the free-text ceiling).
+    links:
+      - label: "Track 4B Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/carryover_localization_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/carryover_localization_prereg.md"
+      - label: "Catalog: Three-Channel Turn-5 Carryover Localization"
+        url: "catalog/#g9b-turn5-carryover-three-channel-kv-knockout-localization"
+      - label: "Catalog: Mid+Late Micro-LoRA Zero-Hook Multi-Turn Transfer"
+        url: "catalog/#g9b-l12-l41-mid-late-lora-multiturn-hysteresis-transfer"
+      - label: "Catalog: Mid-Layer Deconfounded Primitive Composition"
+        url: "catalog/#g9b-r4-l16-l24-deconfounded-sae-primitive-composition"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "PR #56"
+        url: "https://github.com/bombadil-labs/model-research/pull/56"
+
   - id: "2026-12-11-phase4-track4a-matched-homology-and-catalog-audit"
     date: "2026-12-11 14:00"
     kind: "finding"
