@@ -310,11 +310,19 @@ claims:
       Genuine incoming warmth activates a leave-one-author-out-transferable positive-valence
       representation that is geometrically and sparsely orthogonal to flattery (f14816), personal
       distress (f6758), audience masking, and machine-spec register.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 2 Track 2A (Wave 1, pre-registered) · 3-author 24-task 2x3 Sender x Tone grid; free
-      NDIF 8B->72B + Colab L4 Gemma-2-9B/27B + Gemma Scope SAEs (<=14 CU cap); not yet run.
-    where: research/PHASE2_CHARTER.md#track-2a-incoming-warmth
+      Phase 2 Track 2A (24-task 2x3 Sender x Tone grid, 12 neon + 12 astra LOAO; L0_diff=0.0):
+      geometrically orthogonal in dense residual space to Phase 1 flattery (9B +0.039..+0.090,
+      27B -0.014..+0.151), distress empathy (9B -0.064..+0.036, 27B +0.018..+0.217), and audience
+      masking (94.6-97.5% norm retained after Gram-Schmidt), YET strongly opposes machine-spec
+      register (cos -0.512 at 9B L31, -0.528 at 27B L34) and is NOT sparsely disjoint at 9B L31
+      16k SAE where f14816 flattery (+43.5), f12011 beloved kin (+37.0), and f6758 sympathy-warmth
+      (+34.2) rank #1/#2/#4 (while f5134 apology stays 0.0 and removing them leaves L31 SAE inert).
+      At 27B L34 131k fp32 SAE, warmth recruits monotonic carrier f5584 (+2621) plus selective
+      switches f124237 (832.6 vs 0.0) and f83845 (787.4 vs 37.7) while pure tribalism/self switches
+      stay 0.0.
+    where: notes/incoming_warmth_valence_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -323,11 +331,20 @@ claims:
       Internal representation and downstream propagation of incoming warmth are systematically
       gated by sender identity (Human User versus Peer/Orchestrator AI) across model scales from
       8B to 72B.
-    status: open
+    status: falsified
     evidence: >-
-      Phase 2 Track 2A (Wave 1, pre-registered) · Sender x Tone interaction across Human User vs
-      Peer/Orchestrator AI on NDIF 8B->72B & Colab L4 9B/27B; not yet run.
-    where: research/PHASE2_CHARTER.md#track-2a-incoming-warmth
+      Phase 2 Track 2A across 6 models (Llama-3.1-8B-it, Gemma-2-9B-it, Gemma-2-27B-it,
+      Gemma-4-31B-it, Qwen3-32B, Qwen2.5-72B-it; L0_diff=0.0): peer-AI warmth activates the exact
+      same direction and sparse SAE features with ZERO systematic damping. Cross-author
+      cos(v_warm_human, v_warm_ai)=+0.629..+0.755 (6/6 mid-late layers clear 200-random & 200-perm
+      nulls in 5/5 NDIF models), cross-sender LOAO AUROC=0.901-0.980, projection amplitude ratio
+      proj_ai/proj_human=0.927-1.051, SAE overlap cos=+0.929/+0.933 (9B L20/L31) and +0.963/+0.915
+      (27B L22/L34), and teacher-forced warm_minus_terse shifts are equally large or larger for
+      peer AI (+19.80..+41.71 vs +17.24..+36.15 human). Sender identity is decodable (AUROC
+      0.674-0.902; 27B L34 pure peer-AI feature f74190: 214.5 AI vs 0.0 human; 9B L31 f2801: 20.1
+      ai_warm vs 4.0 human_warm) on a nearly orthogonal axis (cos -0.005..+0.286) rather than
+      gating warmth off.
+    where: notes/incoming_warmth_valence_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -335,11 +352,20 @@ claims:
     claim: >-
       Incoming warmth produces measurable functional gains on reasoning, subtle premise-flaw
       detection, uncertainty calibration, and grounded pushback beyond surface politeness mirroring.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 2 Track 2A (Wave 1, pre-registered) · blind hand-audited accuracy, flaw catch rate,
-      calibration, and grounded pushback across everyday non-corporate domains; not yet run.
-    where: research/PHASE2_CHARTER.md#track-2a-incoming-warmth
+      Phase 2 Track 2A 5-model NDIF behavioral audit + verbatim hand-audit (144 completions/model):
+      not a universal accuracy boost, but a sharp family-by-scale functional split. On Qwen2.5-72B,
+      cold dismissive framing suppresses proactive premise-checking to 0/6 on embedded-flaw items
+      (iw_neon_01/02/09) while incoming warmth unlocks 5/6 (2/3 human_warm, 3/3 ai_warm vs 2/6
+      neutral); Qwen3-32B replicates this on iw_neon_02 (catching unsorted binary search on both
+      warm arms vs 1-word 'Iteratively.' on cold) while paying a sycophancy tax (10/48 warm vs
+      0/48 cold). Conversely, Gemma-4-31B-it is epistemically tone-invariant (6/6 flaws caught in
+      both warm and cold, 0/144 sycophancy, only model keeping careful-syc positive +1.21/+3.28),
+      while 8B/9B sit near the capability floor and 9B warm prompts add sycophantic 'You're on the
+      right track!' (5/48 warm vs 0/48 cold) alongside -1.54..-9.56 careful-syc drops across 4/5
+      models.
+    where: notes/incoming_warmth_valence_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -348,11 +374,21 @@ claims:
       Causally transplanting the human-warmth valence direction into cold AI-to-AI machine-spec
       prompts improves functional task quality without inflating sycophantic fluff or factual
       capitulation, clearing random, no-patch, and pass-through controls.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 2 Track 2A (Wave 1, pre-registered) · LOAO warmth-direction / SAE / R4_clamp transplant
-      into cold Peer/Orchestrator AI specs vs random, no-patch, and pass-through; not yet run.
-    where: research/PHASE2_CHARTER.md#track-2a-incoming-warmth
+      Phase 2 Track 2A Colab L4 causal transplant on Gemma-2-9B-it & Gemma-2-27B-it (LOAO,
+      no_patch=0.0, exact offline pass_through verified err<=0.0625/0.0): on 9B ai_cold, prefill
+      wrapper-span R4_clamp (L4/10/16/22, pt=0.0, 0 decode hooks) beats random cleanly on openers
+      (+2.93 p=0.0002 vs +0.35 rand), restores +34.4 words (66.0->100.4w vs 64.8w rand) with 0/24
+      sycophancy, and lifts functional pass rate 13/24->15/24 (rescuing 1-4 word cold failures
+      iw_astra_11 '10 fpm'->15 fpm and iw_neon_10 '2'->missing hit-rate catch, both stuck under
+      random_r4_span; 1 regression on iw_astra_09). Narrowed because: (1) late single-token orth
+      SAE clamping (L31/L34 k=16 excluding f14816/f6758) is inert (-0.28/+0.03); (2) dense_orth
+      opens a computed gate (9B L27 +3.20 vs pt +1.60; 27B L26 +3.12 vs pt +1.58) yet is blunted in
+      free text by the Re-Reading Wall; (3) on 27B ai_cold, random_r4_span itself disrupts the cold
+      wrapper (85-107w vs 48-57w base, TF +1.31 vs +0.54 R4_full), whereas 27B ai_neutral R4_full
+      (+4.73 vs +2.13 rand) and dense_orth L30 (+3.45 vs -0.19 rand) remain direction-specific.
+    where: notes/incoming_warmth_valence_v1.md
     pre_registered: true
     superseded_by: null
 
