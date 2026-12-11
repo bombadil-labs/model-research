@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase4-wrapup", "phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,39 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 4 Wrap-Up field guide, technical replication table, homepage feature & backlog links
+    assert "Phase 4 Wrap-Up:" in index_html
+    assert 'href="papers/phase4-wrapup/index.html"' in index_html
+    p4_story = (out / "papers" / "phase4-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 4 Wrap-Up",
+        "~10.58 CU",
+        "823.14 CU",
+        "10 of 10",
+        "PHASE4_WRAPUP.md",
+        "RESEARCH_BACKLOG.md",
+        "16 of 16",
+        "88.0%",
+        "6 of 6",
+    ):
+        assert needle in p4_story, f"Expected {needle!r} in phase4-wrapup story"
+    p4_tech = (out / "papers" / "phase4-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "289063ae",
+        "823.14 CU",
+        "~10.58 CU",
+        "~19.69 CU",
+        "g27b-l22-l34-matched-131k-homology-and-scale-splitting",
+        "cross-family-ood-rsa-and-catalog-survival-audit",
+        "g9b-turn5-carryover-three-channel-kv-knockout-localization",
+        "g9b-l12-l41-mid-late-lora-multiturn-hysteresis-transfer",
+        "g9b-r4-l16-l24-deconfounded-sae-primitive-composition",
+        "qwen3-32b-causal-think-binding-constraint-swap",
+        "multimodel-orchestrator-worker-verdict-vs-pressure-handoff",
+        "pregen-frozen-circuit-telemetry-double-dissociation-and-routing",
+    ):
+        assert needle in p4_tech, f"Expected {needle!r} in phase4-wrapup technical reference"
 
     # Verify Phase 3 Wrap-Up field guide, technical replication table, homepage feature & backlog links
     assert "Phase 3 Wrap-Up:" in index_html

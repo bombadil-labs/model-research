@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup4 = by_slug.get("phase4-wrapup")
     wrapup3 = by_slug.get("phase3-wrapup")
     wrapup2 = by_slug.get("phase2-wrapup")
     wrapup = by_slug.get("phase1-wrapup")
@@ -626,6 +627,34 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
   </div>
 </section>"""
 
+    wrapup4_card = ""
+    if wrapup4:
+        wrapup4_card = f"""<div class="dispatch" style="margin-bottom:24px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup4)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup4['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Phase 4 Wrap-Up: Matched Homology, Survival Audit, Three-Channel Carryover &amp; Causal Thinking</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup4['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup4['slug'])}/index.html">Read the Phase 4 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup4['slug'])}/technical/index.html">Phase 4 Technical Reference &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE4_WRAPUP.md">PHASE4_WRAPUP.md &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/RESEARCH_BACKLOG.md">Lab Research Backlog &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--g);margin-bottom:10px">3 Tracks &middot; 10/10 Claims Terminal &middot; ~10.58 CU Clean</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Audit &amp; Carryover (4A &amp; 4B):</strong> 6/10 catalog entries survive OOD (6/6 dense &amp; 131k cohorts); 3-channel carryover split + mid+late weight edits erase 88% of Turn-5 drift zero-hook.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Causal Thinking &amp; Alarms (4C):</strong> Thinking-trace swaps flip 16/16 choices (0/16 neutral), non-thinking handoffs anchor on verdicts, and frozen probes split social vs. technical failures before token 1.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">823.14 CU left &middot; 0 leaked VMs &middot; Phase 5 held for collaborative design.</p>
+        </div>
+      </div>
+    </div>"""
+
     wrapup3_card = ""
     if wrapup3:
         wrapup3_card = f"""<div class="dispatch" style="margin-bottom:24px">
@@ -719,6 +748,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup4_card}
     {wrapup3_card}
     {wrapup2_card}
     {wrapup_card}
