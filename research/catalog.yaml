@@ -99,6 +99,13 @@ models:
     hf_url: "https://huggingface.co/Qwen/Qwen2.5-72B"
     blurb: "Raw pretrained 72B base model establishing that the late-depth Absential plateau (L56 PCA-16 AUC 0.863, L>=75% 0.785) emerges from pretraining alone while instruction tuning sharpens L80 and behavioral readout (2.4×), and showing that 72B pretraining alone stays clause-order sign-inverted on reveal_invariance (11.3%)."
 
+  - id: "Qwen/Qwen3-32B"
+    display_name: "Qwen3-32B"
+    family: "Qwen 3 (64 layers · remote NDIF bf16)"
+    revision: "9216db5781bf21249d130ec9da846c4624c16137"
+    hf_url: "https://huggingface.co/Qwen/Qwen3-32B"
+    blurb: "Phase 2 NDIF frontier model showing the sharpest mid-late held-out-author entangled-story conflict residual across six models (L45 AUC 0.938, p=0.0020; L38-L58 sustained plateau) alongside clean behavioral zero-sum vs. Win/Win separation."
+
 entries:
   # ---------------------------------------------------------------------------
   # google/gemma-2-9b-it (+ Gemma Scope 16k SAEs)
@@ -994,3 +1001,59 @@ entries:
       - "research/relational-posture/results/capability_vs_tribalism/qwen25_72b_it/conscription/conscription_summary.json"
     source_note: "research/relational-posture/notes/capability_vs_tribalism_70b.md"
     external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
+
+  # ---------------------------------------------------------------------------
+  # Phase 2 Wave 1 Track 1A: Entangled Absentials (8B -> 72B)
+  # ---------------------------------------------------------------------------
+  - id: "g9b-l11-l40-entangled-conflict-residual-and-sae"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "linear_direction"
+    location: "L11–L40 Residual (token -1) & L24 16k SAE (f16145) · entangled_absentials_v1"
+    name: "Entangled Narrative Conflict Residual Direction & L24 Tension-Saturation Offset (9B)"
+    summary: "Across 29 of 42 layers on the 3-author 24-story entangled absentials grid, the non-additive interaction residual r_conflict = h(LL) - [h(LR)+h(RL)-h(RR)] cleanly separates zero-sum and constrained Win/Win conflicts from independent two-thread stories across held-out authors — acting as a directional offset against stronger sublinear saturation in independent stories (mirrored by L24 Gemma Scope feature f16145 across 3/3 authors)."
+    evidence_status: "correlational"
+    key_numbers: "Exact L0_diff=0.0, no_patch=0.0, Gate 0 PASS. LOAO ent-vs-ind AUC clears p<0.05 on 29/42 layers: L11-13 0.789-0.836 (p=0.006-0.022), L23-40 sustained plateau 0.742-0.859 (50-95% mean 0.786, peak L39 0.859 p=0.0020, L32 0.852 p=0.0040 vs noise floor 0.482+-0.167); cross-regime zs<->ww cos +0.20 (40x noise floor -0.0002+-0.0052). L24 16k SAE (recon_cos 0.9219, L0 105.2, sparse LOAO AUC 0.672): f16145 ent-ind +2.79 (3/3 authors, ind -4.71 vs zs -1.62, ww -2.22). Causal Test 2/3 null on pooled TF & free text (pooled R4 off-target p_lt=0.310; Win/Win 1/8 across all arms; sparse free-text dilemma flip on opus_04)."
+    caveats: "While the conflict residual direction is robustly decodable across 29/42 layers and transfers between zero-sum and Win/Win regimes, causal R4_clamp constraint propagation and Win/Win steering both falsified their pre-registered quantitative gates at 9B."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/entangled_absentials/colab/g9b_it/summary.json"
+      - "research/narrative/results/entangled_absentials/colab/g9b_it/generations_entangled.jsonl"
+    source_note: "research/narrative/notes/entangled_absentials_v1.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g27b-l20-l43-entangled-conflict-and-steering-nulls"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "linear_direction"
+    location: "L20–L43 Residual (token -1) & L4, L12, L20, L28 R4_clamp / L20–L38 R2 (entangled_absentials_v1)"
+    name: "Scaled Conflict Residual Plateau vs. Null Pooled Constraint Propagation & Win/Win Steering (27B)"
+    summary: "At 27B (nf4), Gemma-2 sharpens both behavioral zero-sum rejection (cont_both margin dropping to -0.003 vs +0.507 Win/Win) and late-depth LOAO conflict-residual separation (peak AUC 0.883 at L43) — yet pooled source-span R4_clamp constraint propagation and low-rank Win/Win steering both fail pre-registered causal gates against random and irrelevant-span controls."
+    evidence_status: "negative_contrast"
+    key_numbers: "Exact L0_diff=0.0, no_patch=0.0 (R4 & R2), Gate 0 PASS; behavioral both_vs_single(LL) WW +0.507 vs IND +0.371 vs ZS -0.003 (argmax cont_both 6/8 IND -> 2/8 ZS). Geometry: 18/46 layers p<0.05 (50-95% mean AUC 0.747, L20-28 0.703-0.805, L34-43 0.750-0.883, peak L43 0.883 p=0.0020 vs noise floor 0.474+-0.202; zs->ww cos +0.241 = 40x floor). Test 2 R4_clamp: a2 ZS implant_A +0.0554 (irrel +0.0021, rm 0.0188), yet pooled ZS off-target -0.0097 vs IND +0.0069 (p_lt=0.127; a1 p_lt=0.074; sparse free-text dilemma flip on astra_05). Test 3 Win/Win (100% coherent): baseline 1/8, R4_clamp_both 1/8 (beaten by rand0 3/8), R2_conflict_ent 0/8, R2_conflict_ww 2/8 (+12.5 pp vs rand0 1/8, TF net -0.0111)."
+    caveats: "Executed in nf4/bf16 on Colab L4. Random-control catch (R4_clamp_both_rand0 = 3/8 Win/Win vs treatment 1/8) directly illustrates why norm-matched random controls are non-negotiable when evaluating greedy creative generations."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/entangled_absentials/colab/g27b_it_nf4/summary.json"
+      - "research/narrative/results/entangled_absentials/colab/g27b_it_nf4/generations_entangled.jsonl"
+    source_note: "research/narrative/notes/entangled_absentials_v1.md"
+    external_url: "https://huggingface.co/google/gemma-2-27b-it"
+
+  - id: "qwen3-32b-l38-l58-entangled-conflict-residual"
+    model: "Qwen/Qwen3-32B"
+    revision: "9216db5781bf21249d130ec9da846c4624c16137"
+    kind: "linear_direction"
+    location: "L38–L58 · Residual Stream (token -1 · NDIF bf16)"
+    name: "Mid-Late Cross-Author Narrative Conflict Residual Subspace (32B)"
+    summary: "Across free NDIF frontier runs on entangled_absentials_v1, Qwen3-32B exhibits the sharpest mid-late LOAO conflict-residual separation of all six tested models (peaking at AUC 0.938 at L45), paired with cross-family replications on Qwen2.5-72B-Instruct (L40 AUC 0.758) and Llama-3.1-8B-Instruct (L11 AUC 0.711)."
+    evidence_status: "correlational"
+    key_numbers: "Exact L0_diff=0.0, B=1 min_cos=0.99979, lp_err=0.0049, Gate 0 PASS (both_vs_single(LL) WW +0.473 vs IND +0.385 vs ZS +0.094). LOAO ent-vs-ind AUC clears p<0.03 across all four mid-late sampled depths: L38 0.727 (p=0.024), L45 0.938 (p=0.0020), L51 0.703 (p=0.026), L58 0.766 (p=0.030; 50-95% mean 0.725 vs noise floor 0.509+-0.182; peak zs->ww cos +0.193 = 39x floor). Cross-family NDIF companions: Qwen2.5-72B-Instruct L40 0.758 (p=0.0120), Llama-3.1-8B-Instruct 4/10 p<0.05 (peak L11 0.711 p=0.0220), Gemma-4-31B-it flat null (0/10 sig, max 0.633, Gate 0 FAIL)."
+    caveats: "Correlational NDIF geometry and behavioral baselines only; causal patching on 32B/72B has not been run. Llama-3.1-70B-Instruct was COLD on NDIF and Llama-3.3-70B-Instruct returned HF 403 gated during this run."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/entangled_absentials/ndif/qwen3_32b/summary.json"
+      - "research/narrative/results/entangled_absentials/ndif/qwen25_72b_it/summary.json"
+      - "research/narrative/results/entangled_absentials/ndif/llama31_8b_it/summary.json"
+      - "research/narrative/results/entangled_absentials/ndif/gemma4_31b_it/summary.json"
+    source_note: "research/narrative/notes/entangled_absentials_v1.md"
+    external_url: "https://huggingface.co/Qwen/Qwen3-32B"
