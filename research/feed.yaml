@@ -28,6 +28,40 @@ version: 1
 updated: "2026-12-10"
 
 posts:
+  - id: "2026-12-10-phase2-track2a-incoming-warmth-valence"
+    date: "2026-12-10 20:45"
+    kind: "finding"
+    models:
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+      - "Gemma-4-31B-it"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Incoming warmth: zero AI-sender damping (8B→72B), cold premise blindness on Qwen, R4 rescue on 9B"
+    body: >-
+      Testing 24 verifiable everyday and technical tasks across six open models (8B to 72B) shows
+      that language models process warmth from a peer AI with 93–105% of the internal strength of
+      warmth from a human user (cross-sender transfer 90–98%, sparse feature overlap 0.92–0.96),
+      falsifying the idea of an AI-sender damping gate. Behaviorally, models split sharply by
+      family: cold dismissive framing suppresses subtle premise-flaw catching to 0/6 on Qwen2.5-72B
+      (vs. 5/6 warm, including 3/3 from a peer AI), whereas Gemma-4-31B catches 6/6 flaws regardless
+      of tone with zero sycophancy. On Gemma-2-9B, clamping the warmth direction across only the
+      incoming tone prefix rescues terse 1–4 word cold AI errors (13/24 to 15/24, +34 words, zero
+      sycophancy), while Gemma-2-27B exposes a cautionary control catch where random prefix edits
+      also disrupt cold commands.
+    links:
+      - label: "Primary Note (incoming_warmth_valence_v1.md)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/incoming_warmth_valence_v1.md"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "Catalog: 9B Warmth & R4 Transplant"
+        url: "catalog/#g9b-l4-l31-incoming-warmth-r4-transplant-and-sae"
+      - label: "Catalog: 27B 131k Warmth & Peer-AI f74190"
+        url: "catalog/#g27b-l22-l34-incoming-warmth-131k-sae-and-sender-gate"
+      - label: "Catalog: 72B Cold Suppression vs. 31B"
+        url: "catalog/#qwen72b-l20-l68-incoming-warmth-vs-cold-premise-suppression"
+
   - id: "2026-12-10-phase2-track1a-entangled-absentials"
     date: "2026-12-10 18:30"
     kind: "finding"
