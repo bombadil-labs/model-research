@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,36 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 2 Wrap-Up field guide, technical replication table, homepage feature & feed dispatch
+    assert "Phase 2 Wrap-Up:" in index_html
+    assert 'href="papers/phase2-wrapup/index.html"' in index_html
+    p2_story = (out / "papers" / "phase2-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 2 Wrap-Up",
+        "95.5%",
+        "0.0%",
+        "L40H12",
+        "Warm Grounded Boundaries",
+        "PHASE2_WRAPUP.md",
+        "story_a_relational_circuits.md",
+        "story_b_homeostatic_steering_wall.md",
+    ):
+        assert needle in p2_story, f"Expected {needle!r} in phase2-wrapup story"
+    p2_tech = (out / "papers" / "phase2-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "L40H12",
+        "f16145",
+        "f14816",
+        "f6758",
+        "f74190",
+        "f57528",
+        "R4_clamp",
+        "~34.06 CU",
+        "g9b-l28-l41-universal-cancellation-heads-and-law-l9-null",
+        "g27b-l18-l34-warm-boundary-131k-sae-and-r4-orth-steering",
+    ):
+        assert needle in p2_tech, f"Expected {needle!r} in phase2-wrapup technical reference"
 
     # Verify Phase 1 Wrap-Up field guide, technical replication table, homepage feature & feed dispatch
     assert "Start here: Phase 1 Wrap-Up" in index_html
