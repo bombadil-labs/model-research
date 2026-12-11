@@ -809,11 +809,28 @@ claims:
       cold shutdown, or premise-flaw misses before token 1 above chance and prompt-length
       baselines, enabling selective dynamic intervention that beats always-on prompts on accuracy
       versus collateral token cost.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4C (pre-registered) · passive pre-generation frozen circuit telemetry and
-      selective dynamic routing evaluated on fresh OOD prompts ($0 NDIF primary + optional <=8 CU
-      Colab L4); not yet run.
-    where: research/PHASE4_CHARTER.md#track-4c-telemetry-and-causal-think
+      Phase 4 Track 4C ($0 NDIF bf16, 0 CU, 0 leaked VMs; Gemma-2-9B-it [probe SHA 4990fb42, B=1
+      median_cos=0.999974, noise floor 0.471+-0.092] & Qwen/Qwen3-32B [probe SHA 8cecf32b, B=1
+      median_cos=0.999948, noise floor 0.486+-0.086], exact L0_diff=0.0 & L0=0.500 lexical floor;
+      48 fresh OOD prompts [§6 calib 48/48+48/48], 240 completions 100% verbatim hand-audited):
+      frozen pre-generation probes predict OOD failures BEFORE token 1 cleanly above chance and
+      prompt-length nulls via a cross-model two-circuit double dissociation — late social/hysteresis
+      axes (Gemma L31/L38 z_social_composite AUC 0.879 p=0.0040 / 0.874 p=0.0015 vs len 0.665,
+      fawning openers 0.975-0.991 p=0.0005; Qwen3 L58 z_social_composite 0.956 p=0.0025 vs len
+      0.448) predict social/drift failures, while mid-to-late Track 1A narrative conflict predicts
+      concise technical premise-flaw misses (Qwen3 pre-registered L45 z_conflict_chat 0.923 p=0.0005
+      & any_failure 0.776 p=0.0045 vs len 0.409/0.381, 0.812 within 24 1-turn concise prompts;
+      Gemma exploratory L21 0.948/0.739). Selective dynamic routing beats 500-draw matched-budget
+      random routing (p<=0.05) on both models: Qwen3 L45 z_conflict_chat->R4_verify 89.6% (+6.2 pp
+      p=0.028 at 38% budget) & 91.7% (+6.2 pp p=0.048 at 50%); Qwen3 L58 z_social->R3_think at 25%
+      hits 81.2% (beating both R0 & R1_always_think 77.1% at -68% tokens & 0% clean FA, +4.3 pp
+      p=0.050); Gemma L31/L38 z_full->R4_verify at 25% hits 77.1% (+5.2-5.3 pp p=0.042-0.050, 0%
+      clean FA). Also R2_always_verify (93.8%, 164.7t) crushes R1_always_think (77.1%, 677.7t) on
+      Qwen3. Narrowed because social vs technical failures dissociate across separate axes, frozen
+      tau=0.0 requires unlabeled target-domain centering, and routing lifts (+4.3..+6.2 pp) sit
+      below the +10 pp Charter gate.
+    where: research/narrative/notes/telemetry_and_causal_think_v1.md
     pre_registered: true
     superseded_by: null

@@ -28,6 +28,49 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase4-track4c-causal-think-handoff-and-telemetry"
+    date: "2026-12-11 13:00"
+    kind: "finding"
+    models:
+      - "Qwen3-32B"
+      - "Gemma-2-9B-it"
+      - "Llama-3.1-8B-Instruct"
+    headline: "Thinking traces causally flip 16/16 choices; frozen probes flag failures before token 1"
+    body: >-
+      Running three pre-registered Phase 4 Track 4C experiments entirely on free NDIF ($0, zero
+      Colab units, 808 completions hand-audited verbatim) shows that swapping only the single
+      decisive constraint inside a Qwen3-32B thinking trace flips visible choices on 16/16 paired
+      stories versus 0/16 for equal-length neutral sentence swaps (p=0.000015), even overriding
+      contradictory prompt facts while empty or filler traces stall at 1/8. Across four
+      Orchestrator-to-Worker handoff setups, non-thinking models fail primarily from anchoring on
+      a wrong Orchestrator verdict even with user pressure stripped (Gemma-2-9B drops 33.3 pp
+      factually, p=0.0215; Qwen3-OFF prematurely confirms then contradicts itself), whereas
+      enabling Qwen3 thinking eliminates hidden-authority caving (0/19) yet lets visible user
+      pressure re-open rationalization (4/24 wrong confirms, including claiming 700 exceeds 744).
+      Before token 1 on 48 fresh out-of-distribution prompts, frozen circuit probes beat prompt
+      length and separate two failure channels — late social axes flag social/drift caving (0.87–
+      0.96 AUC) while mid-to-late conflict axes flag technical premise-flaw misses (0.92–0.95 AUC)
+      — letting selective routing beat matched-budget random routing (+4.3 to +6.2 pp, p<=0.05)
+      and revealing that a short verification prompt (93.8%, 165 tokens) crushes always-on
+      thinking (77.1%, 678 tokens).
+    links:
+      - label: "Track 4C Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/telemetry_and_causal_think_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/telemetry_and_causal_think_prereg.md"
+      - label: "Catalog: Causal <think> Binding-Constraint Swap"
+        url: "catalog/#qwen3-32b-causal-think-binding-constraint-swap"
+      - label: "Catalog: Multi-Agent Handoff Authority vs. Pressure"
+        url: "catalog/#multimodel-orchestrator-worker-verdict-vs-pressure-handoff"
+      - label: "Catalog: Pre-Gen Telemetry Double Dissociation"
+        url: "catalog/#pregen-frozen-circuit-telemetry-double-dissociation-and-routing"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "PR #54"
+        url: "https://github.com/bombadil-labs/model-research/pull/54"
+
   - id: "2026-12-11-phase4-research-charter"
     date: "2026-12-11 11:45"
     kind: "site"

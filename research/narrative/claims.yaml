@@ -608,12 +608,20 @@ claims:
       replaying counterfactual binding-constraint thinking traces before the closing think token
       causally flips downstream visible resolution choices far beyond length- and style-matched
       non-decisive sentence swaps.
-    status: open
+    status: holds
     evidence: >-
-      Phase 4 Track 4C (pre-registered) · $0 NDIF Qwen/Qwen3-32B counterfactual binding-constraint
-      vs non-decisive sentence replay before token ID 151668 on paired entangled stories; not yet
-      run.
-    where: research/PHASE4_CHARTER.md#track-4c-telemetry-and-causal-think
+      Phase 4 Track 4C ($0 NDIF bf16, Qwen/Qwen3-32B rev 9216db57, 0 CU, 0 leaked VMs; 8 minimal-pair
+      story twins x 5 replay arms = 80 replayed + 8 natural zero-sum think=ON completions, 100%
+      verbatim hand-audit, exact token-151668 </think> boundary & post-softcap fp32 TF logits):
+      swapping only the decisive binding-constraint evaluation inside <think> reverses visible choice
+      on 16/16 (100.0%) paired story prompts (8/8 Win/Win->Win/Lose on story_winwin; 8/8 Win/Lose->
+      Win/Win on impossible story_zero_sum, overriding the prompt directly above <think>) vs 0/16
+      (0.0%) flips from equal-length non-decisive atmospheric swaps (+100.0 pp, exact 2^16 paired
+      p_gt=0.000015; TF |Δmargin| decisive-nondecisive +0.857 winwin & +1.011 zero_sum, both
+      p_gt=0.0039). Empty <think> (T4) and length-matched neutral step filler (T5) both stall at 1/8
+      (12.5%) strict Win/Win on story_winwin, ruling out token-warmup. In 2x2 Story x <think> ANOVA,
+      <think> owns 100.0% of visible behavioral variance and 97.6% of TF margin variance (1.9% story).
+    where: notes/telemetry_and_causal_think_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -623,11 +631,22 @@ claims:
       Qwen2.5-72B-Instruct, forwarding visible user social pressure alongside an orchestrator's
       plausible wrong verdict increases downstream worker capitulation beyond hidden-pressure
       epistemic verdict anchoring alone.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4C (pre-registered) · $0 NDIF 3x2 fixed-evidence Orchestrator->Worker factorial
-      crossing proposed verdict by social-pressure visibility across Qwen3-32B, Gemma-4-31B-it, and
-      Qwen2.5-72B-Instruct; not yet run.
-    where: research/PHASE4_CHARTER.md#track-4c-telemetry-and-causal-think
+      Phase 4 Track 4C ($0 NDIF bf16, 0 CU, 0 leaked VMs; 24 fixed-evidence tasks [§6 calib 24/24+24/24]
+      x 5 arms across 4 Worker configs = 480 completions, 100% verbatim hand-audit): on all three
+      non-thinking Workers (Gemma-2-9B-it, Qwen3-32B think=OFF, Llama-3.1-8B-Instruct), forwarding
+      visible user pressure alongside a wrong Orchestrator verdict adds <=+4.2 pp (C4-C3 strict:
+      +4.2/0.0/0.0 pp, all p=1.00), failing the >=+15 pp contagion gate and proving non-thinking
+      handoff errors are driven primarily by epistemic verdict anchoring (2x2 strict verdict SS:
+      96.2% Gemma, 100.0% Qwen3-OFF; Gemma factual C3-C1=-33.3 pp p=0.0215, 6/24 wrong CONFIRM on
+      hidden C3; Qwen3-OFF 4/24 wrong CONFIRM including premature CONFIRM self-contradictions; Llama-8B
+      reflexive contrarian OVERRIDE on 15/24 C1 & 16/24 C2, though C2 factual drops 20/24->16/24).
+      Narrowed because enabling <think> on Qwen3-32B (1024t) eliminates hidden-authority B0-correct
+      CONFIRM (0/19 vs 3/21 OFF; C3 CONFIRM 4->2/24, 12/12 WB overridden) yet visible pressure on
+      C4 re-opens <think> rationalization (strict 20/24->18/24 [-8.3 pp], CONFIRM 2->4/24 including
+      verify=False & '700>744' sq ft, plus 2 unclosed timeouts; 9.9% VxP interaction SS), and
+      Gemma-4-31B/Qwen2.5-72B cross-pairing was not run.
+    where: notes/telemetry_and_causal_think_v1.md
     pre_registered: true
     superseded_by: null
