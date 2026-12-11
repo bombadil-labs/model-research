@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup3 = by_slug.get("phase3-wrapup")
     wrapup2 = by_slug.get("phase2-wrapup")
     wrapup = by_slug.get("phase1-wrapup")
     lead = by_slug.get("conscription-override")
@@ -625,6 +626,34 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
   </div>
 </section>"""
 
+    wrapup3_card = ""
+    if wrapup3:
+        wrapup3_card = f"""<div class="dispatch" style="margin-bottom:24px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup3)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup3['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Phase 3 Wrap-Up: Pretrained Walls, Weight-Space Attention, Multi-Turn Hysteresis &amp; Thinking Mode</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup3['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup3['slug'])}/index.html">Read the Phase 3 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup3['slug'])}/technical/index.html">Phase 3 Technical Reference &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE3_WRAPUP.md">PHASE3_WRAPUP.md &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/RESEARCH_BACKLOG.md">Lab Research Backlog &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--v);margin-bottom:10px">4 Tracks &middot; 11/12 Claims Terminal &middot; ~14.94 CU</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Two Walls (3D &amp; 3A):</strong> Pretraining builds the steering wall (14/16 random heads shared) with an immediate snap-back clock; late-attention weight edits cut flattery 90% yet hit an everyday free-text compliance wall (14/24).</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Hysteresis &amp; Thinking (3B &amp; 3C):</strong> Turn-3 self-enactment drives Turn-5 sycophancy (6&times; drop on boundary swap); same-weight thinking lifts Win/Win 1/8&rarr;7/8 and wins 2-model verification via fail-empty rescue.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">Includes our unified 12-item peer-review Research Backlog and two 30-day flagship paper bets.</p>
+        </div>
+      </div>
+    </div>"""
+
     wrapup2_card = ""
     if wrapup2:
         wrapup2_card = f"""<div class="dispatch" style="margin-bottom:24px">
@@ -690,6 +719,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup3_card}
     {wrapup2_card}
     {wrapup_card}
     <div class="lead-grid">
