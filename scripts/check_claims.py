@@ -24,6 +24,7 @@ STATUS = {"open": False, "running": False, "holds": True, "narrowed": True,
           "falsified": True, "withdrawn": True, "retired": True}
 REQUIRED = ("id", "claim", "status")
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+NON_LINE_DIRS = {"drafts"}
 
 
 def resolve_where(line_dir: pathlib.Path, where: str) -> str | None:
@@ -96,7 +97,11 @@ def check_line(d: pathlib.Path) -> tuple[list[str], int, int]:
 
 
 def main(argv: list[str]) -> int:
-    lines = [RESEARCH / argv[1]] if len(argv) > 1 else sorted(p for p in RESEARCH.iterdir() if p.is_dir())
+    lines = (
+        [RESEARCH / argv[1]]
+        if len(argv) > 1
+        else sorted(p for p in RESEARCH.iterdir() if p.is_dir() and p.name not in NON_LINE_DIRS)
+    )
     total_err = 0
     for d in lines:
         errs, term, n = check_line(d)

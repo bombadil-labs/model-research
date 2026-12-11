@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup2 = by_slug.get("phase2-wrapup")
     wrapup = by_slug.get("phase1-wrapup")
     lead = by_slug.get("conscription-override")
     second = by_slug.get("taxonomy-of-sorry")
@@ -624,6 +625,33 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
   </div>
 </section>"""
 
+    wrapup2_card = ""
+    if wrapup2:
+        wrapup2_card = f"""<div class="dispatch" style="margin-bottom:24px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup2)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup2['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Phase 2 Wrap-Up: Steering Walls, Warmth Deconfounds &amp; Grounded Boundaries</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup2['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup2['slug'])}/index.html">Read the Phase 2 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup2['slug'])}/technical/index.html">Phase 2 Technical Reference &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE2_WRAPUP.md">PHASE2_WRAPUP.md &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--g);margin-bottom:10px">5 Tracks &middot; 14/14 Claims Terminal &middot; ~34.1 CU</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Warmth &amp; Grounded Boundaries:</strong> Caught our own 95.5% terseness confound on Qwen-72B, confirmed zero AI-sender damping, and mapped the 3-way Warm Boundary triangle across 6/6 models.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Homeostatic Walls &amp; Story Conflict:</strong> Localized universal edit-cancelling heads (led by L40H12) + a 68&ndash;97% feedforward wall, and decoded story conflict across 5/6 models.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">Includes full model-by-model sparse feature &amp; head tables plus two publication drafts.</p>
+        </div>
+      </div>
+    </div>"""
+
     wrapup_card = ""
     if wrapup:
         wrapup_card = f"""<div class="dispatch" style="margin-bottom:32px">
@@ -662,6 +690,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup2_card}
     {wrapup_card}
     <div class="lead-grid">
       <div>
