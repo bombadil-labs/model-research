@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,34 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 3 Wrap-Up field guide, technical replication table, homepage feature & backlog links
+    assert "Phase 3 Wrap-Up:" in index_html
+    assert 'href="papers/phase3-wrapup/index.html"' in index_html
+    p3_story = (out / "papers" / "phase3-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 3 Wrap-Up",
+        "~14.94 CU",
+        "L40H12",
+        "PHASE3_WRAPUP.md",
+        "RESEARCH_BACKLOG.md",
+        "Two Walls",
+        "12 of 12",
+    ):
+        assert needle in p3_story, f"Expected {needle!r} in phase3-wrapup story"
+    p3_tech = (out / "papers" / "phase3-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "L40H12",
+        "f14816",
+        "f14357",
+        "~14.94 CU",
+        "~841.48 CU",
+        "g9b-base-l28-l41-pretrained-homeostatic-wall",
+        "g9b-l24-l41-weight-space-lora-attn-vs-mlp-and-sae-rewiring",
+        "qwen3-32b-l45-story-end-conflict-and-thinking-winwin-wiring",
+        "g9b-l20-l31-sae-multiturn-hysteresis-and-self-enactment",
+    ):
+        assert needle in p3_tech, f"Expected {needle!r} in phase3-wrapup technical reference"
 
     # Verify Phase 2 Wrap-Up field guide, technical replication table, homepage feature & feed dispatch
     assert "Phase 2 Wrap-Up:" in index_html
