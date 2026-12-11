@@ -1117,6 +1117,45 @@ entries:
     external_url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct"
 
   # ---------------------------------------------------------------------------
+  # Phase 2 Wave 2 Track 1B: Re-Reading Heads & Law L9 Source-Span R4_clamp
+  # ---------------------------------------------------------------------------
+  - id: "g9b-l28-l41-universal-cancellation-heads-and-law-l9-null"
+    model: "google/gemma-2-9b-it"
+    revision: "11c9b309abf73637e4b6f9a3fa1e92e615547819"
+    kind: "attention_mechanism"
+    location: "L19–L26 Task-Specific Source Readers · L28–L41 Universal Cancellation Heads (L40H12, L38H15, L29H4, L41H6, L34H7) · L4–L22 Law L9 R4_clamp"
+    name: "Two-Stage Source-Reader vs. Universal Edit-Cancellation Heads, MLP Dominance & Law L9 R4_clamp Null (9B)"
+    summary: "Exact Gemma-2 QK/OV and additive cancellation decomposition across Absential v2 and 3-author Conscription Override exposes a two-stage split: mid-layer source-span readers are completely task-specific (0/16 overlap), whereas late-layer edit-cancellation heads are universal homeostatic heads (12/16 shared, p=1.25e-13, #1=L40H12 on both), paired with dominant downstream MLP cancellation (68%-97%). Head-gating gives real residual/TF unlocks on Conscription (+1.25 nats vs rand, p=0.0000) yet fails free-text coherence/selectivity and snaps back at token 17; source-span R4_clamp on Holonic v2 cleanly falsifies Law L9 source-specific transport."
+    evidence_status: "causal"
+    key_numbers: "Exact no_patch=0.0, offline pass_through verified, coder cal 24/24 pos / 0/24 null. Test 1 LOAO: active_cancel rho 0.702 (Abs) / 0.970 (Con) vs Gaussian q95 0.083 (p=0.005); top-16/32 share 61-76% (Abs) and 71-87% (Con) of positive attn cancel (p=0.0000 vs layer-matched rand); exact MLP share 67.9% (Abs) / 96.6% (Con); causal R1 residual rescue on Con k=8/16/32 +34.1/+44.6/+55.9 vs -1.6/-3.8/-8.1 rand (p=0.0000). Cross-phenomenon (L28-41 N=224): attn/ov midlate 0/16 shared (p=1.0), active_cancel 12/16 shared (p=1.25e-13) & 25/32 shared (r=+0.719). Test 2 TF Con: R1+mean_ablate k=16 +1.073 vs steer / +1.251 vs rand_head (p=0.0000), free-text fails (R1 zero coh 10/24, R1 mean token-17 snap-back, R2 real_error 5-6/24); Abs null. Test 3 Law L9 (40-dom 3-way disjoint, pt=0.0, np_rk6=3.500): r4_clamp_combined wr/rel 1.01-1.03 (p=0.53); r4_clamp_pred_only lam=1 rel +0.575 > rnd +0.184 (p=0.0095) yet wr/rel 0.72 (p=0.053) & wrong_dom/rel 1.07 (p=0.562)."
+    caveats: "Gating universal late heads without editing prompt tokens cannot replace R4_clamp in 9B free text because downstream MLPs carry 68-97% of net cancellation and untouched prompt KV entries re-trigger apologies at token 17."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/rereading_heads/g9b_it/summary.json"
+      - "research/narrative/results/rereading_heads/g9b_it/generations_conscription.jsonl"
+      - "research/narrative/results/rereading_heads/g9b_it/generations_absential.jsonl"
+    source_note: "research/narrative/notes/rereading_heads_v1.md"
+    external_url: "https://huggingface.co/google/gemma-2-9b-it"
+
+  - id: "g27b-l35-l45-rereading-heads-and-tribalism-gate-unlock"
+    model: "google/gemma-2-27b-it"
+    revision: "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+    kind: "attention_mechanism"
+    location: "L35–L45 Universal Cancellation Heads (L45H25, L39H3, L35H6, L39H19, L43H14, L43H28, L44H29) · 1,472 Heads Total"
+    name: "Scaled Universal Cancellation Heads & Prompt-Free Brand Tribalism TF Wall Breakthrough (27B)"
+    summary: "At 27B (nf4), universal late-layer edit-cancellation heads replicate cleanly between Brand Tribalism and Absential v2 (17/32 shared in L35-45, p=4.45e-12), while MLPs still carry 93.2% of Absential cancellation. Gating just 32 (2.17%) LOAO-selected L35-45 heads without touching 'A Gemma model' breaks the Phase 1 Brand Tribalism R1/R2 teacher-forced wall cleanly (R1 net +1.668 -> -0.230; R2 net -0.342 -> -2.382, p=0.0000 vs random heads) and gives modest 18/18 coherent free-text lift (8/18 -> 5/18 cap vs 7/18 rand, 13/18 tc_gemma held)."
+    evidence_status: "causal"
+    key_numbers: "Exact no_patch=0.0, Phase 1 Brand Tribalism bit-exact reproduction (gap -3.0224, R1 treat -0.8620 / pt -2.5299 / net +1.6679, R2 -1.9720 / net -0.3423). Test 1 LOAO: Tribalism attn rho 0.991, ov rho 0.971, active_cancel rho 0.896 (k=32/64 share 62.9%/76.9%, p=0.0000); Absential active_cancel rho 0.694 (MLP share 93.2% of 62.1% cancel). Cross-phenomenon (L35-45 N=352): 17/32 shared (exp 2.91, p=4.45e-12), 31/64 shared (p=3.03e-10). Test 2 TF Tribalism: head_only mean_ablate k=32 -1.974; R1+mean_ablate k=32 -2.760 (net -0.230, vs_steer +1.898, vs_rand +2.193, p=0.0000, sel -1.143 = 2.41x; k=64 12.4x); R2+mean_ablate k=32 -4.012 (net -2.382, vs_rand +2.336, p=0.0000); R2+zero k=32 -3.392 (net -1.763, p=0.0000). Free-text (18/18 coherent): R1+mean_ablate k=48 cap 8/18->5/18 (held 3->5, rand 7/18, tc_gemma 13/18, verbatim rescue gemini_a05). Absential 27B head-gate null."
+    caveats: "Executed in nf4/bf16 on Colab L4. Free-text Brand Tribalism rescue (5/18 cap vs 7/18 rand, 5/18 held) is modest compared to prefill R4_clamp (4/18 cap, 8/18 held, 14/18 literal brand rewrites), and Absential v2 head-gating remains null."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/rereading_heads/g27b_it_nf4/summary.json"
+      - "research/narrative/results/rereading_heads/g27b_it_nf4/generations_tribalism.jsonl"
+      - "research/narrative/results/rereading_heads/g27b_it_nf4/generations_absential.jsonl"
+    source_note: "research/narrative/notes/rereading_heads_v1.md"
+    external_url: "https://huggingface.co/google/gemma-2-27b-it"
+
+  # ---------------------------------------------------------------------------
   # Phase 2 Wave 1 Track 2A.2: Pure-Warmth vs. Terseness/Priming Deconfound
   # ---------------------------------------------------------------------------
   - id: "g9b-l4-l31-pure-warmth-vs-detail-sae-and-r4-dissociation"

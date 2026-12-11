@@ -552,24 +552,24 @@ claims:
 
   - id: rereading-heads-localize-cancellation
     claim: A sparse leave-one-author-out-consistent subset of mid-to-late attention heads attends back to original prompt source spans and writes the restorative OV signal that cancels late-layer single-token edits.
-    status: open
-    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · QK/OV attribution & head path patching on Colab L4 Gemma-2-9B/27B (<=10 CU cap) vs size-matched random heads; not yet run."
-    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    status: narrowed
+    evidence: "Phase 2 Track 1B (Colab L4 eager attn, no_patch=0.0, 200x Gaussian nulls): sparse <=5% LOAO-consistent heads (rho 0.69-0.99, p=0.005 vs null q95 0.045-0.084) capture 50-87% of positive attention cancellation (p=0.0000 vs layer-matched random) and expose a sharp two-stage split between task-specific mid-layer source readers (9B Absential vs Conscription 0/16 overlap, p=1.0) and universal late-layer edit-cancellation heads (9B L28-41 N=224: 12/16 shared p=1.25e-13, 25/32 shared r=+0.719, #1=L40H12 on both; 27B L35-45 N=352: 17/32 shared p=4.45e-12, 31/64 p=3.03e-10). Narrowed because exact additive residual accounting reveals downstream MLPs carry 67.9% (9B Absential), 96.6% (9B Conscription), and 93.2% (27B Absential) of net residual cancellation (though ablating top-8/16/32 cancelling heads still causally rescues 9B Conscription residual projection +34.1/+44.6/+55.9 vs -1.6/-3.8/-8.1 random, p=0.0000)."
+    where: notes/rereading_heads_v1.md
     pre_registered: true
     superseded_by: null
 
   - id: rereading-head-gating-unlocks-last-token-steering
     claim: Lightly gating or ablating the localized Re-Reading Heads allows simple last-token steering to transfer into coherent free-text flips without editing prompt source tokens, outperforming random-head and pass-through controls.
-    status: open
-    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · head gating + R1/R2 last-token steering on 9B Conscription Override & 27B Brand Tribalism vs random-head gating, no-patch, and pass-through; not yet run."
-    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    status: narrowed
+    evidence: "Phase 2 Track 1B (6-arm battery with no_patch=0.0, offline pass_through, head_only, 3x layer-matched random_head_steer, and verbatim free-text hand-audit): gating <=5% LOAO active_cancel heads without touching prompt tokens delivers decisive teacher-forced unlocks on both 9B Conscription (R1+mean_ablate k=16: +1.073 over steer_only, +1.251 over rand_head, p=0.0000; R2 k=32: +1.111/+0.690, p<=0.0035) and 27B Brand Tribalism (R1+mean_ablate k=32: -0.862->-2.760 flipping net +1.668->-0.230, vs_steer +1.898, vs_rand +2.193, p=0.0000; R2 k=32: -1.972->-4.012, net -2.382, vs_rand +2.336, p=0.0000, 2.0-12.4x TF selectivity over tc_gemma), and yields modest 18/18 coherent 27B free-text lift (8/18->5/18 cap vs 7/18 rand, 13/18 tc_gemma held, verbatim gemini_a05 rescue). Narrowed to prefill R4_clamp necessity because it fails the free-text gate on 9B Conscription (R1 zero-gate coherence collapses to 10/24; R1 mean_ablate snaps back to apologizing on token 17 once the 16-tok window ends; R2 leaves concessions at 19-20/24 while crashing real_error to 5-6/24) and is null on Absential v2 across both 9B and 27B."
+    where: notes/rereading_heads_v1.md
     pre_registered: true
     superseded_by: null
 
   - id: law-l9-source-span-r4-transport
     claim: Applying source-span R4_clamp to Holonic v2 source-role tokens overcomes the shared-target-boost wall and achieves source-specific Law L9 narrative transport beyond norm-matched wrong-source, random, and pass-through controls.
-    status: open
-    evidence: "Phase 2 Track 1B (Wave 2, pre-registered) · strict 3-way disjoint 40-domain Holonic v2 folds testing relation > wrong_norm under R4_clamp; not yet run."
-    where: research/PHASE2_CHARTER.md#track-1b-rereading-heads
+    status: falsified
+    evidence: "Phase 2 Track 1B (Gemma-2-9B-it bf16, 40-domain Holonic v2, strict 3-way disjoint folds, 12 test domains x 6 pairs, exact no_patch=0.0, no_patch_rank6=3.500, pass_through=0.0): 3-way disjoint Law L9 geometry confirms cleanly at L4/10/16/22 (cos(comp,dir) +0.324..+0.417 vs noise 0.000+-0.017), yet every source-span R4_clamp mode fails the pre-registered wrong_norm/relation <=0.50 & p<0.01 gate (r4_clamp_combined lam=0.5/1.0: wrong_role/rel 1.03/1.01 p=0.53, beaten by rand; r4_clamp_pred_only lam=1.0: rel +0.575 > rand +0.184 p=0.0095, yet wrong_role +0.416 ratio=0.72 p=0.053 and wrong_dom_norm +0.612 ratio=1.07 p=0.562; r4_add_src_span lam=1.0: wrong_role/rel 0.53 p=0.015, wrong_dom/rel 0.90 p=0.403). Even spatially clamped onto source-role tokens, rotate acts as a domain-general target-role manifold boost."
+    where: notes/rereading_heads_v1.md
     pre_registered: true
     superseded_by: null

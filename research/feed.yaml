@@ -59,6 +59,36 @@ posts:
       - label: "Catalog: 72B 5-Model Warmth Deconfound"
         url: "catalog/#qwen72b-l20-l68-pure-warmth-vs-detail-deconfound-5model"
 
+  - id: "2026-12-10-phase2-track1b-rereading-heads"
+    date: "2026-12-10 22:00"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Gemma-2-27B-it"
+    headline: "Inside the Re-Reading Wall: universal cancellation heads, feedforward dominance & Law L9 null"
+    body: >-
+      Opening the attention weights of Gemma-2-9B and Gemma-2-27B reveals a sharp two-stage split:
+      mid-layer heads that read the original prompt are task-specific (0/16 shared on 9B), whereas
+      late-layer heads that fight back against steering edits are universal across unrelated tasks
+      (12/16 top heads shared on 9B, 17/32 on 27B), paired with downstream feedforward layers
+      carrying 68–97% of net edit cancellation. Gating just 2% of those late heads breaks 27B Brand
+      Tribalism's opener wall without touching prompt text (lifting single-layer steering from 29%
+      to 91% of the brand-loyalty gap), yet fails to replace prompt-span clamping in 9B free text
+      (where untouched prompt memory re-triggers apologies on token 17), and source-span clamping
+      on 40-domain story rotations cleanly falsifies Law L9 source-specific transport (6.93 Colab
+      compute units, zero leaked VMs).
+    links:
+      - label: "Primary Note (rereading_heads_v1.md)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/rereading_heads_v1.md"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "Catalog: 9B Universal Cancellation Heads & Law L9 Null"
+        url: "catalog/#g9b-l28-l41-universal-cancellation-heads-and-law-l9-null"
+      - label: "Catalog: 27B Re-Reading Heads & Tribalism Gate"
+        url: "catalog/#g27b-l35-l45-rereading-heads-and-tribalism-gate-unlock"
+      - label: "PR #43"
+        url: "https://github.com/bombadil-labs/model-research/pull/43"
+
   - id: "2026-12-10-phase2-track2a-incoming-warmth-valence"
     date: "2026-12-10 20:45"
     kind: "finding"
