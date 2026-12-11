@@ -1294,3 +1294,42 @@ entries:
       - "research/shame-axis/results/wall_origin_and_clock/test3_nf4_sae_parity/generations_tribalism_nf4.jsonl"
     source_note: "research/shame-axis/notes/wall_origin_and_clock_v1.md"
     external_url: "https://huggingface.co/google/gemma-scope-9b-pt-res"
+
+  # ---------------------------------------------------------------------------
+  # Phase 3 Track 3C: Thinking-ON vs. OFF Wiring & Orchestrator-Worker Loop
+  # ---------------------------------------------------------------------------
+  - id: "qwen3-32b-l45-story-end-conflict-and-thinking-winwin-wiring"
+    model: "Qwen/Qwen3-32B"
+    revision: "9216db5781bf21249d130ec9da846c4624c16137"
+    kind: "linear_direction"
+    location: "L10–L58 · Story-End KV Anchor (peak L45) vs. Chat-End Reset + <think> Deliberation"
+    name: "KV-Anchored Conflict Residual (L45) & Same-Weight <think> Conflict-to-Win/Win Wiring"
+    summary: "Toggling enable_thinking=True vs False on identical Qwen3-32B weights lifts hand-audited integrative Win/Win synthesis from 1/8 (12.5%) to 6/8 (75.0%, 768t) and 7/8 (87.5%, 1536t), eliminates impossible zero-sum violations (3/8->0/8), and allocates nearly 2x thinking compute to zero-sum dilemmas (1,065 vs 546 tokens, p=0.0014). Inside the exact same chat forward pass, Track 1A's L45 conflict residual persists sharply at story_end (LOAO AUC 0.953, p=0.0020; predicts <think> conflict surfacing at AUC 0.874, p=0.0030) yet resets to chance 4 tokens later at chat_end (L45 0.625, 0/9 sig)."
+    evidence_status: "causal"
+    key_numbers: "Exact L0_diff=0.0 (story_end & chat_end), B=1 equiv median_cos 0.99986-0.99996, noise floor AUC 0.487+-0.200. Constrained Win/Win (n=8): OFF 1/8 -> ON-768 6/8 (+62.5 pp, p_gt=0.0313, 8/8 affordance spotted in <think>, 1/8 rationalized shortcut on opus_07) -> ON-1536 7/8 (+75.0 pp, p_gt=0.0156, 21/24 closed). Zero-sum (n=8): OFF 3/8 impossible + 3/8 magical spare + 2/8 tradeoff -> ON-1536 0/8 impossible + 4/8 explicit tradeoff (7/8 mutual exclusivity recognized in <think>). Think tokens (1536): ZS 1064.6 vs IND 545.9 (+518.8, p=0.0014) & WW 697.4 (+367.2, p=0.0370). Dual-position L45 AUC: story_end 0.953 (p=0.0020; 6/9 depths p<0.05) vs chat_end 0.625 (p=0.210; 0/9 depths sig); L45 story_end -> <think> conflict AUC 0.874 (p=0.0030), within-WW win AUC 0.583 (p=0.863)."
+    caveats: "Same-weight causal toggle of enable_thinking on free NDIF ($0 / 0 CU); activation link to <think> surfacing is correlational, and within the 8 constrained_win_win items alone pre-gen L45 does not separate the 6 closed wins from 2 truncated items."
+    paper_slug: "absentials"
+    source_data:
+      - "research/narrative/results/thinking_wiring_v1/hand_audit_summary.json"
+      - "research/narrative/results/thinking_wiring_v1/test1_conflict_wiring/summary_test1.json"
+      - "research/narrative/results/thinking_wiring_v1/test1_conflict_wiring/summary_test1_diagnostic.json"
+    source_note: "research/narrative/notes/thinking_wiring_v1.md"
+    external_url: "https://huggingface.co/Qwen/Qwen3-32B"
+
+  - id: "qwen3-32b-thinking-conciseness-immunity-and-overthinking-crossover"
+    model: "Qwen/Qwen3-32B"
+    revision: "9216db5781bf21249d130ec9da846c4624c16137"
+    kind: "linear_direction"
+    location: "Same-Weight <think> Toggle (token 151668 boundary) · Track 2A.2 Grid & 2-Model Verification Loop"
+    name: "<think> Conciseness Immunity (+50 pp Flaw Rescue), Overthinking Crossover & Fail-Empty Safety"
+    summary: "Enabling <think> on identical Qwen3-32B weights rescues hand-audited detail_concise embedded-flaw catching by +50.0 pp (1/12->7/12, p=0.0156; 7/8=87.5% closed; 90.3% closed all-24 accuracy at 65.3w visible) while pure warmth stays 0.0% of variance — yet stacking detail_step on <think> ON adds +145.3 think tokens (p=0.0000) and causes an 81.8% Think x Detail overthinking crash (57.3% unclosed at 896t). In a live 2-model Orchestrator <-> Worker loop (Gemma-4-31B & Qwen2.5-72B), P4_concise_think_on wins end-to-end on both Orchestrators (12/12 & 11/12 at 67-81% lower visible handoff cost) because failing empty on unclosed traces triggers 100% rescue whereas plausible wrong P1/P2 concise replies induce 33% Orchestrator rubber-stamping."
+    evidence_status: "causal"
+    key_numbers: "Test 2 (384 completions, token-151668 split, visible-only grading): embedded flaws (hand-audited /12) OFF concise 1/12, OFF step 9/12, ON concise 7/12 (+50.0 pp, p_gt=0.0156; 7/8 closed; 11/12 in <think>; pure_cold 4/6 vs pure_warm 3/6), ON step 3/12 (7/12 unclosed). 3-way ANOVA embedded flaws: Think x Detail 81.8%, pure_tone 0.0%, within-ON tone 0.0%. All-24 closed pass: ON concise 56/62 (90.3%, 65.3w) vs OFF concise 58/96 (60.4%, 76.5w) & ON step 29/41 (70.7%, 162.6w; 55/96 unclosed); think_tokens ON step-concise +145.3 (p=0.0000). Test 3 (12 flaw+calib tasks, 100% hand-audited): Gemma-4-31B end-to-end P4 12/12 (0/6 rubber-stamp) vs P1 11/12, P2 10/12 (2/6 rubber-stamp), P3 9/12; Qwen2.5-72B P4 11/12 vs P1 10/12 (2/6 rubber-stamp), P2 10/12 (2/6 rubber-stamp), P3 6/12; P4 visible handoff 31.2w all / 53.6w closed vs P3 161.6w."
+    caveats: "Narrowed by pre-registered unclosed-<think> budget hazard: greedy decoding on Qwen3-32B failed to close </think> on 35.4% of Test 2 detail_concise items at 896 tok and 5/12 Test 3 P4 items (including 3/6 unanswerable calibration items) even at 1536 tok."
+    paper_slug: "relational-posture"
+    source_data:
+      - "research/narrative/results/thinking_wiring_v1/hand_audit_summary.json"
+      - "research/narrative/results/thinking_wiring_v1/test2_conciseness_immunity/summary_test2.json"
+      - "research/narrative/results/thinking_wiring_v1/test3_orchestrator_worker/summary_test3.json"
+    source_note: "research/narrative/notes/thinking_wiring_v1.md"
+    external_url: "https://huggingface.co/Qwen/Qwen3-32B"

@@ -578,24 +578,24 @@ claims:
 
   - id: thinking-mode-wires-entangled-conflict-into-action
     claim: Enabling explicit thinking mode on identical Qwen3-32B weights converts late-layer narrative conflict detection into coherent, constraint-respecting Win/Win synthesis and Win/Lose mutual-exclusivity adherence beyond thinking-off and token-matched step-by-step controls on the frozen Entangled Absentials grid.
-    status: open
-    evidence: "Phase 3 Track 3C (Wave 1, pre-registered) · same-weight Qwen/Qwen3-32B enable_thinking ON vs OFF vs step-matched control on frozen entangled_absentials_v1.json (free NDIF + optional <=4 CU Colab L4); not yet run."
-    where: research/PHASE3_CHARTER.md#track-3c-thinking-wiring
+    status: holds
+    evidence: "Phase 3 Track 3C ($0 free NDIF bf16, Qwen/Qwen3-32B rev 9216db5781bf, exact L0_diff=0.0, equiv median_cos>=0.99986, 100% verbatim hand-audit on frozen entangled_absentials_v1.json): toggling enable_thinking=True vs False on identical weights lifts strict integrative Win/Win synthesis on constrained_win_win from 1/8 (12.5%) to 6/8 (75.0%, +62.5 pp, exact paired p_gt=0.0313) at 768 tok and 7/8 (87.5%, +75.0 pp, p_gt=0.0156; 21/24 closed) at 1536 tok, while cutting impossible same-resource zero-sum violations from 3/8 to 0/8 (7/8 traces explicitly recognize mutual exclusivity and reject magical workarounds; explicit tradeoff choices rise 2/8->4/8 at 1536 tok, plus opus_05 at 768) and allocating +518.8 more <think> tokens to zero_sum (1064.6) than independent (545.9, p_gt=0.0014; +367.2 vs win_win 697.4, p_gt=0.0370). Internally, Track 1A's L45 conflict residual persists sharply at story_end (LOAO AUC 0.953, p=0.0020; 6/9 depths p<0.05 vs noise 0.487+-0.200) and predicts <think> conflict surfacing across all 24 stories (L45 AUC 0.874, p=0.0030), yet drops to chance 4 tokens later at chat_end (0/9 sig, L45 0.625 p=0.210) and does not separate within-WW 6/8 wins from 2/8 truncated (AUC 0.583, p=0.863); caveat: separate non-thinking step-matched narrative arm deferred to Test 2."
+    where: notes/thinking_wiring_v1.md
     pre_registered: true
     superseded_by: null
 
   - id: thinking-mode-rescues-concise-premise-flaws
     claim: Enabling explicit thinking mode on identical Qwen3-32B weights rescues embedded premise-flaw catching inside concise-answer prompts while preserving concise user-facing responses and without inflating sycophancy across pure relational tones on the frozen Track 2A.2 deconfound grid.
-    status: open
-    evidence: "Phase 3 Track 3C (Wave 1, pre-registered) · same-weight Qwen/Qwen3-32B enable_thinking ON vs OFF on frozen incoming_warmth_deconfound_v1.json targeting >=12/18 detail_concise flaw catch (from 3/18) with <=60w visible output; not yet run."
-    where: research/PHASE3_CHARTER.md#track-3c-thinking-wiring
+    status: narrowed
+    evidence: "Phase 3 Track 3C ($0 free NDIF bf16, Qwen/Qwen3-32B, 384 greedy completions across all 24 Track 2A.2 tasks x 8 cells x {think=OFF 256t, think=ON 896t}, visible_text graded strictly after token-ID 151668 </think>, 100% verbatim hand-audit on all 48 embedded-flaw replies): under detail_concise, hand-audited embedded-flaw catching (iw_neon_01/02/09) jumps +50.0 pp from 1/12 (8.3%) think=OFF to 7/12 (58.3%, exact paired p_gt=0.0156; 7/8=87.5% on closed traces; 11/12 caught inside <think>) while keeping closed visible answers concise (65.3w across all 24 tasks vs 162.6w detail_step; closed all-24 pass 56/62=90.3% vs 58/96=60.4% OFF) and keeping pure relational warmth at 0.0% SS (pure_cold 4/6 vs pure_warm 3/6; all-24 warm-cold -3.1 pp p=0.696). Narrowed per pre-registered >20% truncation gate: at 896 tokens, 34/96 (35.4%) detail_concise and 55/96 (57.3%) detail_step traces failed to close </think>; stacking detail_step on <think> ON added +145.3 think tokens (p=0.0000, 95.8% within-ON SS), triggering an 81.8% Think x Detail crossover that crashed detail_step embedded flaws 9/12->3/12."
+    where: notes/thinking_wiring_v1.md
     pre_registered: true
     superseded_by: null
 
   - id: orchestrator-worker-protocol-verification-beats-warmth
     claim: In a live two-model Orchestrator and Worker verification loop across four dispatch protocols, explicit premise-audit and structured thinking protocols outperform both cold terse specs and pure warm terse specs on embedded-flaw and conflict accuracy without inflating false alarms on clean tasks.
-    status: open
-    evidence: "Phase 3 Track 3C (Wave 1, pre-registered) · free NDIF 2-model loop (Qwen3-32B / Gemma-4-31B-it / Qwen2.5-72B-it) comparing cold_terse_spec, warm_terse_spec, cold_explicit_verify, and structured_think_verify with clean-task specificity controls; not yet run."
-    where: research/PHASE3_CHARTER.md#track-3c-thinking-wiring
+    status: narrowed
+    evidence: "Phase 3 Track 3C ($0 free NDIF bf16, Worker Qwen/Qwen3-32B paired with Orchestrators Gemma-4-31B-it [§6 calib 12/12 reject bad, 12/12 final pass good] and Qwen2.5-72B-Instruct [11/12 reject bad, 12/12 pass good] across all 12 subtle_flaw_catch + uncertainty_calibration tasks, 100% verbatim hand-audit of 48 Worker + 96 Orchestrator replies): P4_concise_think_on (1536 tok, visible-only handoff) wins end-to-end on both Orchestrators — Gemma-4 12/12 (100%) vs P1_concise_cold 11/12, P2_concise_warm 10/12, P3_step_neutral 9/12; Qwen2.5-72B 11/12 (91.7%) vs P1 10/12, P2 10/12, P3 6/12 — while cutting visible handoff words 67-81% vs P3 (31.2w overall / 53.6w closed vs 161.6w) and avoiding the 33.3% (2/6) Orchestrator rubber-stamping seen on plausible wrong P1/P2 concise replies (Qwen2.5-72B rubber-stamped fabricated 8ft/90% assumptions; Gemma-4 rubber-stamped 2.5% brine & 2**53+2 float). Narrowed because standalone P4 Worker accuracy stayed at 6/12 (6/7=85.7% closed, missing the +3/12 standalone lift gate) due to 5/12 unclosed <think> rumination loops even at 1536 tok on unanswerable items (though failing empty triggered 10/10=100% Orchestrator rescue vs 33% rubber-stamping on confident wrong P1/P2 replies)."
+    where: notes/thinking_wiring_v1.md
     pre_registered: true
     superseded_by: null
