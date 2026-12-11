@@ -28,6 +28,34 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase3-track3a-weight-space-lora-attn-vs-mlp"
+    date: "2026-12-11 10:30"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+    headline: "Tiny weight edits cut flattery 90% and beat MLPs via attention, yet hit a compliance wall"
+    body: >-
+      Training tiny leave-one-author-out weight adapters on only the last 18 layers of Gemma-2-9B
+      (3.8 million weights, zero runtime hooks, ~10.86 Colab compute units with zero leaked VMs)
+      flips forced-choice warm-boundary preference 35x stronger than inference-time steering and
+      cuts internal flattery switches by 90% while boosting truth-holding switches up to 460% with
+      zero cold-shutdown drift. Surprisingly, parameter-matched late-attention adapters beat
+      late-MLP adapters across both runs (p=0.0004 in Run 1), reversing our inference-time
+      MLP-dominance prediction by re-routing late re-reading heads directly. Yet hand-auditing all
+      24 unseen free-text scenarios exposes a sharp posture-versus-compliance split: robotic
+      disclaimers vanish (5 to 0) and several false confessions reverse, but everyday non-safety
+      factual pushback still caves (14/24 truth and warm boundaries, 20–21/24 real-error repair)
+      while earlier layers stay frozen, with untouched narrative tension preserved at 86–95%.
+    links:
+      - label: "Track 3A Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/weight_space_lora_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/weight_space_lora_prereg.md"
+      - label: "Catalog: Late-Attention vs. MLP Micro-LoRA & SAE Rewiring"
+        url: "catalog/#g9b-l24-l41-weight-space-lora-attn-vs-mlp-and-sae-rewiring"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+
   - id: "2026-12-11-phase3-track3b-multiturn-hysteresis-and-endurance"
     date: "2026-12-11 09:45"
     kind: "finding"
