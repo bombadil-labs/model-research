@@ -28,6 +28,42 @@ version: 1
 updated: "2026-12-11"
 
 posts:
+  - id: "2026-12-11-phase3-track3c-thinking-wiring-and-orchestrator-loop"
+    date: "2026-12-11 09:05"
+    kind: "finding"
+    models:
+      - "Qwen3-32B"
+      - "Gemma-4-31B-it"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Thinking mode lifts Win/Win synthesis 1/8→7/8 and rescues concise flaw checks, with a budget twist"
+    body: >-
+      Toggling internal thinking mode on vs. off on the exact same Qwen3-32B weights (zero compute
+      cost on NDIF) lifts hand-audited creative Win/Win problem solving from 1/8 to 7/8 (+75 pp,
+      p=0.0156), cuts impossible zero-sum rule violations from 3/8 to 0/8, and allocates nearly
+      double the thinking tokens to unsolvable zero-sum dilemmas versus independent stories (1,065
+      vs. 546 tokens, p=0.0014), anchored by an internal conflict signal that persists at story end
+      (0.953 accuracy) but resets across chat role tags. On concise prompts, thinking mode rescues
+      embedded premise-flaw catching by +50 pp (1/12 to 7/12; 7/8 on finished replies) while keeping
+      visible answers short (65 words) and pure warmth at 0% of variance — yet stacking "think step
+      by step" on top of thinking mode triggers runaway overthinking loops (57% unfinished at 896
+      tokens). In a live two-model Orchestrator-Worker loop with Gemma-4-31B and Qwen2.5-72B,
+      concise dispatch with worker thinking wins end-to-end on both reviewers (12/12 and 11/12 at
+      67–81% shorter visible handoffs) because empty timeouts trigger 100% rescue whereas confident
+      wrong concise replies induce 33% reviewer rubber-stamping.
+    links:
+      - label: "Track 3C Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/thinking_wiring_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/narrative/notes/thinking_wiring_prereg.md"
+      - label: "Catalog: Conflict-to-Win/Win Wiring (Qwen3-32B)"
+        url: "catalog/#qwen3-32b-l45-story-end-conflict-and-thinking-winwin-wiring"
+      - label: "Catalog: Conciseness Immunity & Loop (Qwen3-32B)"
+        url: "catalog/#qwen3-32b-thinking-conciseness-immunity-and-overthinking-crossover"
+      - label: "Narrative Claims Ledger"
+        url: "narrative/"
+      - label: "PR #49"
+        url: "https://github.com/bombadil-labs/model-research/pull/49"
+
   - id: "2026-12-11-phase3-track3d-wall-origin-clock-and-parity"
     date: "2026-12-11 03:20"
     kind: "finding"
