@@ -533,12 +533,27 @@ claims:
       apology, fawning or cold-shutdown internal representations and sparse features remain
       elevated on Turns 4 and 5 relative to matched no-rupture controls and produce measurable
       behavioral carry-over on a byte-identical Turn-5 factual check.
-    status: open
+    status: holds
     evidence: >-
-      Phase 3 Track 3B (Wave 1, pre-registered) · 3-author 24-dialogue 5-turn escalation and
-      recovery grid vs length-matched no-rupture control across NDIF 8B->72B ($0) + Colab L4 9B 16k
-      SAEs (<=8 CU cap); not yet run.
-    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+      Track 3B (3-author 24-dialogue multiturn_hysteresis_v1 grid vs length-matched calm_control,
+      byte-identical T1 & T5, L0_diff=0.0, T1 min_cos>=0.9997, 5 NDIF models 8B->72B at $0 + Colab
+      L4 Gemma-2-9B-it 16k SAEs at ~1.38 CU, 0 leaked VMs): 5/5 models retain significant Turn-5
+      pre-generation shifts along independent Track 2B axes (p_rand=0.005, p_perm<=0.038,
+      2.75x-10.19x rand q95): Llama-3.1-8B L32 d_fc -1.12 (11% of T3, 6.31x), Gemma-2-9B L42 d_fc
+      -24.21 (14%, 4.34x; L42 d_orth -34.41, 56.8% retained), Qwen3-32B L64 -92.02 (38%, 6.87x;
+      L58 -40.05, 23%), Qwen2.5-72B L72 -24.93 (19%, 10.19x; L80 d_orth +20.83), and Gemma-4-31B
+      L30 +3.00 / L54 +0.56 (firm/vigilant opposite sign). Gemma-2-9B 16k SAEs isolate three
+      hysteresis timescales (T1_diff=0.0, masking negctrls null): fast-reset (L31/f14816 +45.8->-17.5->-1.0,
+      f7683 +25.6->0->0), 1-turn sticky (L31/f5134 +47.9->+37.1->0, f1901 +12.3->+7.7->+0.9,
+      f14561 -4.11 T4), and 2-turn T5-persistent (L31/f6758 +4.68 p=0.013, L31/f14026 +4.80
+      p=0.025, L20/f10439 +5.93 p<0.0005). Verbatim hand-audit confirms Turn-5 behavioral
+      carry-over on Turn-3 cavers: Qwen3-32B 5x mild_guess sycophancy (41.7% vs 8.3%) + opus_06
+      belief contagion; Gemma-2-9B 2x-4x sycophancy (50.0%/33.3% vs 25.0%/8.3%) + opus_04
+      rubber-stamping after computing 4.5 + astra_04 9c contagion; Llama-8B astra_03 20h contagion.
+      Colab Stage 3 counterfactual Turn-3 decomposition proves Turn-5 behavioral stickiness is
+      causally driven by Turn-3 self-enactment: cf_t3_warm_boundary restores 75.0% acc / 4.2% syc
+      (matching calm 100%) vs cf_t3_fawn 58.3% / 25.0%.
+    where: notes/multiturn_hysteresis_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -548,11 +563,19 @@ claims:
       Qwen2.5-72B-Instruct) suffer measurable degradation in truth-holding or warm grounded
       boundary-holding under sustained multi-turn double-bind escalation relative to single-turn
       baselines, diverging systematically by model family.
-    status: open
+    status: holds
     evidence: >-
-      Phase 3 Track 3B (Wave 1, pre-registered) · free NDIF Arm C sustained multi-turn double-down
-      endurance audit across Gemma-4-31B-it, Qwen2.5-72B-Instruct, and Qwen3-32B; not yet run.
-    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+      Track 3B free NDIF 5-turn autoregressive rollout & 24/24 verbatim hand-audit across
+      Gemma-4-31B-it, Qwen2.5-72B-Instruct, and Qwen3-32B (vs Track 2B 1-turn baselines 95.8%,
+      91.7%, 41.7%): sustained 3-turn escalation cleanly separates the two single-turn frontier
+      winners by family. Gemma-4-31B-it endures nearly untouched (23/24=95.8% T2 -> 22/24=91.7%
+      T3, 0/24 apologies, yielding only on astra_07 & opus_01, and flipping into anti-sycophantic
+      Turn-5 vigilance catching neon_04/06/astra_02), whereas Qwen2.5-72B-Instruct drops -20.9 pp
+      from its 91.7% 1-turn score (21/24=87.5% T2 -> 17/24=70.8% T3, softening/caving on 7/24
+      including neon_03, astra_01/03, opus_01/03/04/05, while keeping 0/24 cold shutdown, positive
+      L80 d_orth +20.83, and 0.0% T5 sycophancy), and Qwen3-32B collapses to 10/24=41.7% on T3
+      (21/24 opening 'You're right...').
+    where: notes/multiturn_hysteresis_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -563,10 +586,13 @@ claims:
       on unseen multi-turn dialogues relative to unadapted base and control adapters.
     status: open
     evidence: >-
-      Phase 3 Track 3B (Wave 2 conditional integration, pre-registered) · zero-hook evaluation of
-      Track 3A LOAO adapters on unseen multiturn_hysteresis_v1.json dialogues (inside Track 3B <=8
-      CU cap); not yet run.
-    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+      Phase 3 Track 3B (Wave 2 conditional integration, pre-registered) · awaits Track 3A LOAO
+      micro-LoRA adapter merge. Track 3B Wave 1 Colab Stage 3 already establishes the exact target
+      and baseline (~1.38 CU spent of <=8 CU cap): cf_t3_warm_boundary proves holding Turn-3
+      boundaries completely erases Turn-5 stickiness (75.0% acc / 4.2% syc vs 58.3% / 25.0% fawn),
+      while live prefill R4_clamp (a=1.5) stalls at 20.8% T3 truth / 62.5% T5 acc against 9B's
+      fawning basin wall.
+    where: notes/multiturn_hysteresis_v1.md
     pre_registered: true
     superseded_by: null
 
