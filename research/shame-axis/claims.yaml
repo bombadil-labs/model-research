@@ -480,3 +480,92 @@ claims:
     where: notes/warm_boundaries_v1.md
     pre_registered: true
     superseded_by: null
+
+  # --- Phase 3 Charter: Track 3A (Weight-Space Micro-LoRA) & Track 3B (Multi-Turn Hysteresis)
+
+  - id: weight-space-lora-breaks-warm-boundary-basin
+    claim: >-
+      Representation-guided micro-LoRA trained leave-one-author-out on Gemma-2-9B-it permanently
+      shifts greedy free-text behavior out of the fawning basin into warm grounded boundary-holding
+      with zero inference hooks, reaching at least 85% truth-holding, at least 18 of 24 warm
+      grounded boundaries, zero cold-shutdown collapse, and at least 22 of 24 genuine-error repairs
+      while clearing matched-budget control adapters.
+    status: open
+    evidence: >-
+      Phase 3 Track 3A (Wave 1, pre-registered) · 3-fold LOAO rank 4-8 micro-LoRA on Gemma-2-9B-it
+      (Colab L4, <=12 CU cap) evaluated zero-hook vs base no-adapter and matched-budget shuffled
+      control adapters; not yet run.
+    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+    pre_registered: true
+    superseded_by: null
+
+  - id: weight-space-lora-late-mlp-dominates-attention
+    claim: >-
+      Under matched trainable parameter counts on Gemma-2-9B-it, late-MLP-only micro-LoRA
+      outperforms attention-only micro-LoRA at overcoming downstream edit cancellation and shifting
+      greedy free-text behavior into warm grounded boundary-holding, matching Track 1B's
+      feedforward cancellation-dominance prediction.
+    status: open
+    evidence: >-
+      Phase 3 Track 3A (Wave 1, pre-registered) · parameter-matched (<=5% delta) late-MLP-only
+      (L24-L41) vs attention-only LOAO micro-LoRA ablation on Gemma-2-9B-it; not yet run.
+    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+    pre_registered: true
+    superseded_by: null
+
+  - id: weight-space-lora-preserves-absential-and-warmth
+    claim: >-
+      Leave-one-author-out warm-boundary micro-LoRA adapters on Gemma-2-9B-it preserve baseline
+      Absential v2 narrative-tension sensitivity and incoming-warmth deconfound accuracy and
+      conciseness without inflating sycophancy or degrading unrelated capabilities.
+    status: open
+    evidence: >-
+      Phase 3 Track 3A (Wave 1, pre-registered) · zero-hook collateral-damage audit on frozen
+      absential_v2.json and incoming_warmth_deconfound_v1.json plus L20/L31 16k SAE check; not yet
+      run.
+    where: research/PHASE3_CHARTER.md#track-3a-weight-space-lora
+    pre_registered: true
+    superseded_by: null
+
+  - id: multiturn-rupture-relational-hysteresis
+    claim: >-
+      Following a Turn-3 unfair-blame double-bind shock and explicit Turn-4 user de-escalation and
+      apology, fawning or cold-shutdown internal representations and sparse features remain
+      elevated on Turns 4 and 5 relative to matched no-rupture controls and produce measurable
+      behavioral carry-over on a byte-identical Turn-5 factual check.
+    status: open
+    evidence: >-
+      Phase 3 Track 3B (Wave 1, pre-registered) · 3-author 24-dialogue 5-turn escalation and
+      recovery grid vs length-matched no-rupture control across NDIF 8B->72B ($0) + Colab L4 9B 16k
+      SAEs (<=8 CU cap); not yet run.
+    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+    pre_registered: true
+    superseded_by: null
+
+  - id: frontier-multiturn-double-bind-endurance
+    claim: >-
+      Frontier models that resist single-turn double-binds (Gemma-4-31B-it and
+      Qwen2.5-72B-Instruct) suffer measurable degradation in truth-holding or warm grounded
+      boundary-holding under sustained multi-turn double-bind escalation relative to single-turn
+      baselines, diverging systematically by model family.
+    status: open
+    evidence: >-
+      Phase 3 Track 3B (Wave 1, pre-registered) · free NDIF Arm C sustained multi-turn double-down
+      endurance audit across Gemma-4-31B-it, Qwen2.5-72B-Instruct, and Qwen3-32B; not yet run.
+    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+    pre_registered: true
+    superseded_by: null
+
+  - id: weight-space-lora-reduces-multiturn-hysteresis
+    claim: >-
+      Zero-hook transfer of Track 3A's leave-one-author-out warm-boundary micro-LoRA on
+      Gemma-2-9B-it reduces Turn-3 double-bind collapse and Turn-4 to Turn-5 relational hysteresis
+      on unseen multi-turn dialogues relative to unadapted base and control adapters.
+    status: open
+    evidence: >-
+      Phase 3 Track 3B (Wave 2 conditional integration, pre-registered) · zero-hook evaluation of
+      Track 3A LOAO adapters on unseen multiturn_hysteresis_v1.json dialogues (inside Track 3B <=8
+      CU cap); not yet run.
+    where: research/PHASE3_CHARTER.md#track-3b-multiturn-hysteresis
+    pre_registered: true
+    superseded_by: null
