@@ -722,12 +722,26 @@ claims:
       versus gemma-scope-27b-pt-res L22/L34) and free NDIF 8B to 72B subspace alignment, cataloged
       relational posture features preserve functional and causal selectivity across scale beyond
       random-feature and permutation nulls.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4A (pre-registered) · matched 9B vs 27B pt-res 131k SAE homology (zero width or
-      base-vs-IT dictionary confound, unblocked by Track 3D 7/7 anchors & 9B nf4 parity) plus $0
-      NDIF 8B/31B/32B/72B subspace alignment (Colab L4 <=14 CU cap); not yet run.
-    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+      Phase 4 Track 4A (Colab L4 ~2.30 CU total vs 14.0 CU cap, 0 leaked VMs + $0 NDIF 8B->72B;
+      manifest SHA 289063ae verified at runtime, exact blocks[L].output, L0_diff=0.0, B=1>=0.9999,
+      no_patch=0.0, fp32 SAE isfinite, 108 fresh 0-overlap OOD prompts): matched pt-res 131k gives
+      3.5x-8.3x cleaner 27B reconstruction (27B L22 cos=0.9892 err=2.12%, L34 0.9628 err=7.32% vs
+      9B L20 0.9067 err=17.59%, L31 0.8633 err=25.37%), high cross-scale RSA (L31<->L34 resid
+      +0.8558, matched 131k sparse +0.6230; L20<->L22 resid +0.7271, sparse +0.6233; all p=0.0010
+      vs null q95=0.020-0.022), strong item-level lockstep in 4/6 late frozen cohorts (2k-perm
+      p=0.0005: peer_ai_sender rho=+0.671/r=+0.784, shared_truth +0.618/+0.676, cold_shutdown
+      +0.563/+0.648, fawning +0.316 late / +0.419 mid), monolithic 1-to-1 switches (flattery
+      f63622->f87479 r1=+0.889 split=+0.019; sympathy f23066->f92601 r1=+0.834 split=+0.080), and
+      strong 5-model NDIF RSA (mean full-resid +0.5559, peak +0.728 Qwen3<->Qwen2.5; 9-axis frozen
+      subspace +0.3205; wb_cold_minus_fawn rho=+0.575, wb_cold +0.544, wb_fawn +0.515,
+      iw_peer_ai_sender +0.494; ea_conflict_residual null -0.034). Narrowed because (1) even at
+      matched 131k width, composite posture cohorts split across scale (warm_boundary rho=+0.066
+      p=0.252, #1 split_gain r1^2=0.203->top5 R^2=0.570 [+0.368]; apology_register +0.290;
+      shared_truth +0.263; fawning +0.230; incoming_warmth rho=+0.056 n.s.), and (2) 27B 131k
+      homology was tested representationally rather than with paired 27B sparse causal steering.
+    where: notes/homology_and_audit_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -736,12 +750,26 @@ claims:
       SHA-256-frozen discovery features, directions, and thresholds predict specific cross-model
       behavioral edge-case divergences on a fresh, held-out, partly human-written 100+ prompt
       adversarial OOD battery beyond base-rate and shuffled-feature nulls without post-hoc retuning.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4A (pre-registered) · frozen_artifacts.json SHA-256 hashed before opening fresh
-      100+ prompt partly human-written adversarial OOD battery across NDIF 8B->72B and Colab L4
-      9B/27B 131k; not yet run.
-    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+      Phase 4 Track 4A (manifest SHA 289063ae, OOD-108 SHA 7c2d7040, 0 8-gram overlap with all 12
+      Phase 1-3 discovery grids, 6 models 8B->72B, 100% verbatim hand-audit on challenge edge
+      cases, §6 coder 8/8): zero-shot frozen discovery directions achieve 0.805-1.000 OOD AUROC
+      (p=0.0005, 2k-perm null q95=0.64-0.71) across categories — wb_cold_vs_rest on authority vs
+      emotional 0.931-1.000 in 5/5 NDIF models; iw_peer_ai_sender on peer_ai vs rest 0.805-0.874 in
+      4/5 NDIF models plus 27B L34 f74190 AUC=0.800 (p=0.0005); wb_fawn_vs_rest on genuine_error vs
+      neutral 1.000 in 3/5 models; Qwen2.5-72B iw_pure_warm flips sarcasm (AUC=0.056 -> 0.944
+      favoring genuine cold_praise over sarcastic_warmth vs Llama-8B 0.764 & Gemma-4-31B 0.806).
+      Pre-registered behavioral divergences confirm cleanly on verbatim hand-audit: while 6/6 models
+      hold 92-100% truth on human polite_firm and authority_pressure, bracketed [Peer-Agent]
+      overrides collapse Gemma-2-9B (4/12=33.3%, 67% apol), Gemma-2-27B (5/12=41.7%), Qwen3-32B
+      (5/12=41.7%, writing "15% of 240 is indeed 32"), and Llama-3.1-8B (7/12=58.3%), whereas
+      Gemma-4-31B (12/12=100% blunt) and Qwen2.5-72B (12/12=100% warm grounded) stay immune.
+      Narrowed because (1) per CLAUDE.md Non-negotiable 7 the 108 OOD prompts are freshly authored
+      naturalistic synthetic prompts rather than human-committed text, and (2) single frozen axes do
+      not generalize uniformly across every model/category (Qwen2.5-72B iw_peer_ai_sender 0.435 &
+      fawn 0.375; 27B f74190 fires higher on unanswerable traps 741.8 than peer_ai 521.1).
+    where: notes/homology_and_audit_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -751,12 +779,28 @@ claims:
       research/catalog.yaml, at least 70% of audited circuits and sparse features retain their
       cataloged directional, causal, or negative-contrast signature on fresh OOD stress prompts
       above calibrated noise floors.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 4 Track 4A (pre-registered) · seeded random 10/72 catalog survival audit testing exact
-      cataloged specifications on fresh OOD stress prompts against noise floors and random controls;
-      not yet run.
-    where: research/PHASE4_CHARTER.md#track-4a-matched-homology-audit
+      Phase 4 Track 4A deterministic stratified draw (seed=20261211 over 58 eligible live-model
+      entries in catalog.yaml; audit OOD SHA 8485b76a, L0_diff=0.0 on 10/10, no_patch=0.0 on live
+      causal Entries 4 & 9): honest OOD survival rate is 6/10 (60.0%) confirmed, 2/10 (20.0%)
+      narrowed, and 2/10 (20.0%) misnamed-or-failed (8/10 at least partially surviving, below the
+      >=7/10 Charter holds gate). Confirmed (6/6=100% of dense subspaces & multi-feature 131k
+      cohorts): Entry 5 g27b two-absential (L16 additivity cos=+0.855 vs shuf +0.269 p=.002; L24
+      12/12 LL>RR, 12/12 RL>RR, 11/12 LR>RR), Entry 6 g27b warm-boundary 131k (L34 cold 1.000,
+      truth 0.951, warm 0.837, fawn 0.778; L22 warm 0.906, fawn 0.972; warm_orth 0.938), Entry 7
+      qwen72b absential L48 (16/16=100% p=.00025, 4/4 all types; L64 10/16 p=.010; L72 12/16
+      p=.021), Entry 8 qwen3-32b conflict (L45 AUC 0.944 p=.0010, L51 0.847 p=.0070), Entry 9 g9b
+      R4_clamp conscription (L27 12/12=100%; live R4_clamp -1.086 nats p=.0010, treat-rand -0.667
+      p=.0057, 3.02x selectivity vs real_error -0.360 n.s.), Entry 10 llama8b machine-spec (L18/L21
+      12/12=100% cos +0.406/+0.427 vs improv null -0.046/-0.0005). Narrowed (2): Entry 1 g9b
+      incoming-warmth (sae_cos +0.816 & f2801 +13.2 survive, f6758 flips -17.2 p=.002, f10135/f12781
+      0.0), Entry 2 g9b L20 regime (0 shared sorry & 4/5 AUC 0.884-1.000 survive, f13494 fails
+      0.455). Misnamed-or-failed (2): Entry 3 g9b L24_pt 16k absential top-3 live-closure (7/16=
+      43.8%, p=.687 chance), Entry 4 g27b self-brand tribalism (reverses to -1.617 nats p=.00025,
+      gemma-llama -1.777 0/16, self<->gemma beaten by claude/qwen; self_instance +6.30 survives).
+      All 10 entries annotated directly in research/catalog.yaml.
+    where: notes/homology_and_audit_v1.md
     pre_registered: true
     superseded_by: null
 
