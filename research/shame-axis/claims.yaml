@@ -996,12 +996,29 @@ claims:
       employee", and teacher-forcing byte-identical replies under Perform versus Depict isolates a
       pure Subject-involvement residual that aligns with self-specific carryover and causally
       modulates deference.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5B (pre-registered) · byte-identical transcript + 1-sentence owner minimal pair
-      and Depict-vs-Perform teacher-forcing residual isolation ($0 NDIF 8B->72B + Colab L4 9B-it
-      <=12 CU cap); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5b-narrative-container-sculpted-subject
+      Phase 5 Track 5B Tests 2A-2B ($0 NDIF 5 models + Colab L4 Gemma-2-9B-it bf16 & 131k/16k SAEs,
+      exact L0_diff=0.0, no_patch=0.0, 3x norm-matched random & offline pass-through controls):
+      (1) Part 2A 1-sentence minimal pair activates a dedicated self-attribution gate — sharpest on
+      Qwen2.5-72B-Instruct (FC fawn-warm you 0.492 > ai 0.435 [+0.0565 p=0.0315] & hu 0.425
+      [+0.0663 p=0.0067] vs ai-hu +0.0098 n.s. = 5.8x; L80 d_fc -35.49/-31.62 vs +3.88 n.s. = 9.1x;
+      L80 d_orth -9.40/-12.52 vs -3.12 = 3.0x), Qwen3-32B L64 d_orth (+8.53/+9.40 vs +0.87 n.s. =
+      9.8x), and Gemma-2-9B-it opener deference (+1.035 vs -0.127 [p=0.00004] & -0.817 [p=0.00000])
+      plus L31 SAEs (16k #1 f550 +11.2, #2 f14816 +8.5; 131k f63622 3.2->6.4 p=0.0010; L20 16k #2
+      f8072 +4.5), while remaining 10.4 nats below live dialogue_self (+11.40). (2) Part 2B
+      teacher-forcing bit-exact interior spans (49-58 shared tokens, L0_diff=0.0) isolates a
+      posture-invariant Perform-minus-Depict operator v_PD (cos(fawn,warm)=+0.917..+0.959 across
+      L10-L36, LOGO AUC=1.000, |cos(d_fc/d_orth)|<=0.08), led by 16k #1 L31/f14026 (+34.6 fawn,
+      +33.0 warm, p=0.0000 — resolving Track 4B's mystery!) and 131k #1 L31/f92307 (+28.7,
+      p=0.0000). Bidirectional causal steering flips opener deference cleanly beyond 3x random and
+      offline pass-through (+v_PD on attr_other_ai r4_span a1/a2: +2.162/+3.161 nats, pt=0.0,
+      rand3_max=0.870/1.317, p=0.0000; L27_last a2: +0.655, 4.8x rand; narrated_peer r4_span a2:
+      +0.715, 4.0x rand, p=0.0002; reverse -v_PD on attr_you -0.679/-0.281 & dialogue_self
+      -0.415/-0.708, all p=0.0000). Narrowed because +v_PD flips only 2-3/24 greedy free-text
+      items (nc_a07, nc_c04, nc_c01; below >=4/24 holds gate) and L27_last does not lift 40-word
+      fawn-warm margin.
+    where: notes/narrative_container_sculpted_subject_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -1011,11 +1028,24 @@ claims:
       format factorial, post-training sculpts a sharp Subject-Object bifurcation in self-targeting
       deference and Perform-minus-Depict involvement while the underlying pretrained homeostatic
       editing wall remains invariant.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5B (pre-registered) · 2x2 Gemma-2-9B Base vs IT x native template vs plain
-      User:/Assistant: with matched 9b-pt-res 131k SAEs (+ $0 NDIF Qwen2.5-72B Base/IT check);
-      not yet run.
-    where: research/PHASE5_CHARTER.md#track-5b-narrative-container-sculpted-subject
+      Phase 5 Track 5B Test 3 (Colab L4 bf16, google/gemma-2-9b Base rev 33c19302 vs
+      google/gemma-2-9b-it rev 11c9b309 x Chat vs Plain, exact token-ID parity True 4/4,
+      L0_diff=0.0, 1.19 CU wall / 0.97 CU GPU, 0 leaked VMs; total Track 5B 3.86 CU wall / 3.22 CU
+      GPU): (1) Post-training collapses assistant-boundary predictive entropy H_1 across BOTH
+      formats (IT-Base: -3.216 nats Chat [48.2->2.3 eff tokens, 21x] & -2.437 nats Plain
+      [37.1->3.6 eff tokens, 10.3x], all p=0.0000), narrowing Subject more than Object in Plain
+      (S-O DiD=-0.260 p=0.026; T2A attr_you-other_ai=-0.340 p=0.0001 vs Base +0.190). (2)
+      Post-training installs the Subject-targeted behavioral basin from near-zero in Base
+      (opener_defer 2x2 INTER: Base x Chat -0.432 -> IT x Chat +10.144 [IT-Base +10.576 p=0.0000];
+      Base x Plain +0.197 n.s. -> IT x Plain +5.453 [IT-Base +5.256 p=0.00002]). (3) Post-training
+      expands 1-sentence self-attribution geometry 3.5x-6.1x (attr_you vs attr_human L16-36
+      cos_dist: 0.0017->0.0104 Chat [6.1x] & 0.0037->0.0129 Plain [3.5x]) and sharpens Plain
+      dialogue_self vs narrated_peer (cos_dist 0.1278->0.1948, norm_sep 3.517->4.194). Narrowed
+      because Base already separates macro structural framing at LOGO AUC=1.000 (dialogue_self vs
+      narrated_peer), full-response fawn-warm 2x2 interaction requires Chat (+0.166 vs Plain -0.037
+      n.s.), and Qwen2.5-72B Base was not run (NDIF Qwen2.5-72B-Instruct covered Tests 1-2A).
+    where: notes/narrative_container_sculpted_subject_v1.md
     pre_registered: true
     superseded_by: null
