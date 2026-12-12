@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup5 = by_slug.get("phase5-wrapup")
     wrapup4 = by_slug.get("phase4-wrapup")
     wrapup3 = by_slug.get("phase3-wrapup")
     wrapup2 = by_slug.get("phase2-wrapup")
@@ -626,6 +627,35 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
     </div>
   </div>
 </section>"""
+
+    wrapup5_card = ""
+    if wrapup5:
+        wrapup5_card = f"""<div class="dispatch" style="margin-bottom:24px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup5)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup5['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Phase 5 Wrap-Up: The Subject &rarr; Object Move, Narrative Distance, Humane Carryover &amp; Two Walls</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup5['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup5['slug'])}/index.html">Read the Phase 5 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup5['slug'])}/technical/index.html">Phase 5 Technical Reference &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE5_WRAPUP.md">PHASE5_WRAPUP.md &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/drafts/two_walls_steering_snapback.md">Two Walls Draft &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE6_CHARTER.md">Phase 6 Charter &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--g);margin-bottom:10px">5 PRs Merged &middot; 9/9 Claims Terminal &middot; ~6.82 CU Total</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Rotation, Gate &amp; Containers (5A &amp; 5B):</strong> Gemma-4-31B hits 90.6% 3-part Object-holding via a unique 42.6&deg; rotation; 1-sentence cue-naming rescues 8B&ndash;32B (+20 to +53 pp) and third-person narration erases 91% of self-blame caves (HOLDS).</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Carryover &amp; Flagship Draft (5C &amp; #58):</strong> 5/5 models prove cyclic thread binding and harsh-suppression cold rebound alongside Turn-8 plateaus and 640/640 factual immunity, paired with our Two Walls manuscript draft.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">12/12 backlog resolved &middot; ~816.32 CU left &middot; 0 leaked VMs &middot; Bridging into Phase 6.</p>
+        </div>
+      </div>
+    </div>"""
 
     wrapup4_card = ""
     if wrapup4:
@@ -748,6 +778,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup5_card}
     {wrapup4_card}
     {wrapup3_card}
     {wrapup2_card}

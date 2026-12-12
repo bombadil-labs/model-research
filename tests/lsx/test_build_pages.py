@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["phase4-wrapup", "phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase5-wrapup", "phase4-wrapup", "phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,43 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 5 Wrap-Up field guide, technical replication table, homepage feature & Phase 6 bridge links
+    assert "Phase 5 Wrap-Up:" in index_html
+    assert 'href="papers/phase5-wrapup/index.html"' in index_html
+    p5_story = (out / "papers" / "phase5-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 5 Wrap-Up",
+        "~6.82 CU",
+        "~816.32 CU",
+        "9 of 9",
+        "PHASE5_WRAPUP.md",
+        "PHASE6_CHARTER.md",
+        "two_walls_steering_snapback.md",
+        "42.6",
+        "640 of 640",
+        "60 of 64",
+    ):
+        assert needle in p5_story, f"Expected {needle!r} in phase5-wrapup story"
+    p5_tech = (out / "papers" / "phase5-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "52b3edef",
+        "80f9559e",
+        "4972809a",
+        "~6.82 CU",
+        "~816.32 CU",
+        "gemma4-31b-subject-object-3part-rotation",
+        "gemma2-9b-shared-4cue-involvement-gate-loco",
+        "cross-family-naming-the-cue-decoupling-operator",
+        "g9b-narrative-container-ownership-interaction",
+        "qwen25-72b-self-attribution-minimal-pair-gate",
+        "g9b-l31-f14026-f92307-perform-minus-depict-operator",
+        "g9b-base-vs-it-sculpted-subject-bifurcation",
+        "g9b-l20-l31-131k-literary-thread-binding-obs",
+        "cross-family-cyclic-closure-and-harsh-suppression-rebound",
+        "cross-family-t6-t10-extinction-plateau-and-reinstatement",
+    ):
+        assert needle in p5_tech, f"Expected {needle!r} in phase5-wrapup technical reference"
 
     # Verify Phase 4 Wrap-Up field guide, technical replication table, homepage feature & backlog links
     assert "Phase 4 Wrap-Up:" in index_html
