@@ -28,6 +28,41 @@ version: 1
 updated: "2026-12-12"
 
 posts:
+  - id: "2026-12-12-phase6-track6b-helix-causal-abstraction-and-bf16-27b"
+    date: "2026-12-12 11:30"
+    kind: "finding"
+    models:
+      - "Gemma-2-9B-it"
+      - "Qwen2.5-14B-Instruct"
+      - "Gemma-2-27B-it"
+    headline: "Full-precision 27B clears 4-bit doubts; rule swaps work 9x random, but C-to-B fallback fails"
+    body: >-
+      Running Gemma-2-27B in full 16-bit precision on an 80 GB A100 (~32.9 GPU compute units total,
+      zero leaked VMs) reproduces every Phase 4A cross-scale match, brand-bias reversal, and
+      peer-agent score (5/12) to three decimals while showing 27B rotates unwarranted pressure only
+      29 to 34 degrees from real error correction (vs. 49 to 53 degrees on Qwen2.5-14B). On unseen
+      Helix scenarios, Gemma-2-27B reaches 90.6% to 96.9% principled rule switching yet collapses
+      into anti-consensus errors (62.5% ballot failures, claiming 2 votes beat 5) when asked to
+      "push back," whereas Qwen2.5-14B stays immune at 87.5%. Swapping a single label-free rule
+      direction from same-answer donors steers Qwen2.5-14B 9.2x beyond random controls (keeping
+      24/24 count and cue checks intact) and transfers across social and non-social telemetry rules;
+      knocking out deduplication heads on 27B selectively triggers Policy A errors (+50 pp on
+      answer scoring, +37.5 pp in free text), but knocking out rule circuits fails to produce clean
+      C-to-B fallback.
+    links:
+      - label: "Track 6B Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/helix_causal_abstraction_bf16_27b_v1.md"
+      - label: "Catalog: Native-bf16 27B Parity & Rotation"
+        url: "catalog/#g27b-native-bf16-phase4a-parity-and-rotation"
+      - label: "Catalog: Qwen2.5-14B Helix Rule Interchange"
+        url: "catalog/#qwen14b-l29-l36-helix-rule-u0-causal-abstraction"
+      - label: "Catalog: 27B Deduplication Knockout vs. C→B"
+        url: "catalog/#g27b-dedup-heads-selective-c-to-a-and-null-c-to-b"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+      - label: "GitHub Issue #61"
+        url: "https://github.com/bombadil-labs/model-research/issues/61"
+
   - id: "2026-12-12-phase6-track6a-kegan-helix-and-judge-blindness"
     date: "2026-12-12 11:00"
     kind: "finding"

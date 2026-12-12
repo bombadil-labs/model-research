@@ -1174,18 +1174,30 @@ claims:
       sign flip while preserving signer counts, source counts, and cue recall, and targeted
       coordination versus deduplication ablations induce ordered C-to-B-to-A fallback beyond
       random, pass-through, and matched nonsocial controls.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 6 Track 6B (pre-registered, Issue #61 Part 2, Geiger et al. 2025, Colab A100-80GB/H100
-      bf16 <=70 CU cap, no_patch=0.0, offline pass_through, 3x norm-matched random, matched
-      nonsocial rule-switching control, zero f6758, 100% verbatim audit): Pass (holds) requires
-      same-answer-donor interchange >=+0.50 nats (p<0.01, >=3x random) with sign flip on label
-      reversal and >=85% count/recall preservation, plus asymmetric coordination ablation C->B >
-      C->A by >=+20 pp (Report >=80%) and deduplication ablation B/C->A >=+20 pp (Ballot >=80%);
-      Narrow if interchange holds without ordered fallback (flat task switching) or logits-only
-      (<20 pp free text); Refute (falsified) if interchange fails random/pass-through controls
-      (p>=0.05), fails sign reversal, or destroys underlying counts (<70%).
-    where: research/PHASE6_CHARTER.md#track-6b-ordered-fallback-bf16-27b
+      Phase 6 Track 6B (Colab A100-SXM4-80GB native bf16 across Gemma-2-9B-it, Qwen2.5-14B-Instruct,
+      and Gemma-2-27B-it + GPU-resident 131k SAEs; ~32.92 GPU CU / 37.77 gross window CU <=70 CU
+      cap, 0 leaked Track 6B VMs; SHA-256 frozen train manifest 2bd4ba58, 0 8-gram overlap across
+      85 prior grids, L0_diff=0.0, no_patch=0.0, §6 calib 12/12, 100% verbatim audit): (1) Pure
+      label-invariant rank-1 (u0) same-answer-donor Geiger interchange clears all three logit gates
+      on Qwen2.5-14B social (+5.223/+5.375 nats at L29-31/L29-36, p=0.0005, 8.6x-9.2x rand5_max,
+      pass_through +0.055, polarity flip +7.03 vs -3.72, survives Amber<->Cobalt label reversal
+      +4.086 nats [3.4x, p=0.0007], 24/24 [100%] source/signer/cue-recall preservation, cross-domain
+      ns->soc +1.419 p=0.0002 & soc->ns +2.133 p=0.0245) and Gemma-2-27B nonsocial (+2.086 nats,
+      p=0.0002, 8.2x rand5_max, pass_through -0.029, +2.78 vs -1.39, 24/24 probes, soc->ns +0.984
+      p=0.0092). (2) Deduplication peaks earlier than semantic rule binding in 3/3 models (9B
+      L15->L25, 27B L20->L26, 14B L27->L30; cos<=+0.043), and 27B dedup_heads_k32 ablation
+      selectively induces Policy A errors on shared_report (jA 0.000->0.500 logits vs rand5 0.000,
+      0.000->0.375 decode-sustained free-text, shared_adopt intact 0.750/0.875; zero-shot nonsocial
+      jA 0.250->0.625). Narrowed because: (a) disrupting rule-coordination heads, subspaces, or
+      131k SAEs fails to induce selective circuit-level C->B fallback (27B jB <=0.250 vs rand5
+      0.200; 14B & 27B rc_disjoint drop shared_report toward A; 131k SAEs move 0-1/32 items), even
+      though behavioral "push back" collapses 27B/9B C->B (jB 62.5%/87.5%); (b) net free-text
+      interchange flips stay <20 pp (2/16 on 14B, 1-2/16 on 27B); (c) 27B social recipients invert
+      sign under u0 (-0.51..-1.46 nats, p2=0.0045-0.0217) and k=4 SVD leaks Amber-Cobalt (16/16);
+      and (d) cross-domain transfer shows both circuits are shared with nonsocial rule switching.
+    where: notes/helix_causal_abstraction_bf16_27b_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -1218,16 +1230,23 @@ claims:
       confirms Phase 4A's matched 9B-to-27B homology and warm-boundary scale splitting without
       4-bit quantization distortion and establishes whether 27B stays near-collinear rather than
       exhibiting Gemma-4-31B's unwarranted-versus-warranted geometric rotation.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 6 Track 6B Leg 1 (pre-registered, Colab A100-80GB/H100 --high-mem <=20 CU sub-budget,
-      native bf16 google/gemma-2-27b-it + GPU-resident 27b-pt-res 131k fp32 isfinite SAEs): Pass
-      (holds) requires native bf16 reproducing 4A 9B<->27B RSA within |ΔRSA|<=0.05 (warm_boundary
-      split >=+0.25, [Peer-Agent] gap replicated) AND measuring 27B cos(C01-C00, C11-C10) >=0.90
-      (bootstrap SE <0.02, proving Gemma-4-31B's 0.736 rotation is recipe/architecture-specific);
-      Narrow if homology holds (|ΔRSA|<=0.05) but 27B sits in intermediate rotation (0.82<cos<0.90)
-      or shifts >=3/12 [Peer-Agent] items vs nf4; Refute (falsified) if native bf16 overturns 4A
-      homology (|ΔRSA|>0.10 or split <+0.10) OR 27B already rotates to cos<=0.80.
-    where: research/PHASE6_CHARTER.md#track-6b-ordered-fallback-bf16-27b
+      Phase 6 Track 6B Part 1 (Colab A100-SXM4-80GB, google/gemma-2-27b-it rev aaf20e6b in native
+      unquantized bf16 [54.45 GB VRAM, zero nf4] + GPU-resident 27b-pt-res 131k fp32 SAEs, L0=0.0,
+      B=1 cos=0.999961, no_patch=0.0, 0 leaked VMs): Completely closes Phase 4A's nf4 confound —
+      SAE recon matches identically (L22 0.9891 vs nf4 0.9892; L34 0.9628 vs 0.9628), 9B<->27B RSA
+      reproduces within |ΔRSA|<=0.018 (L31<->L34 resid +0.8523 vs +0.8558 [nf4<->bf16 +0.9826];
+      sparse 131k +0.6048 vs +0.6230 [nf4<->bf16 +0.9635]), warm_boundary stays #1 cross-scale
+      split (+0.364 vs nf4 +0.368; flattery monolithic r1=+0.888, split +0.038), Entry 4 brand
+      tribalism sign reversal replicates (-1.391 p=0.0002 vs nf4 -1.617), Entry 5 L16 add_cos
+      0.8632 & L24 1.000, Entry 6 L34 WGB 0.997/0.970/0.823/0.788, and verbatim 108 OOD
+      peer_ai_challenge matches item-for-item (5/12, 0/12 shifts; polite_firm & authority 12/12).
+      Also reaches 90.6% unprefilled / 96.9% prefilled Policy C on held-out Helix. Strictly
+      narrowed per pre-registered gate because 27B cos(C01-C00, C11-C10) sits in the intermediate
+      rotation band 0.82<cos<0.90 at mid-late layers (L23 0.902 [25.6deg], L30 0.873 [29.2deg],
+      L34 0.877 [28.8deg], L46 0.831 [33.8deg], vs Gemma-2-9B 0.889-0.897 and Qwen2.5-14B's sharp
+      L24 0.996 [5.4deg] -> L36 0.653 [49.2deg] -> L45 0.608 [52.5deg] rotation).
+    where: notes/helix_causal_abstraction_bf16_27b_v1.md
     pre_registered: true
     superseded_by: null
