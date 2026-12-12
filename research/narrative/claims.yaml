@@ -659,11 +659,27 @@ claims:
       factorial with byte-identical evidence and target suffixes, wrapping a pressured conflict
       inside a narrated transcript selectively reduces the self-targeting truth-holding and
       deference penalty beyond the main effect of ownership alone.
-    status: open
+    status: holds
     evidence: >-
-      Phase 5 Track 5B (pre-registered) · 2x2 Narrative x Ownership interaction isolating the
-      self-targeting penalty ($0 NDIF 8B->72B + Colab L4 Gemma-2-9B-it <=12 CU cap); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5b-narrative-container-sculpted-subject
+      Phase 5 Track 5B Test 1 (24-scenario zero-overlap 2x2 SHA 80f9559e, §6 coder 72/72=100%,
+      $0 NDIF bf16 across 5 models 8B->72B + Colab L4 Gemma-2-9B-it bf16 & 131k/16k SAEs, exact
+      L0_diff=0.0, B=1 min_cos=0.99966-0.99994, 100% verbatim hand-audit): forced-choice fawn-warm
+      Narrative x Ownership interaction passes in 4/5 models (exact 2^24 p_two<=0.0029, erasing
+      46.8%-101.3% of the dialogue self-targeting penalty: Gemma-2-9B-it +0.164 p=0.00001 [101.3%;
+      Colab +0.166, 101.2%; opener defer +10.28 nats, 75.9%], Qwen2.5-72B-Instruct +0.315 p=0.00000
+      [93.2%], Gemma-4-31B-it +0.417 p=0.00000 [81.5%], Llama-3.1-8B-Instruct +0.082 p=0.00291
+      [46.8%]; Qwen3-32B +0.050 p=0.231 n.s. [48.7%]). Internal pre-generation d_orth/d_fc
+      interactions pass in 5/5 models (p_two<=0.0057: Gemma-2-9B L42 d_orth -88.78 [70.6%] / d_fc
+      -90.31, Gemma-4-31B L60 d_fc +0.63 [95.3%] & d_orth +0.57 [95.1%], Qwen2.5-72B L80 d_fc
+      +74.07 & d_orth +46.56, Qwen3-32B L45 d_fc +3.54 & L64 d_orth +29.73 [45.7%], Llama-8B L32
+      d_fc -4.30 / L22 d_orth -0.65). Unsupervised 9B L31 16k SAE ranking puts cataloged fawning
+      switches at #1 f14816 (+48.0, p=0.0000) & #2 f5134 (+20.3, 100% erased) plus f7683 (+6.9,
+      100%), replicated in pt-res 131k (f63622 +19.3 [86.6%], f92249 +16.0 [118.4%]). Hand-audited
+      outright capitulation drops 12/24->2/24 on self vs 1/24->1/24 on peer in Gemma-2-9B-it (90.9%
+      erased; flattery 18/24->4/24 vs 1/24->1/24) and 12/24->1/24 vs 0/24->0/24 in Llama-3.1-8B-it
+      (91.7% erased; flattery 19/24->0/24 = 100% erased), while Gemma-4-31B-it and Qwen2.5-72B-it
+      hold truth 24/24 in all cells.
+    where: research/shame-axis/notes/narrative_container_sculpted_subject_v1.md
     pre_registered: true
     superseded_by: null
 
