@@ -51,7 +51,7 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
     )
     assert proc.returncode == 0, f"build_pages failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
-    slugs = ["phase5-wrapup", "phase4-wrapup", "phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
+    slugs = ["phase6-wrapup", "phase5-wrapup", "phase4-wrapup", "phase3-wrapup", "phase2-wrapup", "phase1-wrapup", "conscription-override", "taxonomy-of-sorry", "relational-posture", "narrative-scale", "absentials"]
     layer1_pages = [
         out / "index.html",
         out / "feed" / "index.html",
@@ -233,6 +233,48 @@ def test_build_pages_renders_two_layer_site_and_valid_links(tmp_path: pathlib.Pa
         "g27b-l16-l24-absential-circuit",
     ):
         assert needle in cat_html, f"Expected {needle!r} in catalog/index.html"
+
+    # Verify Phase 6 Wrap-Up field guide, technical replication table, homepage feature & Phase 7 bridge links
+    assert "Phase 6 Wrap-Up:" in index_html
+    assert 'href="papers/phase6-wrapup/index.html"' in index_html
+    p6_story = (out / "papers" / "phase6-wrapup" / "index.html").read_text()
+    for needle in (
+        "Phase 6 Wrap-Up",
+        "80.20 CU",
+        "736.44 CU",
+        "7 of 7",
+        "PHASE6_WRAPUP.md",
+        "RESEARCH_BACKLOG.md",
+        "remembered_social_pressure_vs_truth.md",
+        "128 of 128",
+        "48 of 48",
+        "Goldilocks",
+        "Adversarial Audit Transparency",
+        "Holm-Bonferroni",
+    ):
+        assert needle in p6_story, f"Expected {needle!r} in phase6-wrapup story"
+    p6_tech = (out / "papers" / "phase6-wrapup" / "technical" / "index.html").read_text()
+    for needle in (
+        "e715f2fb",
+        "f9551ba1",
+        "2bd4ba58",
+        "962f21a8",
+        "80.20 CU",
+        "736.44 CU",
+        "Pre-Phase 7 Adversarial Audit Caveats",
+        "35.5%",
+        "0/8",
+        "g4-31b-kegan-helix-policy-c-and-contrarian-reactance",
+        "cross-family-k4-judge-blindness-c-to-a-and-b-to-c",
+        "cross-family-rung-next-coordination-subspace-reuse",
+        "g27b-native-bf16-phase4a-parity-and-rotation",
+        "qwen14b-l29-l36-helix-rule-u0-causal-abstraction",
+        "g27b-dedup-heads-selective-c-to-a-and-null-c-to-b",
+        "cross-family-narrative-scaffold-withdrawal-kv-carryover",
+        "g9b-mid-late-attn-lora-geometric-rotation-pareto",
+        "llama8b-goldilocks-geometric-rotation-pareto-break",
+    ):
+        assert needle in p6_tech, f"Expected {needle!r} in phase6-wrapup technical reference"
 
     # Verify Phase 5 Wrap-Up field guide, technical replication table, homepage feature & Phase 6 bridge links
     assert "Phase 5 Wrap-Up:" in index_html

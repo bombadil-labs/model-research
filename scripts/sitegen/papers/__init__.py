@@ -19,9 +19,10 @@ How to add a new investigation:
 """
 from __future__ import annotations
 
-from . import absentials, conscription_override, narrative_scale, phase1_wrapup, phase2_wrapup, phase3_wrapup, phase4_wrapup, phase5_wrapup, relational_posture, taxonomy_of_sorry
+from . import absentials, conscription_override, narrative_scale, phase1_wrapup, phase2_wrapup, phase3_wrapup, phase4_wrapup, phase5_wrapup, phase6_wrapup, relational_posture, taxonomy_of_sorry
 
 PAPERS = [
+    phase6_wrapup,
     phase5_wrapup,
     phase4_wrapup,
     phase3_wrapup,

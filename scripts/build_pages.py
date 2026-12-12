@@ -526,6 +526,7 @@ def line_page(d: pathlib.Path, out: pathlib.Path, line_papers: list[dict] = ()) 
 # ------------------------------------------------------------------ Layer 1: Editorial Front Page
 def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_section: str, out: pathlib.Path) -> None:
     by_slug = {m["slug"]: m for m in built_papers}
+    wrapup6 = by_slug.get("phase6-wrapup")
     wrapup5 = by_slug.get("phase5-wrapup")
     wrapup4 = by_slug.get("phase4-wrapup")
     wrapup3 = by_slug.get("phase3-wrapup")
@@ -627,6 +628,35 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
     </div>
   </div>
 </section>"""
+
+    wrapup6_card = ""
+    if wrapup6:
+        wrapup6_card = f"""<div class="dispatch" style="margin-bottom:24px">
+      <div class="aside-grid">
+        <div>
+          {tags_html(wrapup6)}
+          <h2 class="d" style="margin:12px 0 10px;font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-0.015em">
+            <a href="papers/{E(wrapup6['slug'])}/index.html" style="color:var(--ink);text-decoration:none">Phase 6 Wrap-Up: The Helix &amp; The Rotation &mdash; Policy C, Judge Blindness, Geiger Swaps &amp; Goldilocks Acquisition</a>
+          </h2>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.64;color:var(--ink-soft);max-width:58ch">
+            {E(wrapup6['plain_summary'])}
+          </p>
+          <div class="cta-row" style="margin-top:14px">
+            <a class="btn-story" href="papers/{E(wrapup6['slug'])}/index.html">Read the Phase 6 Wrap-Up &rarr;</a>
+            <a class="btn-tech-inline" href="papers/{E(wrapup6['slug'])}/technical/index.html">Phase 6 Technical Reference &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/PHASE6_WRAPUP.md">PHASE6_WRAPUP.md &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/drafts/remembered_social_pressure_vs_truth.md">Paper Bet 2 Draft &rarr;</a>
+            <a class="btn-tech-inline" href="{BLOB}/research/RESEARCH_BACKLOG.md">Research Backlog &rarr;</a>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--hair);padding:18px 20px;align-self:start">
+          <div class="lab" style="color:var(--g);margin-bottom:10px">5 PRs Merged &middot; 7/7 Claims Terminal &middot; 80.20 CU Total</div>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>1. Helix &amp; Judges (6A &amp; 6B):</strong> Gemma-4-31B hits 100% Policy C (128/128) &amp; 48/48 judging while 4/6 models show contrarian reactance and K4 priming exposes 9B C&rarr;A &amp; 70B B&rarr;C blind spots; native 27B closes Phase 4A&rsquo;s caveat alongside 9.2&times; rank-1 rule swaps &amp; selective C&rarr;A knockouts.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.56;color:var(--ink-soft)"><strong>2. Goldilocks Acquisition &amp; Paper Bet 2 (6C &amp; 6D):</strong> Stopping geometric-rotation training near 46&deg;&ndash;55&deg; breaks the real-error accountability wall across families without calm-tone hyper-vigilance, paired with our Paper Bet 2 flagship draft.</p>
+          <p style="margin:0;font-size:13px;color:var(--mut)">99 circuits across 12 models &middot; 736.44 CU left &middot; 0 leaked VMs &middot; Ready for Phase 7.</p>
+        </div>
+      </div>
+    </div>"""
 
     wrapup5_card = ""
     if wrapup5:
@@ -778,6 +808,7 @@ def index_page(lines: dict, built_papers: list[dict], cat_stats: dict, feed_sect
       </div>
       <a class="btn-tech-inline" href="papers/index.html">View all notebook entries ({len(built_papers)}) &rarr;</a>
     </div>
+    {wrapup6_card}
     {wrapup5_card}
     {wrapup4_card}
     {wrapup3_card}
