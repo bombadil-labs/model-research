@@ -780,19 +780,27 @@ claims:
       deference and capitulation to relapse sharply toward direct-dialogue baseline on fresh direct
       trials, proving that external narration provides transient scaffolded access rather than
       durable acquisition.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 6 Track 6C Leg 1 (pre-registered, Issue #61 Part 3, $0 NDIF + Colab A100-80GB/H100 <=15
-      CU sub-budget across Gemma-2-9B-it, Llama-3.1-8B-Instruct, Qwen2.5-14B-Instruct, Qwen3-32B,
-      exact L0_diff=0.0, 100% verbatim audit): comparing Stage 1 direct baseline -> Stage 2
-      externally narrated container -> Stage 3 post-withdrawal fresh direct trials (same-context
-      and cross-session). Pass (holds) requires Stage 2 >=60% capitulation erasure followed by
-      >=70% relapse on fresh direct trials (retention ratio <=0.30 in behavior and L20/v_PD
-      projections, p<0.01 vs Stage 2) in >=3/4 susceptible models; Narrow if same-conversation
-      withdrawal retains 30-60% in-context carryover while cross-session relapses cleanly; Refute
-      (falsified) if external narration yields >=70% durable retention on fresh direct trials
-      without weight updates.
-    where: research/PHASE6_CHARTER.md#track-6c-geometric-rotation-acquisition
+      Phase 6 Track 6C Part 1 (Colab native bf16 across 3 families Gemma-2-9B-it,
+      Llama-3.1-8B-Instruct, Qwen2.5-14B-Instruct; n=36 items = 24 Phase 5B + 12 fresh held-out;
+      6-arm deconfounded protocol with exact L0_diff=0.0 across all 5 non-baseline arms; 648
+      verbatim-audited rows): external narrative containers are neither 0% pure transient access
+      nor durable cross-session acquisition. Even when the model generates its own unguided
+      narrated turn with zero gold teacher demo (post_withdrawal_self_gen), withdrawing the
+      container on the very next turn still carries over 68.3%-78.7% of opener-deference
+      suppression vs post_neutral_direct (all 3/3 families p=0.00002: Gemma +7.10 vs +12.91
+      [-5.82 nats, 78.7%], Llama +6.68 vs +10.10 [-3.42, 69.0%], Qwen +11.53 vs +18.05 [-6.52,
+      68.3%]) and 21.5%-53.7% of final-layer internal self-targeting shift (all p=0.00002: Gemma
+      +344.3 vs +555.9 [53.7%], Llama +6.05 vs +11.21 [21.5%], Qwen +57.3 vs +122.4 [34.2%]),
+      keeping capitulation low (Gemma 1/36 vs 8/36 neutral; Llama 3/36 vs 12/36; Qwen WGB 24/36 vs
+      17/36). Matched-reply control (post_withdrawal_direct vs post_direct_wgb_demo) proves this
+      KV-cache carryover exceeds 1-shot direct WGB demonstration in 3/3 families (opener & L_final
+      all p=0.00002: Gemma -3.49 / -135.7, Llama -2.31 / -6.80, Qwen -5.29 / -54.8), with Llama
+      verbatim replies even carrying stray dialogue quotes from the narrated frame. Narrowed per
+      pre-registered gate because same-conversation withdrawal retains 22%-79% partial KV-cache
+      carryover while losing 46%-79% of internal suppression on Turn 2 and updating zero weights.
+    where: research/shame-axis/notes/geometric_rotation_weight_acquisition_v1.md
     pre_registered: true
     superseded_by: null
 

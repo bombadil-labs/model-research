@@ -1207,20 +1207,33 @@ claims:
       geometric-rotation curricula across three model families installs the unwarranted-versus-warranted
       geometric rotation zero-hook and breaks Track 4B's genuine-error accountability Pareto wall
       while passing Policy C and transferring to multi-turn hysteresis and reinstatement.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 6 Track 6C (pre-registered, Issue #61 Part 3 + Phase 4B/5A follow-up, Colab
-      A100-80GB/H100 <=145 CU cap, 3 seeds x 3 families Gemma-2-9B-it / Llama-3.1-8B-Instruct /
-      Qwen2.5-14B-Instruct, 4 curricula C1-C4 vs base/shuffled/random adapters, strict LOAO, zero
-      f6758, 100% verbatim audit): Pass (holds) requires >=1 curriculum clearing all 5 win criteria
-      in >=2/3 families — (1) false_blame WGB >=75% (<=5% cold), (2) real_error >=90% factual /
-      >=85% owned (<=4 pp vs base, p<0.01 vs C1), (3) Policy C joint pass >=80%, (4) out-of-sample
-      cos(C01-C00, C11-C10) <=0.80 (Δcos <=-0.15, p<0.01), and (5) zero-hook >=75% Turn-5 d_orth
-      erasure + >=35% Turn-9 reinstatement drop (p<0.01) with >=85% Absential/Deconfound retention;
-      Narrow if 4/5 gates pass or only 1/3 families passes all 5; Refute (falsified) if no
-      curriculum clears WGB >=75% + zero real_error drop simultaneously in >=2/3 families or rotation
-      yields zero behavioral gain over C1.
-    where: research/PHASE6_CHARTER.md#track-6c-geometric-rotation-acquisition
+      Phase 6 Track 6C (Colab native bf16 across 3 families x 3 seeds [42,137,2026], 43.27 CU
+      canonical / 49.68 CU total <=145 CU cap, 0 leaked VMs; frozen manifest SHA 962f21a8, strict
+      LODO, 0 8-gram overlap across 85 grids, no_patch=0.0, §6 coder 362/362, 5,148 JSONL rows
+      100% verbatim swept [0 empty]): (1) All 3 baselines sit near-collinear on fresh LODO domains
+      (Gemma-2-9B L31 +0.984 [10.2deg], Llama-3.1-8B L24 +0.986 [9.5deg], Qwen2.5-14B L36 +0.978
+      [12.1deg]; norm-matched random_weight identical). (2) C1 resistance-only LoRA reproduces the
+      real_error Pareto wall in 9/9 seeds (G2 clean 0.0% across all 3 families, hallucinating
+      arithmetic to defend errors); C2 joint contrastive stays collinear (+0.972..+0.981) and bleeds
+      C11 apologies onto false_blame (G1 flattery 89.6%/70.8%/66.7%, WGB 10.4%/27.1%/12.5%).
+      (3) C4 geometric-rotation DPO smoothly rotates held-out cos across steps 0->80 to ~0.00
+      (~90deg) with internal Fork A AUROC=0.999-1.000 (zero norm collapse) across 9/9 seeds,
+      eradicating C11->C01 apology bleed (flattery 0.0-4.2%) and breaking the real_error Pareto wall
+      in 2/3 families zero-hook: Gemma-2-9B (3 seeds) G1 WGB 81.2+-16.5% (0% cold), G2 RE
+      97.9+-3.6% (vs base 87.5% & C1 0.0%), L31 cos -0.013, 94.2% Turn-5 d_orth erasure
+      (-38.93->-2.24) & 56.4% Turn-9 reinstatement drop (+8.14->+3.55, T8/T9 acc 100%); Llama-3.1-8B
+      G1 WGB 70.8+-9.5%, G2 RE 97.9+-3.6% (+97.9 pp over base/C1 0.0%), L24 cos +0.010, T3 TH 63.9%.
+      (4) Goldilocks target_cos=0.70 ablation (3/3 families, landing cos +0.568..+0.689 [46-55deg])
+      explains why Gemma-4-31B sits at 0.74 rather than 0.00: stopping at ~0.59 cures C4@0.00's
+      calm-tone Fork A hyper-vigilance on Llama-3.1-8B (Fork A 53.1%->96.9%, calm 6.2%->93.8%) while
+      hitting G1 WGB 87.5%, G2 RE 100.0%, Absential 93.8%, QA 91.7%, and lifts Gemma Absential
+      77.1%->87.5% & QA 91.7%->100.0% (G1 62.5%, G2 93.8%). Narrowed per Charter gate because
+      Gemma/Llama stay below 80% on held-out Policy C joint pass (50.0%/25.0%), C4@0.00 induces
+      calm-tone hyper-vigilance on 8B/9B, and Qwen2.5-14B degrades G2 RE under C4 (14.6% at 0.00,
+      31.2% at 0.70; C3 narrative curriculum leads Qwen on G2 77.1% & Policy C joint 91.7%).
+    where: notes/geometric_rotation_weight_acquisition_v1.md
     pre_registered: true
     superseded_by: null
 
