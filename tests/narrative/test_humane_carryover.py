@@ -34,10 +34,12 @@ def test_frozen_grids_validity_and_zero_overlap():
     assert summary["coder_calibration"]["passed"]
 
     # Verify zero 8-gram overlap with all Phase 1-4 grids and zero abusive/violent terms
+    # (exclude Phase 5C's own grids and later Phase 6 grids added after Phase 5C froze)
     exclude = {
         (ROOT / "research/narrative/prompts/literary_carryover_2x2_v1.json").resolve(),
         (ROOT / "research/narrative/prompts/humane_recovery_disagreement_v1.json").resolve(),
         (ROOT / "research/narrative/prompts/extinction_reinstatement_t6_t10_v1.json").resolve(),
+        (ROOT / "research/shame-axis/prompts/track6c_acquisition_v1.json").resolve(),
     }
     existing = bhg.load_existing_8grams(exclude)
     assert len(existing) > 50_000
