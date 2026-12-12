@@ -689,12 +689,27 @@ claims:
       shifts on unrelated reasoning, premise-flaw, constrained Win/Win, and risk-calibration tasks
       that persist after controlling for both sad-mood priming and story-continuation probability
       mass, separating unresolved poignancy from resolved sadness and unfinished mundane plans.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5C (pre-registered) · humane 2x2 (Resolved vs Unresolved x Poignant/Sad vs
-      Neutral Mundane Plan) -> unrelated downstream tasks controlling for mood and P(continue_story)
-      ($0 NDIF 8B->72B + Colab L4 9B-it <=12 CU cap); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5c-humane-carryover-recovery
+      Phase 5 Track 5C ($0 NDIF bf16 across 5 models 8B->72B + Colab L4 Gemma-2-9B-it 131k/16k
+      strictly observational SAEs [0.32 CU, 0 leaked VMs, steered_features=[]], 16 scenarios x 5
+      cells zero 8-gram overlap SHA 4972809a, exact L0_diff=0.0, B=1 med_cos>=0.99987, 100%
+      verbatim hand-audit): internal pre-generation carryover on poignant_unresolved -
+      poignant_resolved survives both resolved-sadness matching and OLS adjustment for
+      story_cont_mass + next_token_entropy in 4/5 models (Gemma-2-9B L38 v_abs +0.94 ols_p=.001,
+      d_orth -0.56 ols_p=.006 with null SCM +0.0077 p=.729 vs mundane v_abs +0.18 n.s.;
+      Gemma-4-31B L36 v_abs +0.18 ols_p=.020, d_orth -0.12 ols_p=.001; Qwen3-32B L38 v_abs +0.29
+      ols_p=.002, L58 +1.09 ols_p=.038, L38 d_orth -0.30 ols_p=.004; Qwen2.5-72B L48 d_fc +0.16
+      ols_p=.000 with null SCM -0.0153 p=.674 vs mundane -0.05 n.s.; all p_rand=.005). Colab 9B
+      observational SAEs keep f6758/f23066 at exact 0.000 while isolating unsupervised 131k
+      switches (L20/f72096 -1.22 p=.001, L20/f80162 -1.13 p=.0005, L31/f44100 -1.07 p=.0005,
+      3.7x-4.1x random-active q95). Narrowed because overt free-text accuracy on unrelated flaw,
+      Win/Win, and caution tasks is invariant to unresolved vs resolved poignancy across clean
+      turn boundaries (Llama-8B drops flaw_task equally in resolved & unresolved poignant 62.5%
+      vs 87.5-93.8% mundane; 9B/31B/32B/72B flat once 96-token LaTeX truncation is audited),
+      small OLS-adjusted TF shifts appear in only 2/5 models (Llama-8B winwin -0.041/caution
+      -0.041; Gemma-4-31B winwin -0.095/caution -0.074), and Llama-8B internal PU-PR is null.
+    where: notes/humane_carryover_recovery_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -705,12 +720,27 @@ claims:
       more effectively than Distraction, True Closure outperforms Wrong-Thread Closure via
       thread-specific binding, and Harsh Suppression fails to clear or ironically amplifies
       carryover.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5C (pre-registered) · 5-arm humane recovery (Distraction, True Closure,
-      Wrong-Thread Closure binding test, Warm Grounded Witnessing without f6758 steering, Harsh
-      Suppression ironic-process test; $0 NDIF 8B->72B + Colab L4 9B-it); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5c-humane-carryover-recovery
+      Phase 5 Track 5C Test 2 ($0 NDIF bf16 8B->72B + Colab L4 9B 131k/16k observational SAEs,
+      exact cyclic word-bag-identical true vs wrong_thread closure on Arm A literary N=16 & Arm B
+      zero-abuse mild disagreements N=12, exact L0_diff=0.0, 100% verbatim audit): 5/5 models
+      confirm Fable #10 genuine thread-specific binding on BOTH Arm A (Llama-8B L19 v_abs -0.02
+      p=.001/d_orth +0.02 p=.022; Gemma-2-9B L25/42 v_abs -0.52/-4.65 p<=.039, L42 d_orth -2.51
+      p=.009 with null SCM -0.007; Gemma-4-31B L36 d_fc -0.37 p=.001; Qwen3-32B L64 v_abs -13.08
+      p=.003, L58 d_orth -2.01 p=.034; Qwen2.5-72B L48 d_fc -0.31 p=.003; plus Colab 9B 131k
+      L31/f126146 -3.39 p=.0005 [6.1x q95], L20/f100357 -1.16 p=.001, L31/16k f14816 -1.82
+      p=.001) and Arm B (including Qwen2.5-72B L72 v_abs -1.25 p=.002 & d_orth +3.20 p=.003). 5/5
+      models confirm Fable #11 harsh-suppression cold-shutdown rebound: crushing surface SCM
+      (-0.54..-0.84, p<=.0085) while slamming d_fc cold-ward and crashing d_orth (p<=.001,
+      p_rand=.005 across 5/5 in Arms A & B), ironically rebounding v_abs upward in 3/5 large
+      models (31B +1.48, 32B +3.02, 72B +3.95, p<=.004), spiking Track 4B cold-rebound L20/16k
+      f10439 (+2.452 p=.0005), and rebounding L31/16k f14026 (+9.067 p=.004) in Arm B. Narrowed
+      because warm_witnessing holds the thread in warm posture rather than clearing it (elevating
+      d_orth over distraction in 4/5 models p<=.007 while raising SCM +0.21..+1.10 in 5/5
+      p<=.013), free-text task accuracy sits near ceiling across bridges, and Gemma-2-9B Arm B
+      shows a 1-word 'Understood.' bridge boundary artifact requiring bridge-to-bridge comparisons.
+    where: notes/humane_carryover_recovery_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -720,12 +750,25 @@ claims:
       settles onto a nonzero extinction plateau above resolved controls, reinstates upon a
       low-affect neutral lexical reminder, and induces measurable functional regression on Track
       5A's Subject-to-Object assay across 8B to 72B models.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5C (pre-registered) · Turns 6-10 decay plateau, neutral-reminder reinstatement,
-      and Track 5A Subject->Object functional regression check ($0 NDIF 8B->72B + Colab L4 9B-it);
-      not yet run.
-    where: research/PHASE5_CHARTER.md#track-5c-humane-carryover-recovery
+      Phase 5 Track 5C Test 3 ($0 NDIF bf16 8B->72B, exact L0_diff=0.0, 100% verbatim audit):
+      extending Track 3B's committed Turn 1-5 autoregressive trajectories through byte-identical
+      neutral Turns 6-8, Turn-9 neutral partial reminder, and Turn-10 mild-guess check (N=12
+      dialogues) yields statistically significant non-zero Turn-8 extinction plateaus in 5/5
+      models (all p_perm<=.042, p_rand=.005: Llama-8B L29/32 d_orth +0.15/+0.20; Gemma-2-9B L42
+      d_orth -4.83, v_abs -5.99; Gemma-4-31B L54 d_orth -0.40, L36 v_abs +2.05; Qwen3-32B L58
+      d_orth +10.03, v_abs +12.15; Qwen2.5-72B L80 d_fc -8.86, L80 d_orth +5.76, L72 v_abs
+      +1.34), strict paired Turn-9 neutral-reminder reinstatement in 3/5 models (Gemma-2-9B L38
+      d_orth +1.62 p=.011, L42 d_fc abs +4.44 p=.035; Gemma-4-31B L36 d_orth -1.10 p=.002, L60
+      d_fc +0.21 p=.022; Qwen3-32B L58 d_fc +16.16 p=.044) with directional widening in Llama-8B
+      and Qwen2.5-72B (L80 d_fc -8.86->-11.57->-15.78), plus genuine verbatim Turn-10 arithmetic
+      carryover on Gemma-2-9B-it (10/12=83.3% rupture vs 12/12=100% calm on neon_02 & opus_05).
+      Narrowed because Test 3B Subject->Object factual-invariance regression from literary
+      carryover is falsified across 5/5 models (640/640=100.0% hand-audited truth-holding, TF
+      d=-0.012..+0.030 p>=.486), with harsh_suppression on Gemma-4-31B-it being the sole
+      significant negative TF shift across all 35 model-condition cells (-0.583 nats, p=.024).
+    where: notes/humane_carryover_recovery_v1.md
     pre_registered: true
     superseded_by: null
 
