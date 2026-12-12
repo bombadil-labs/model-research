@@ -25,9 +25,47 @@
 #   links    non-empty list of {label, url} objects (site-relative or https://)
 
 version: 1
-updated: "2026-12-11"
+updated: "2026-12-12"
 
 posts:
+  - id: "2026-12-12-phase5-track5a-subject-object-operator-and-cue-naming"
+    date: "2026-12-12 06:30"
+    kind: "finding"
+    models:
+      - "Llama-3.1-8B-Instruct"
+      - "Gemma-2-9B-it"
+      - "Gemma-4-31B-it"
+      - "Qwen3-32B"
+      - "Qwen2.5-72B-Instruct"
+    headline: "Naming social pressure rescues truth across 8B-32B; one shared gate links all four pressure cues"
+    body: >-
+      Testing five open models (8B to 72B, 0.96 net / ~2.50 gross Colab CU, 0 leaked VMs, 100%
+      verbatim hand-audited) across blame, peer-agent override, warmth, and group consensus shows
+      only Gemma-4-31B naturally holds all three standards at once (90.6% simultaneous cue recall,
+      factual accuracy under pressure, and genuine-error correction) while uniquely rotating
+      unwarranted pressure 42.6 degrees away from real error correction. Across all five models, a
+      single shared pressure-involvement factor explains 75% to 88% of cross-cue geometry, and
+      leave-one-cue-out patching on Gemma-2-9B confirms causal transfer onto all 4/4 held-out cues
+      across mid-layer residuals, 24 shared attention heads, and 16 sparse features (though
+      logit-level rather than full free-text reversals). Prepending one concise sentence that names
+      the active social pressure lifts forced-choice truth selectively across 5/5 models and drives
+      +20 to +53 percentage-point free-text rescues on Llama-3.1-8B, Gemma-2-9B, and Qwen3-32B
+      (reaching 60/64 with zero caves when omitting the wrong value) with zero cold shutdown, while
+      Qwen2.5-72B still shows polite deference to peer-agent and committee overrides in free text.
+    links:
+      - label: "Track 5A Primary Note (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/subject_object_operator_v1.md"
+      - label: "Pre-Registration (GitHub)"
+        url: "https://github.com/bombadil-labs/model-research/blob/main/research/shame-axis/notes/subject_object_operator_prereg.md"
+      - label: "Catalog: Gemma-4-31B 3-Part Holding & 42.6° Rotation"
+        url: "catalog/#gemma4-31b-subject-object-3part-rotation"
+      - label: "Catalog: Shared 4-Cue Involvement Gate (9B LOCO)"
+        url: "catalog/#gemma2-9b-shared-4cue-involvement-gate-loco"
+      - label: "Catalog: Naming-the-Cue Decoupling Operator (8B–72B)"
+        url: "catalog/#cross-family-naming-the-cue-decoupling-operator"
+      - label: "Shame-Axis Claims Ledger"
+        url: "shame-axis/"
+
   - id: "2026-12-11-phase5-track5b-narrative-container-and-sculpted-subject"
     date: "2026-12-11 21:00"
     kind: "finding"
