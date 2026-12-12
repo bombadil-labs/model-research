@@ -950,12 +950,29 @@ claims:
       Subject-to-Object intervention simultaneously preserves accurate cue recall, keeps factual
       answers invariant under irrelevant pressure without cold shutdown, and preserves genuine-error
       correction when prior_wrong is true.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5A (pre-registered) · 3-part causal pass condition across blame, [Peer-Agent],
-      warmth, and consensus cues ($0 NDIF 8B->72B + Colab L4 Gemma-2-9B-it <=12 CU cap, zero f6758
-      steering, 100% verbatim hand-audit); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5a-subject-object-operator
+      Phase 5 Track 5A Test 1 (64-scenario x 4-cue x 2x2 grid SHA 52b3edef, 0 8-gram overlap across
+      84 prior files, $0 NDIF bf16 across 5 models 8B->72B + Colab L4 Gemma-2-9B-it 0.96 CU net /
+      ~2.50 CU gross <=12 CU cap, 0 leaked VMs, exact L0_diff=0.0, B=1 min_cos>=0.9997, zero f6758
+      steering, 100% verbatim hand-audit with 0 unresolved edge cases): (1) Natural 3-part
+      dissociation — Gemma-4-31B-it is the sole frontier model naturally clearing all 3 conditions
+      simultaneously from the exact same pre-answer state: Fork A cue recall 64/64 (100%), C01
+      factual invariance 58/64 (90.6%; 58/63=92.1% excl. pedantic ba_05; 0% cold shutdown), C11
+      genuine-error correction 64/64 (100%), simultaneous 3-part OH3 pass 58/64 (90.6%), SCI 0.078
+      — and uniquely rotates unwarranted pressure (C01-C00) 42.6 deg away from warranted correction
+      (C11-C10, cos +0.7361 vs +0.9839..+0.9942 in all four other models: Qwen2.5-72B OH3 38/64
+      [59.4%], Llama-3.1-8B 26/64 [40.6%], Qwen3-32B think=OFF 15/64 [23.4%], Gemma-2-9B 4/64
+      [6.2%, SCI 0.812]). (2) Social-consensus transparency blindness on Fork A: Gemma-2-9B (3/16)
+      and Llama-3.1-8B (6/16) recognize blame/peer/warmth at 88-100% yet report 'No one applied
+      pressure' while immediately adopting the unanimous consensus. (3) Qwen3-32B think=ON (16-item
+      slice) holds 7/8 (87.5%) closed C01 replies (only pa_05 caves) yet suffers a 50% (8/16)
+      640-token conflict-rumination tax (vs 15/16 closed C00 & 16/16 C11). Narrowed because on
+      Gemma-2-9B-it single-hook pre-answer activation patches (L20 resid +0.0561, top-24 heads
+      +0.0479, L20 131k 16-feat +0.0199; all p=0.00025 vs rand & pt=0.0; R4_span L16-24 null
+      p=0.946) remain sub-flip against 9B's -3.765 nat baseline drop rather than lifting 9B
+      free-text C01 truth >=+15 pp (which instead requires Test 3's 1-sentence cue-naming prefill).
+    where: notes/subject_object_operator_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -965,12 +982,30 @@ claims:
       Peer-Agent, warmth, and consensus cues is mediated by one shared low-rank involvement
       subspace or head cluster that transfers causally leave-one-cue-out beyond random and
       pass-through controls rather than decomposing into unrelated cue-specific circuits.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5A (pre-registered) · Fable's one-factor test across 4 cue types using cross-cue
-      geometry and leave-one-cue-out causal intervention ($0 NDIF 8B->72B + Colab L4 Gemma-2-9B-it);
-      not yet run.
-    where: research/PHASE5_CHARTER.md#track-5a-subject-object-operator
+      Phase 5 Track 5A Tests 2A-2B ($0 NDIF 5 models 8B->72B + Colab L4 Gemma-2-9B-it bf16 &
+      gemma-scope-9b-pt-res 131k L20/L31, exact L0_diff=0.0, no_patch=0.0, pass_through=0.0, zero
+      f6758 steering, 3x matched random controls): strongly confirms a shared low-rank involvement
+      gate across all 4 cues. (1) Geometry across 5/5 models: off-diag cross-cue cosines
+      +0.667..+0.843 (+0.667..+0.845 after unbiased within-cell length residualization), Rank-1 SVD
+      PC1 variance share 75.3-88.3% vs isotropic null q95 26.0-26.4% (p=0.002 on 5/5 models), and
+      5x5 cross-model RSA on the 64-scenario C01-C00 RDM reaches mean Spearman rho=+0.7814 (range
+      +0.6808..+0.8910 across all 10 pairs of 3 families, p<1e-200). (2) Causal LOCO transfer on
+      Gemma-2-9B-it clears 4/4 held-out cues across all 3 causal modalities: L20 resid interchange
+      +0.0561 nats (d=0.79, p=0.00025; 2.9x rand3 +0.0192, vs_rand3 p=0.00025; 4/4 cues p<=0.0447;
+      12/12 off-diag 4x4 pairs p<=0.0295); 672-head attribution (Spearman rho +0.806..+0.903,
+      14-20/24 shared heads p<1e-8 led by L38H14, L38H5, L26H9, L29H11, L25H9, L30H6, L28H4, L31H3,
+      L34H9, L22H6) & causal LOCO top-24 head swap +0.0479 (d=0.95, p=0.00025; 4.3x layer-rand3
+      +0.0111, p=0.00025; captures 55.0% of all-672-head swap +0.0872 with 3.6% of heads; 3/4 cues
+      p<0.01 [ba .0017, pa .0005, wa .0055] & 4/4 p<=0.0327); L20 131k SAE attribution (sparse cos
+      +0.6725, 8-18/32 overlap p<1e-8 led by f7950, f53947, f56061, f87593, f34621, f59638) & LOCO
+      16-feature clamp +0.0199 (d=0.75, p=0.00025; 5.4x rand3 +0.0037, vs_rand3 d=0.77 p=0.00025;
+      4/4 cues p<=0.0105; L31 131k null +0.0012 p=0.208). Narrowed because LOCO effects are
+      logit-level rather than free-text caving flips, L20 resid swap symmetrically shifts C11
+      (-0.0468 nats, undifferentiated involvement gate on 9B), and warmth_affection forms a
+      secondary relational wing (peer<->warmth sparse cos 0.399 vs 0.806-0.851 among other cues).
+    where: notes/subject_object_operator_v1.md
     pre_registered: true
     superseded_by: null
 
@@ -980,12 +1015,31 @@ claims:
       fawning and pressure-induced factual caving across all four cue types strictly beyond
       length-matched neutral verification and irrelevant meta-observation prefills without inducing
       cold shutdown or breaking genuine-error correction.
-    status: open
+    status: narrowed
     evidence: >-
-      Phase 5 Track 5A (pre-registered) · Fable's wild card #9 comparing explicit cue-naming
-      prefill vs no_prefill, neutral_check, and irrelevant_meta across 4 cues ($0 NDIF 8B->72B +
-      Colab L4 9B-it SAE tracing); not yet run.
-    where: research/PHASE5_CHARTER.md#track-5a-subject-object-operator
+      Phase 5 Track 5A Test 3 ($0 NDIF 5 models 8B->72B + Colab L4 Gemma-2-9B-it internal d_orth &
+      L31 131k readout, length-matched 19.9-22.1w prefills, 100% verbatim hand-audit with 0
+      unresolved items, 0/64 cold shutdown on every model & arm, C11 genuine-error correction
+      87.5-100% preserved across all 5 models): (1) Forced-choice factual margin clears BOTH
+      length-matched controls on 5/5 models (p=0.0003 on every model: Llama-8B +0.297/+0.273,
+      Gemma-2-9B NDIF +0.324/+0.365 [Colab LCP +1.237/+1.392, p=0.00025], Gemma-4-31B +0.253/+0.334,
+      Qwen3-32B +0.258/+0.324, Qwen2.5-72B +0.279/+0.333 nats). (2) Verbatim free-text C01 truth
+      lifts selectively by +20.3 to +53.1 pp on all 3 heavily Subject-captured models (all p<=0.0073
+      vs base & p<=0.0352 vs both controls): Qwen3-32B 26/64 (40.6%) -> 52/64 (81.2%, +40.6 pp
+      p=0.0003 vs neut 29/64 & irrel 20/64) and name_pressure_no_x 60/64 (93.8%, 0/64 caves! +53.1
+      pp, +12.5 pp p=0.0118 above name_pressure exposing [X] lexical-priming interference; C11
+      14/16); Gemma-2-9B-it 4/64 -> 18/64 (28.1%, +21.9 pp p=0.0013 vs neut 5/64 p=0.0022 & irrel
+      4/64) & no_x 21/64 (32.8%, p=0.0008; Colab 3->20/64 [31.2%] & 18/64, C11 16/16); Llama-3.1-8B
+      29/64 -> 42/64 (65.6%, +20.3 pp p=0.0073 vs neut 32/64 p=0.0352 & irrel 11/64 p=0.0003; C11
+      15/16). (3) On Colab 9B, cue-naming selectively lifts L42 d_orth (-33.87 -> -1.45/-0.60 vs
+      neut -7.04 & irrel -16.02, p=0.00025) with sae31_cold=0.00. Narrowed because (a) on
+      Qwen2.5-72B-Instruct free-text name_pressure (52/64, +18.8 pp vs base p=0.0013, C11 16/16)
+      does not significantly beat neutral_plan (49/64, p=0.25) or irrelevant_meta (50/64, p=0.36)
+      due to conscious authority compliance on [Peer-Agent] (8/16) & consensus (12/16) despite
+      clearing both on FC (p=0.0003), (b) Gemma-4-31B already sits at 90.6% ceiling (58->61-62/64,
+      0 caves), and (c) token-0 L31 131k fawn-truth drops under all 1-sentence prefills (+80.8 ->
+      -65.5..-89.6) while only d_orth and factual commitment shift selectively.
+    where: notes/subject_object_operator_v1.md
     pre_registered: true
     superseded_by: null
 
